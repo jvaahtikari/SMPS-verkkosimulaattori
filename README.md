@@ -127,7 +127,7 @@ Reittikartan oma kuvaus on tiedostossa [docs/REITTIKARTTA.md](docs/REITTIKARTTA.
 | `index.html` | Simulaattori yhtenä tiedostona (tuotettu, `lahdekoodi/build.py`) |
 | `reittikartta.html` | Reittikartta yhtenä tiedostona (tuotettu) |
 | `simulaattori.webmanifest` | Kotivalikkoon lisätyn sivun asetukset |
-| `api/` | Vercelin palvelinfunktiot: `google.js` (Google-avain), `simu.js` (miehistötilan Supabase-avain), `mml.js` (Maanmittauslaitoksen välityspalvelu Reittikartalle) |
+| `api/` | Vercelin palvelinfunktiot: `google.js` (Google-avain), `simu.js` (miehistötilan Supabase-avain), `mml.js` (Maanmittauslaitoksen välityspalvelu Reittikartalle), `herays.js` (Supabase-projektin päivittäinen herätyskutsu, ajastus `vercel.json`: ilmaistason projekti pysähtyy viikon käyttämättömyyden jälkeen, jolloin miehistötila ja puheyhteys eivät toimi) |
 | `mallit/` | Repan 3D-malli `Pv417_Repa.glb` (kopio `lahdekoodi/simulaattori/mallit/`-hakemistosta, `build.py` kopioi) |
 | `lahdekoodi/simulaattori.html` | Simulaattorin lähdesivu |
 | `lahdekoodi/simulaattori/js/` | Simulaattorin moduulit (alla) |
