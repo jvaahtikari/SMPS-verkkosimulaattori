@@ -131,7 +131,7 @@ for (const [kn, R] of [[5, 12], [30, 70]]) {
 // 8. Kallistus ja matka
 {
   const s = suora(28); s.leverCmd = L.leverForSpeed(28 * KN); s.rudderCmd = 1; aja(s, 8, 0.02);
-  check('kallistus täydessä käännöksessä 28 kn:ssa, °', s.roll, 8, 0.3);
+  check('kallistus täydessä käännöksessä 28 kn:ssa, °', s.roll, 12, 0.3);   // heelMaxDeg 12 (30.12.2026)
   const q = suora(30); q.hdg = 90; q.leverCmd = L.leverForSpeed(30 * KN); aja(q, 60, 0.02);
   check('matka 60 s:ssa 30 kn:lla, m', q.dist, 30 * KN * 60, 8);
 }

@@ -5281,8 +5281,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     draftM: 1.1,               // syväys pohjakosketuksessa (Pv417:n perehdytysmateriaali 1,1 m, käsikirjan 0,9 m on sarjan yleisarvo)
     rudderLagSec: 0.35,        // ruorin seuranta, s
     yawLagSec: 0.4,            // kääntymisnopeuden seuranta, s
-    heelMaxDeg: 8,             // kallistus käännöksessä sisäänpäin, enintään
-    heelRefAccel: 3.0,         // keskihakukiihtyvyys, jolla enimmäiskallistus saavutetaan, m/s2
+    heelMaxDeg: 12,            // kallistus käännöksessä sisäänpäin, enintään (8 -> 12, 30.12.2026: liukuva vesisuihkuvene kallistuu kaarrossa selvästi)
+    heelRefAccel: 1.6,         // keskihakukiihtyvyys, jolla enimmäiskallistus saavutetaan, m/s2 (3,0 -> 1,6: 20 kn täyskaarrossa noin 8°)
     heelLagSec: 0.6,
     // Trimmi (keulan nousu) sidotaan vastuskäyrän liukukynnykseen: piste [kn kynnyksen 12 kn:n suhteessa, aste]
     trimPoints: [[0, 0], [6, 0.4], [10, 4.6], [12, 5], [14, 5], [17, 4.2], [22, 3.2], [28, 2.5], [35, 2.5]],
@@ -14198,6 +14198,10 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
         'uniform vec3 uSpotPos; uniform vec3 uSpotDir; uniform float uSpotCos; uniform float uSpotI;',
         'uniform vec3 uSpotPos2; uniform vec3 uSpotDir2; uniform float uSpotI2;',
         'uniform vec4 uNotch; uniform float uNotchPx;',   // Googlen logon lovi (kuvapisteinä, GL-koordinaatit, x0 y0 x1 y1; x1 <= 0 = ei lovea)
+        // oma vene vedessä (30.12.2026): keula-aalto ja roiske rungon sivuilla (venekoordinaatisto) sekä vanavesi peräpeilin jäljen mukaan (maailmakoordinaatisto)
+        'uniform vec4 uBoat; uniform float uBoatSpd; uniform vec4 uWake[32]; uniform int uWakeN;',
+        // rungon puolileveys (m) kääntöpisteestä eteenpäin mitatulla etäisyydellä s: keula +7,25 m, peräpeili -5,0 m (tormays.js DECK)
+        'float hullHw(float s) { return s < 2.75 ? 2.2 : 2.2 * pow(clamp((7.25 - s) / 4.5, 0.0, 1.0), 0.6); }',
         'varying vec3 vW; varying float vDepth;',
         // valonheittimen valaisema vesi: keilan sisällä lämmin valo, joka himmenee etäisyyden mukaan, aallot välkehtivät
         'vec3 spotVesi(vec3 sP, vec3 sD, float sI, vec3 n, vec3 v){',
@@ -14256,6 +14260,25 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
         '#endif',
         // tyynellä vain hyvin loiva pinnan väre
         '  g += vec2(0.80, 0.60) * 0.004 * cos(dot(vec2(0.80, 0.60), p) * 0.55 + t * 1.10) * fade;',
+        // keula-aalto, sivuroiske ja vanavesi: vaahto (wash, wakeF) ja pinnan tasoittuminen vanavedessä. Kohina maailmakoordinaateissa, jolloin kuvio valuu veneen ohi taaksepäin.
+        '  float wash = 0.0, wakeF = 0.0;',
+        '  if (uBoatSpd > 1.5 && dist < 260.0) {',
+        '    vec2 bf = uBoat.zw, br = vec2(-bf.y, bf.x), q = p - uBoat.xy; float s = dot(q, bf), r = dot(q, br);',
+        '    float spf = smoothstep(2.0, 6.5, uBoatSpd), dOut = abs(r) - hullHw(s);',
+        '    if (s > -5.2 && s < 7.6 && dOut > -0.6 && dOut < 6.5) {',
+        '      float wW = 0.8 + 0.42 * (7.25 - s), along = smoothstep(-5.2, -0.5, s) * (0.55 + 0.45 * smoothstep(1.0, 5.5, s));',
+        '      wash = spf * along * (1.0 - smoothstep(0.0, wW, dOut)) * smoothstep(-0.6, 0.0, dOut);',
+        '      g += br * sign(r) * wash * 0.4;',
+        '    }',
+        '    for (int i = 0; i < 31; i++) {',
+        '      if (i >= uWakeN - 1) break;',
+        '      vec4 wa0 = uWake[i], wa1 = uWake[i + 1]; vec2 ab = wa1.xy - wa0.xy; float L2 = max(dot(ab, ab), 0.001);',
+        '      float tt = clamp(dot(p - wa0.xy, ab) / L2, 0.0, 1.0); float dp = length(p - (wa0.xy + ab * tt));',
+        '      float age = mix(wa0.z, wa1.z, tt), ww = 2.4 + 0.5 * age;',
+        '      wakeF = max(wakeF, exp(-age / 7.0) * smoothstep(2.0, 6.5, mix(wa0.w, wa1.w, tt)) * (1.0 - smoothstep(ww * 0.45, ww, dp)));',
+        '    }',
+        '    g *= 1.0 - 0.6 * max(wakeF, wash);',
+        '  }',
         '  vec3 n = normalize(vec3(-g.x, 1.0, -g.y));',
         '  vec3 v = normalize(cameraPosition - vW);',
         '  float nv = max(dot(n, v), 0.0);',
@@ -14297,6 +14320,11 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
         '  }',
         '  if (uSpotI > 0.0) c += spotVesi(uSpotPos, uSpotDir, uSpotI, n, v);',
         '  if (uSpotI2 > 0.0) c += spotVesi(uSpotPos2, uSpotDir2, uSpotI2, n, v);',
+        '  if (wash + wakeF > 0.001) {',
+        '    float nzA = texture2D(uWaveTex, p * 0.31).b, nzB = texture2D(uWaveTex, p * 0.13 + 0.5).b;',
+        '    float wf = clamp(wash * (0.5 + 0.5 * nzA) * 1.1 + wakeF * (0.35 + 0.65 * nzB) * (0.4 + 0.6 * nzA), 0.0, 1.0);',
+        '    c = mix(c, vec3(0.90, 0.94, 0.96) * (0.3 + 0.7 * uDay) * (1.0 - 0.15 * uCloud), wf * 0.92);',
+        '  }',
         '  float f = 1.0 - exp(-vDepth * uFogDensity);',
         '  c = mix(c, uFogColor, clamp(f, 0.0, 1.0));',
         '  c *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 1.5 * uNotchPx, notchD));',
@@ -14383,6 +14411,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       // valonheitin (vaihe 4, valot3d.js): paikka ja suunta maailmassa, keilan kosini ja päällä (1) tai pois (0)
       uMoonDir: { value: new THREE.Vector3(0, -1, 0) }, uMoonI: { value: 0 }, uStars: { value: 0 },
       uNotch: { value: new THREE.Vector4(0, 0, 0, 0) }, uNotchPx: { value: 1 },
+      uBoat: { value: new THREE.Vector4(0, 0, 0, 1) }, uBoatSpd: { value: 0 }, uWake: { value: (function () { var a = []; for (var i = 0; i < 32; i++) a.push(new THREE.Vector4(0, 0, 0, 0)); return a; })() }, uWakeN: { value: 0 },
       uSpotPos: { value: new THREE.Vector3() }, uSpotDir: { value: new THREE.Vector3(1, 0, 0) }, uSpotCos: { value: 0.995 }, uSpotI: { value: 0 }, uSpotPos2: { value: new THREE.Vector3() }, uSpotDir2: { value: new THREE.Vector3(1, 0, 0) }, uSpotI2: { value: 0 }
     };
     U.uSeaTex.value = new THREE.DataTexture(new Uint8Array([64]), 1, 1, THREE.LuminanceFormat, THREE.UnsignedByteType); U.uSeaTex.value.needsUpdate = true;
@@ -14522,6 +14551,48 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
         rig.remove(runko.boat); rig.add(b); boatGroup = b; boatModel.loaded = true;
       }, undefined, function (e) { boatModel.error = (e && e.message) || String(e); if (root.console) console.warn('[Nakyma] Repan GLB-malli ei latautunut, käytössä runko.js: ' + boatModel.error); });
     })();
+    // Roiske (30.12.2026): pisarahiukkaset keulan sivuilta liukunopeudessa venekoordinaatistossa (x keulaan kääntöpisteestä, y ylös vesiviivasta, z SB).
+    // Pisarat lentävät ulos ja ylös ja valuvat veneen ohi taakse (nopeus -v), painovoima vetää ne pintaan. Lisäpurskeet aallokon iskuista (slam).
+    var spray = (function () {
+      var N = 240, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), vel = new Float32Array(N * 3), age = new Float32Array(N), life = new Float32Array(N), next = 0, acc = 0;
+      for (var i = 0; i < N; i++) { age[i] = 1e9; life[i] = 1; pos[i * 3 + 1] = -50; }
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      var cv = root.document ? root.document.createElement('canvas') : null, tex = null;
+      if (cv) {
+        cv.width = cv.height = 32; var cx = cv.getContext('2d'), gr = cx.createRadialGradient(16, 16, 0, 16, 16, 16);
+        gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        cx.fillStyle = gr; cx.fillRect(0, 0, 32, 32); tex = new THREE.CanvasTexture(cv);
+      }
+      var mat = new THREE.PointsMaterial({ size: 0.55, map: tex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
+      var pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 5; rig.add(pts);
+      function emit(side, v, k) {
+        var i = next; next = (next + 1) % N;
+        var x = 4.2 + Math.random() * 2.8, hw = x < 2.75 ? 2.2 : 2.2 * Math.pow(Math.max(0, Math.min(1, (7.25 - x) / 4.5)), 0.6);
+        pos[i * 3] = x; pos[i * 3 + 1] = 0.15 + Math.random() * 0.3; pos[i * 3 + 2] = side * (hw + 0.1);
+        var out = (1.2 + Math.random() * 2.6) * k, up = (1.5 + Math.random() * 2.8) * k;
+        vel[i * 3] = -v * (0.45 + 0.35 * Math.random()); vel[i * 3 + 1] = up; vel[i * 3 + 2] = side * out;
+        age[i] = 0; life[i] = 0.5 + Math.random() * 0.5;
+      }
+      function update(dt, v, slam, day) {
+        var sp = Math.max(0, Math.min(1, (v - 4.5) / 6.0));   // 9 ... 20 kn
+        var rate = sp > 0 ? (40 + 160 * sp) * (1 + 4 * Math.min(1, slam || 0)) : 0;
+        acc += rate * dt;
+        while (acc >= 1) { acc -= 1; emit(Math.random() < 0.5 ? -1 : 1, v, 0.6 + 0.6 * sp + 1.5 * Math.min(1, slam || 0)); }
+        var br = 0.55 + 0.45 * day;
+        for (var i = 0; i < N; i++) {
+          if (age[i] > life[i]) { if (pos[i * 3 + 1] > -40) { pos[i * 3 + 1] = -50; col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = 0; } continue; }
+          age[i] += dt; vel[i * 3 + 1] -= 9.81 * dt;
+          pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
+          if (pos[i * 3 + 1] < 0.02) age[i] = 1e9;
+          var a = 1 - age[i] / life[i], c = a * a * br * 0.9;
+          col[i * 3] = c; col[i * 3 + 1] = c; col[i * 3 + 2] = c;
+        }
+        geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+        pts.visible = rate > 0 || acc > 0 || true;
+      }
+      return { update: update, points: pts };
+    })();
     var seated = false;
     function eyeZ() { return seated ? S.eyeSitZ : S.eyeStandZ; }
     rig.add(camera);
@@ -14600,6 +14671,20 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     var gaze = 0, gazeCmd = 0, w = 1, h = 1, dpr = Math.min(root.devicePixelRatio || 1, 3), pixelMp = S.pixelBudgetMp;
     var sun = { elevDeg: 45, azDeg: 180 }, sunDirW = new THREE.Vector3(0, 1, 0), simMs = Date.now(), moonDirW = new THREE.Vector3(0, -1, 0), night = null, lightElevDeg = 45;
     var frames = [], lastT = 0, bobT = 0, camPitchDeg = 0, sea = null, seaT = 0;
+    // vanavesi (30.12.2026): peräpeilin paikka TM35FIN-koordinaateissa noin 0,4 s välein (enintään 31 näytettä, noin 12 s), ikä kasvaa; varjostimelle maailmakoordinaateissa
+    var wake = { pts: [], t: 0, clock: 0, lastE: 0, lastN: 0 };
+    function updateWake(st, dt) {
+      var o = P.getOrigin(), hr = st.hdg * RAD, fx = Math.sin(hr), fy = Math.cos(hr);
+      var te = st.x + o.e - fx * S.pivotX, tn = st.y + o.n - fy * S.pivotX;   // peräpeili (kääntöpisteestä pivotX taaksepäin)
+      wake.clock += dt; wake.t += dt;
+      if (wake.pts.length && Math.hypot(te - wake.lastE, tn - wake.lastN) > 60) { wake.pts.length = 0; wake.t = 1; }   // siirto (uusi ajo): jälki alkaa alusta
+      if (wake.t >= 0.4 || !wake.pts.length) { wake.pts.unshift({ e: te, n: tn, t: wake.clock, v: Math.max(0, st.v) }); if (wake.pts.length > 31) wake.pts.length = 31; wake.t = 0; wake.lastE = te; wake.lastN = tn; }
+      U.uBoat.value.set(st.x, -st.y, fx, -fy); U.uBoatSpd.value = Math.max(0, st.v);
+      var arr = U.uWake.value; arr[0].set(te - o.e, -(tn - o.n), 0, Math.max(0, st.v));
+      var n = 1;
+      for (var i = 0; i < wake.pts.length && n < 32; i++) { var w = wake.pts[i]; arr[n].set(w.e - o.e, -(w.n - o.n), wake.clock - w.t, w.v); n++; }
+      U.uWakeN.value = n;
+    }
     // aallokko aluksen kohdalla (aallot.js): { hs, tp, toGrid } keinuntaa varten
     function setSea(o) { sea = o; }
     var extra = [];     // lisäobjektit, joilla on rebase()
@@ -14800,7 +14885,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       // vesi ja taivas seuraavat kameraa
       var cp = camera.getWorldPosition(new THREE.Vector3());
       water.position.set(cp.x, 0, cp.z); sky.position.copy(cp); ov.dome.position.copy(cp);
-      U.uTime.value += dt;
+      U.uTime.value += dt; updateWake(st, dt); spray.update(dt, Math.max(0, st.v), wv && wv.slam > 0 ? wv.slam : 0, U.uDay.value);
       terrain.setBoat(st.x, st.y); aids3d.sync(st.x, st.y); if (piers) piers.sync(st.x, st.y);
       var kpx = 2 * Math.tan(camera.fov * RAD / 2);   // kuvapikselin koko: laitepikselinä (css-korkeus x laitepikselisuhde) ja piirtopuskurin pikselinä
       aids3d.setPixel(kpx / Math.max(1, h * (root.devicePixelRatio || 1)), kpx / Math.max(1, renderer.domElement.height));
@@ -15696,8 +15781,9 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     attribClipPxOld: 24,         // oman kankaan alareunasta rajataan tämän verran pois, jotta Googlen lähdemerkintä (logo ja tietolähteet) jää näkyviin
     fogLevelsKm: [0, 20, 10, 5, 2, 1],  // sumukerroksen näkyvyys (km), 0 = ei sumukerrosta
     googleVeneSkaala: 1.08,   // vaihe 3o: omat veneet piirretään kerrostilassa näin paljon suurempina, jotta ne peittävät Googlen veneiden reunat
-    googleSatama: 'google'    // vaihe 3o: 'oma' = omat laiturit ja veneet Googlen päällä, 'google' = satama-alueilla (laitureista 60 m) oma vesi läpinäkyvä ja Googlen oma satama näkyy sellaisenaan.
-                              // Oletus 'google' 28.10.2026: Googlen veneet näkyvät kokonaisina, omat veneet ovat näkymättöminä törmäyksessä ja tutkassa.
+    googleSatama: 'oma'       // vaihe 3o: 'oma' = omat laiturit ja veneet Googlen päällä, 'google' = satama-alueilla (laitureista 60 m) oma vesi läpinäkyvä ja Googlen oma satama näkyy sellaisenaan.
+                              // Oletus 'google' 28.10.2026 -> 'oma' 30.12.2026 (palaute: veneiden läpi pääsi ajamaan): törmäys ja tutka käyttävät omia veneitä, joten
+                              // näkyvien veneiden on oltava samat. Googlen fotogrammetriaveneet olivat lisäksi sulaneita möykkyjä omien veneiden rinnalla.
   };
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }

@@ -84,8 +84,8 @@
     draftM: 1.1,               // syväys pohjakosketuksessa (Pv417:n perehdytysmateriaali 1,1 m, käsikirjan 0,9 m on sarjan yleisarvo)
     rudderLagSec: 0.35,        // ruorin seuranta, s
     yawLagSec: 0.4,            // kääntymisnopeuden seuranta, s
-    heelMaxDeg: 8,             // kallistus käännöksessä sisäänpäin, enintään
-    heelRefAccel: 3.0,         // keskihakukiihtyvyys, jolla enimmäiskallistus saavutetaan, m/s2
+    heelMaxDeg: 12,            // kallistus käännöksessä sisäänpäin, enintään (8 -> 12, 30.12.2026: liukuva vesisuihkuvene kallistuu kaarrossa selvästi)
+    heelRefAccel: 1.6,         // keskihakukiihtyvyys, jolla enimmäiskallistus saavutetaan, m/s2 (3,0 -> 1,6: 20 kn täyskaarrossa noin 8°)
     heelLagSec: 0.6,
     // Trimmi (keulan nousu) sidotaan vastuskäyrän liukukynnykseen: piste [kn kynnyksen 12 kn:n suhteessa, aste]
     trimPoints: [[0, 0], [6, 0.4], [10, 4.6], [12, 5], [14, 5], [17, 4.2], [22, 3.2], [28, 2.5], [35, 2.5]],
