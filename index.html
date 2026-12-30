@@ -15480,8 +15480,8 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
         if (pimeys > 0.01) {
           var range = (Number(l.nakyvyys) > 0 ? Number(l.nakyvyys) : 3) * 1852 * (kiik ? S.kiikariKerroin : 1);
           var vis = d <= S.valoLahiM ? 1 : Math.max(0, 1 - Math.log(d / S.valoLahiM) / Math.log(Math.max(range, S.valoLahiM * 1.01) / S.valoLahiM));
-          var geo = geoEye + 2030 * Math.sqrt(Math.max(0.5, pos[i * 3 + 1]));   // maantieteellinen kantama (m): valo häviää horisontin taakse
-          if (d > geo * 0.92) vis *= Math.max(0, 1 - (d - geo * 0.92) / (geo * 0.1));
+          var geoR = geoEye + 2030 * Math.sqrt(Math.max(0.5, pos[i * 3 + 1]));   // maantieteellinen kantama (m): valo häviää horisontin taakse
+          if (d > geoR * 0.92) vis *= Math.max(0, 1 - (d - geoR * 0.92) / (geoR * 0.1));
           if (vis > 0) {
             // suunta merelta valoa kohti (tosisuunta): katsojasta valoon
             var gridBrg = Math.atan2(-dx, -dy) / RAD, tos = P ? P.gridToTrue(gridBrg, pos[i * 3], -pos[i * 3 + 2]) : gridBrg;
