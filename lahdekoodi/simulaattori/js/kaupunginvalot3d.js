@@ -10,7 +10,7 @@
  * Korkeus: maaston heightAt, kun maasto on rakennettu; muuten 0 ja korkeus tarkistetaan uudelleen myöhemmin. Ruudut luetaan vasta hämärässä. */
 (function (root) {
   'use strict';
-  var Z = 14, RADIUS_M = 4500, STEP_M = 45, MAX_PTS = 9000, RANGE_KATU = 3500, RANGE_IKKUNA = 2000, LAHI = 150;
+  var Z = 14, RADIUS_M = 4500, STEP_M = 45, MAX_PTS = 16000, RANGE_KATU = 3500, RANGE_IKKUNA = 2000, LAHI = 150;
   var KESKUSTA = { lon: 23.7610, lat: 61.4978 };   // Tampereen keskusta (Keskustori): taivaan hehkun suunta
   var C_LED = [1.0, 0.93, 0.80], C_NA = [1.0, 0.70, 0.36], C_IKK = [1.0, 0.82, 0.56];
 
@@ -26,7 +26,7 @@
     var mat = new THREE.ShaderMaterial({
       uniforms: { uPx: { value: 7 }, uDpr: { value: 1 } }, transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending, fog: false, toneMapped: false,
       vertexShader: 'attribute vec3 aColor; attribute float aI; uniform float uPx; uniform float uDpr; varying vec3 vC; varying float vI; void main(){ vC = aColor; vI = aI; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = aI > 0.001 ? uPx * uDpr * (0.5 + 0.5 * aI) : 0.0; }',
-      fragmentShader: 'varying vec3 vC; varying float vI; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0; if (r > 1.0) discard; float core = smoothstep(0.4, 0.0, r); float halo = pow(1.0 - r, 2.0) * 0.5; gl_FragColor = vec4(vC * (core * 1.4 + halo) * vI + vec3(core * 0.4 * vI), 1.0); }'
+      fragmentShader: 'varying vec3 vC; varying float vI; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0; if (r > 1.0) discard; float core = smoothstep(0.4, 0.0, r); float halo = pow(1.0 - r, 2.0) * 0.6; gl_FragColor = vec4(vC * (core * 1.9 + halo) * vI + vec3(core * 0.5 * vI), 1.0); }'
     });
     var pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 49; pts.visible = false; scene.add(pts);
     var tiles = new Map(), pending = new Set(), items = [], dirty = false, last = { x: 1e9, y: 1e9 }, hT = 0, keskusta = null;
@@ -75,7 +75,11 @@
       return out;
     }
     function rebuild() {
-      items = []; tiles.forEach(function (t) { for (var i = 0; i < t.length && items.length < MAX_PTS; i++) items.push(t[i]); });
+      // lähimmät ruudut ensin, jotta pisteiden yläraja karsii kaukaisimmat
+      var o0 = P.getOrigin(), cx = last.x + o0.e, cy = last.y + o0.n, order = [];
+      tiles.forEach(function (t, k) { if (t.length) order.push({ t: t, d: Math.hypot(t[0].e - cx, t[0].n - cy) }); });
+      order.sort(function (a, b) { return a.d - b.d; });
+      items = []; order.forEach(function (q) { for (var i = 0; i < q.t.length && items.length < MAX_PTS; i++) items.push(q.t[i]); });
       var o = P.getOrigin();
       for (var i = 0; i < items.length; i++) { var it = items[i]; pos[i * 3] = it.e - o.e; pos[i * 3 + 1] = (it.g || 0) + it.h; pos[i * 3 + 2] = -(it.n - o.n); col[i * 3] = it.c[0]; col[i * 3 + 1] = it.c[1]; col[i * 3 + 2] = it.c[2]; }
       geo.attributes.position.needsUpdate = true; geo.attributes.aColor.needsUpdate = true; geo.setDrawRange(0, items.length); dirty = false;
@@ -111,7 +115,7 @@
       if (dirty) rebuild();
       hT += dt || 0; if (hT > 1.5) { hT = 0; updateHeights(400); }
       var cam = view.camera.getWorldPosition(tmp), kiik = !!(view.isBino && view.isBino()), kk = kiik ? 2 : 1;
-      mat.uniforms.uDpr.value = view.renderer.getPixelRatio(); mat.uniforms.uPx.value = kiik ? 10 : 7;
+      mat.uniforms.uDpr.value = view.renderer.getPixelRatio(); mat.uniforms.uPx.value = kiik ? 11 : 8;
       var lnLahi = Math.log(LAHI);
       for (var i = 0; i < items.length; i++) {
         var dx = cam.x - pos[i * 3], dz = cam.z - pos[i * 3 + 2], d = Math.hypot(dx, dz), R = items[i].r * kk;
