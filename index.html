@@ -19214,7 +19214,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     if (on) {
       // vaihe 3n: oma kangas pysyy näkyvissä Googlen kartan päällä (läpinäkyvä tausta), ja Googlen lisenssimerkinnän kohta alareunassa jää vapaaksi
       G.view.setCalib(root.Google3D.getCalib()); G.view.setFogKm(G.fogKm); G.view.setOverlay(true); applyBoatMode();
-      $('v3').classList.add('g3d-over'); G.g3NotchY = null; var gS = root.Google3D.SETTINGS; canvas.style.clipPath = 'polygon(0 0, 100% 0, 100% 100%, ' + gS.attribClipW + 'px 100%, ' + gS.attribClipW + 'px calc(100% - ' + gS.attribClipPx + 'px), 0 calc(100% - ' + gS.attribClipPx + 'px))'; $('pane3d').classList.add('g3d');
+      $('v3').classList.add('g3d-over'); G.g3NotchY = null; G.g3NotchW = null; var gS = root.Google3D.SETTINGS; canvas.style.clipPath = 'polygon(0 0, 100% 0, 100% 100%, ' + gS.attribClipW + 'px 100%, ' + gS.attribClipW + 'px calc(100% - ' + gS.attribClipPx + 'px), 0 calc(100% - ' + gS.attribClipPx + 'px))'; $('pane3d').classList.add('g3d');
     } else {
       canvas.style.visibility = ''; canvas.style.clipPath = ''; G.view.veil.style.visibility = '';
       G.view.setOverlay(false); applyBoatMode();
@@ -19254,10 +19254,10 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     var v = G.view, vf = v.vfovRequested(), h = $('v3').clientHeight || 1, m = G.g3M || 0;
     return m > 0 ? 2 * Math.atan(Math.tan(vf * RAD / 2) * Math.max(0.2, (h - 2 * m) / h)) / RAD : vf;
   }
-  function g3Notch(y) {
+  function g3Notch(y, w) {
     var c = G.view ? G.view.canvas : null; if (!c || !(G.ext === 'google')) return;
-    y = Math.round(y); if (Math.abs(y - (G.g3NotchY || -1e9)) < 2) return; G.g3NotchY = y;
-    var W = root.Google3D.SETTINGS.attribClipW;
+    y = Math.round(y); var W = Math.round(w || root.Google3D.SETTINGS.attribClipW);
+    if (Math.abs(y - (G.g3NotchY || -1e9)) < 2 && W === G.g3NotchW) return; G.g3NotchY = y; G.g3NotchW = W;
     c.style.clipPath = 'polygon(0 0, 100% 0, 100% 100%, ' + W + 'px 100%, ' + W + 'px ' + y + 'px, 0 ' + y + 'px)';
   }
   function updateGoogle() {
@@ -19274,11 +19274,14 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     // logon kulman (elementin vasen alakulma) paikka muunnoksen jälkeen; jos se menisi ruudun alle, siirtoa rajoitetaan
     var rr = r * RAD, cornerY = function (t) { return hv / 2 + t + sc * (-wv / 2 * Math.sin(rr) + eh / 2 * Math.cos(rr)); };
     var over = cornerY(ty) - (hv - 3); if (over > 0) ty -= over;
+    // logon kulman vaakapaikka (30.12.2026): kallistus siirtää elementin vasenta alakulmaa ruudun vasemman reunan yli, jolloin logo leikkautui ("ogle Maps").
+    // Siirretään kuvaa oikealle sen verran, että kulma pysyy ruudussa.
+    var cornerX = wv / 2 + sc * (-wv / 2 * Math.cos(rr) - eh / 2 * Math.sin(rr)), tx = cornerX < 2 ? 2 - cornerX : 0;
     if (el) {
-      var tf = Math.abs(r) < 0.02 && Math.abs(ty) < 0.3 ? '' : 'translateY(' + ty.toFixed(1) + 'px) rotate(' + r.toFixed(2) + 'deg) scale(' + sc.toFixed(3) + ')';
+      var tf = Math.abs(r) < 0.02 && Math.abs(ty) < 0.3 ? '' : 'translate(' + tx.toFixed(1) + 'px, ' + ty.toFixed(1) + 'px) rotate(' + r.toFixed(2) + 'deg) scale(' + sc.toFixed(3) + ')';
       if (el.style.transform !== tf) el.style.transform = tf;
     }
-    g3Notch(Math.min(hv - root.Google3D.SETTINGS.attribClipPx, cornerY(ty) - root.Google3D.SETTINGS.attribClipPx * sc - 4));
+    g3Notch(Math.min(hv - root.Google3D.SETTINGS.attribClipPx, cornerY(ty) - root.Google3D.SETTINGS.attribClipPx * sc - 4), root.Google3D.SETTINGS.attribClipW * sc + tx);
   }
 
   // ---------- kiikari (vaihe 3g) ----------
