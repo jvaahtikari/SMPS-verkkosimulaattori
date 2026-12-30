@@ -14490,7 +14490,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
         }
         if (!out.length) return;
         var cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(out), 3));
-        var m = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ color: 0x3e4246, side: THREE.FrontSide })); m.name = 'sisakatto';   // sRGB-ulostulossa keskiharmaa
+        var m = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ color: 0x2c3034, side: THREE.FrontSide })); m.name = 'sisakatto';   // sRGB-ulostulossa keskiharmaa
         o.matrix.decompose(m.position, m.quaternion, m.scale);
         add.push({ parent: o.parent, mesh: m });
       });
