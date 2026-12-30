@@ -33,13 +33,14 @@
     eyeSitM: 2.67,            // istuen: 3,45 m - 0,78 m
     rangeM: 25,               // keskipisteen etäisyys silmästä (m)
     tiltDeg: 90,              // 0 = suoraan alas, 90 = vaakasuoraan
+    rollSign: -1,             // kallistuksen etumerkki Map3DElementin roll-kulmaan: positiivinen roll kiertää Googlen kuvaa vastapäivään, oman kerroksen rollDeg myötäpäivään (mitattu 30.12.2026)
     fovMinDeg: 5, fovMaxDeg: 80,   // Map3DElementin fov (pystysuuntainen) hyväksyy 5 ... 80 astetta
     minIntervalMs: 15,        // kameran päivitys joka kuvalla, enintään noin 60 kertaa sekunnissa
     steadyTimeoutMs: 60000,   // jos kartta ei vakiinnu tässä ajassa, se luodaan kerran uudelleen ja sitten palataan omaan maisemaan (25 s oli liian tiukka, testiraportti 2.11.2026)
     keyStore: 'sim.googleKey',
     altStore: 'sim.googleAltOffset',
     calibStore: 'sim.googleKalib',
-    attribClipPx: 26, attribClipW: 170,   // vain vasemman alakulman lovi (logo ja tietolähteet), ei koko alareunan kaistaa (27.10.2026)
+    attribClipPx: 26, attribClipW: 150,   // vasemman alakulman lovi logon kokoisena (logo ja tietolähteet), ei kaistaa (27.10.2026, 30.12.2026)
     attribClipPxOld: 24,         // oman kankaan alareunasta rajataan tämän verran pois, jotta Googlen lähdemerkintä (logo ja tietolähteet) jää näkyviin
     fogLevelsKm: [0, 20, 10, 5, 2, 1],  // sumukerroksen näkyvyys (km), 0 = ei sumukerrosta
     googleVeneSkaala: 1.08,   // vaihe 3o: omat veneet piirretään kerrostilassa näin paljon suurempina, jotta ne peittävät Googlen veneiden reunat
@@ -93,7 +94,9 @@
     // katse alaspäin (pitchDownDeg, vain alaspäin, koska Googlen tilt ei sisällä vaakatason yläpuolta): kamera on keskipisteen yläpuolella
     var pd = clamp(p.pitchDownDeg || 0, 0, 60), c = moveAlong(eye.lat, eye.lon, look, range * Math.cos(pd * RAD));
     var fov = clamp(p.vfovDeg != null ? p.vfovDeg : 45, S.fovMinDeg, S.fovMaxDeg);
-    return { lat: c.lat, lng: c.lon, altitude: alt - range * Math.sin(pd * RAD), range: range, heading: look, tilt: tilt - pd, fov: fov, eye: { lat: eye.lat, lng: eye.lon, altitude: alt } };
+    // kallistus (rollDeg, 30.12.2026): Map3DElementin roll-kulma, jolloin kuva kallistuu kameran mukana eikä elementtiä tarvitse kiertää CSS:llä (logo pysyy paikallaan)
+    var roll = clamp(p.rollDeg || 0, -45, 45) * (S.rollSign || 1);
+    return { lat: c.lat, lng: c.lon, altitude: alt - range * Math.sin(pd * RAD), range: range, heading: look, tilt: tilt - pd, fov: fov, roll: roll, eye: { lat: eye.lat, lng: eye.lon, altitude: alt } };
   }
 
   // ---------- avain (selaimen muisti) ----------
@@ -371,7 +374,7 @@
       var c = camera(p);
       try {
         map.center = { lat: c.lat, lng: c.lng, altitude: c.altitude };
-        map.heading = c.heading; map.tilt = c.tilt; map.range = c.range; map.fov = c.fov;
+        map.heading = c.heading; map.tilt = c.tilt; map.range = c.range; map.fov = c.fov; map.roll = c.roll;
       } catch (e) { fail('Google 3D -kameran päivitys epäonnistui: ' + (e && e.message ? e.message : e)); return null; }
       stats.updates++; stats.last = c;
       return c;

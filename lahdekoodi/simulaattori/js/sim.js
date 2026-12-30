@@ -1191,7 +1191,7 @@
     if (on) {
       // vaihe 3n: oma kangas pysyy näkyvissä Googlen kartan päällä (läpinäkyvä tausta), ja Googlen lisenssimerkinnän kohta alareunassa jää vapaaksi
       G.view.setCalib(root.Google3D.getCalib()); G.view.setFogKm(G.fogKm); G.view.setOverlay(true); applyBoatMode();
-      $('v3').classList.add('g3d-over'); G.g3NotchY = null; G.g3NotchW = null; var gS = root.Google3D.SETTINGS; canvas.style.clipPath = 'polygon(0 0, 100% 0, 100% 100%, ' + gS.attribClipW + 'px 100%, ' + gS.attribClipW + 'px calc(100% - ' + gS.attribClipPx + 'px), 0 calc(100% - ' + gS.attribClipPx + 'px))'; $('pane3d').classList.add('g3d');
+      $('v3').classList.add('g3d-over'); G.g3NotchY = null; canvas.style.clipPath = ''; $('pane3d').classList.add('g3d');
     } else {
       canvas.style.visibility = ''; canvas.style.clipPath = ''; G.view.veil.style.visibility = '';
       G.view.setOverlay(false); applyBoatMode();
@@ -1231,34 +1231,29 @@
     var v = G.view, vf = v.vfovRequested(), h = $('v3').clientHeight || 1, m = G.g3M || 0;
     return m > 0 ? 2 * Math.atan(Math.tan(vf * RAD / 2) * Math.max(0.2, (h - 2 * m) / h)) / RAD : vf;
   }
-  function g3Notch(y, w) {
+  // Oman kankaan lovi Googlen logon kohdalla: logon kokoinen suorakaide (ei kaistaa alareunaan asti), jotta logo näkyy ja oma vesi jatkuu sen ympärillä (30.12.2026)
+  function g3Notch(y) {
     var c = G.view ? G.view.canvas : null; if (!c || !(G.ext === 'google')) return;
-    y = Math.round(y); var W = Math.round(w || root.Google3D.SETTINGS.attribClipW);
-    if (Math.abs(y - (G.g3NotchY || -1e9)) < 2 && W === G.g3NotchW) return; G.g3NotchY = y; G.g3NotchW = W;
-    c.style.clipPath = 'polygon(0 0, 100% 0, 100% 100%, ' + W + 'px 100%, ' + W + 'px ' + y + 'px, 0 ' + y + 'px)';
+    y = Math.round(y); if (y === G.g3NotchY) return; G.g3NotchY = y;
+    var W = root.Google3D.SETTINGS.attribClipW, H = root.Google3D.SETTINGS.attribClipPx, y1 = y + H;
+    c.style.clipPath = 'polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 ' + y1 + 'px, ' + W + 'px ' + y1 + 'px, ' + W + 'px ' + y + 'px, 0 ' + y + 'px)';
   }
   function updateGoogle() {
     if (G.ext !== 'google' || !G.g3 || !G.g3.isActive()) return;
-    var el = G.g3.element(), box = el && el.parentNode, hv = $('v3').clientHeight || 1, wv = $('v3').clientWidth || 1, m = g3MarginFor(hv);
+    var el = G.g3.element(), box = el && el.parentNode, hv = $('v3').clientHeight || 1, m = g3MarginFor(hv);
     if (box && G.g3M !== m) { G.g3M = m; box.style.top = box.style.bottom = m + 'px'; $('pane3d').style.setProperty('--g3m', m + 'px'); }
-    G.g3.update(g3Params());
-    // keinunta (pään vakautuksen jälkeen): Googlen kuva kierretään ja siirretään kuvatasossa samaan asentoon kuin oman kerroksen kamera, koska Googlen kamera
-    // ei käänny horisontin yläpuolelle eikä kallistu. Suurennus peittää kallistuksen paljastamat kulmat.
-    var ct = g3Motion() ? G.view.camTilt() : null, ty = 0, r = 0, sc = 1, eh = hv - 2 * m;
-    if (el && ct) {
-      var ppd = hv / Math.max(10, G.view.vfovRequested()); ty = ct.pitchDeg * ppd; r = ct.rollDeg; sc = 1 + Math.min(0.12, Math.abs(r) / 45);   // suurennus enintään 12 % (30.12.2026): Googlen logo kasvaa samassa suhteessa, ennen 35 %
-    }
-    // logon kulman (elementin vasen alakulma) paikka muunnoksen jälkeen; jos se menisi ruudun alle, siirtoa rajoitetaan
-    var rr = r * RAD, cornerY = function (t) { return hv / 2 + t + sc * (-wv / 2 * Math.sin(rr) + eh / 2 * Math.cos(rr)); };
-    var over = cornerY(ty) - (hv - 3); if (over > 0) ty -= over;
-    // logon kulman vaakapaikka (30.12.2026): kallistus siirtää elementin vasenta alakulmaa ruudun vasemman reunan yli, jolloin logo leikkautui ("ogle Maps").
-    // Siirretään kuvaa oikealle sen verran, että kulma pysyy ruudussa.
-    var cornerX = wv / 2 + sc * (-wv / 2 * Math.cos(rr) - eh / 2 * Math.sin(rr)), tx = cornerX < 2 ? 2 - cornerX : 0;
+    // keinunta (pään vakautuksen jälkeen): kallistus viedään Googlen kameran roll-kulmaan ja nyökkäys siirtona kuvatasossa, koska Googlen kamera ei käänny
+    // horisontin yläpuolelle. Kuvaa ei kierretä eikä suurenneta CSS:llä (30.12.2026): logo pysyy suorassa ja samankokoisena.
+    var ct = g3Motion() ? G.view.camTilt() : null, ty = 0, eh = hv - 2 * m, pr = g3Params();
+    if (el && ct) { var ppd = hv / Math.max(10, G.view.vfovRequested()); ty = ct.pitchDeg * ppd; pr.rollDeg = ct.rollDeg; }
+    G.g3.update(pr);
+    // elementin alareuna (logo) ei saa mennä ruudun alle: siirtoa rajoitetaan
+    var over = hv / 2 + ty + eh / 2 - (hv - 3); if (over > 0) ty -= over;
     if (el) {
-      var tf = Math.abs(r) < 0.02 && Math.abs(ty) < 0.3 ? '' : 'translate(' + tx.toFixed(1) + 'px, ' + ty.toFixed(1) + 'px) rotate(' + r.toFixed(2) + 'deg) scale(' + sc.toFixed(3) + ')';
+      var tf = Math.abs(ty) < 0.3 ? '' : 'translateY(' + ty.toFixed(1) + 'px)';
       if (el.style.transform !== tf) el.style.transform = tf;
     }
-    g3Notch(Math.min(hv - root.Google3D.SETTINGS.attribClipPx, cornerY(ty) - root.Google3D.SETTINGS.attribClipPx * sc - 4), root.Google3D.SETTINGS.attribClipW * sc + tx);
+    g3Notch(hv / 2 + ty + eh / 2 - root.Google3D.SETTINGS.attribClipPx);
   }
 
   // ---------- kiikari (vaihe 3g) ----------
