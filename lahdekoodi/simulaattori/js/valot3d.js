@@ -71,7 +71,11 @@
   function create(view, opts) {
     opts = opts || {};
     var THREE = root.THREE, P = root.Paikka, scene = view.scene, U = view.uniforms;
-    var S = { valoPx: 15, heijPx: 8, heijMatka: 3000, heitinKulma: 5.5, heitinMatka: 900, heitinI: 3.2, heitinX: 1.1, heitinY: 3.05, heitinSivu: 0.75, keilaPituus: 320, keilaAlfa: 0.075 };
+    // Näkyvyysmalli (30.12.2026): valon kirkkaus havaitaan logaritmisesti; täysi kirkkaus alle valoLahiM:n päässä, kynnys nimellisellä kantamalla (nakyvyys, M).
+    // Maantieteellinen kantama 2,03 M * (sqrt(h_valo) + sqrt(h_silmä)) katkaisee valon horisontin taakse. Kiikari (7x50) kerää noin 50-kertaisesti valoa, joten
+    // kantama kerrotaan kiikariKerroin-arvolla ja piste piirretään suurempana. Heijastimet: valo kulkee matkan kahdesti (1/d^4), havaittuna logaritmisesti:
+    // täysi kirkkaus heijLahiM:n päässä, kynnys heijMatka-etäisyydellä (noin 1 Mcd:n valonheitin, selkeä sää).
+    var S = { valoPx: 15, heijPx: 8, heijMatka: 2500, heijLahiM: 700, valoLahiM: 400, kiikariKerroin: 2.5, heijKiikariKerroin: 1.8, heitinKulma: 5.5, heitinMatka: 900, heitinI: 3.2, heitinX: 1.1, heitinY: 3.05, heitinSivu: 0.75, keilaPituus: 320, keilaAlfa: 0.075 };
     if (opts.settings) for (var k in opts.settings) S[k] = opts.settings[k];
 
     // loistot: pistepilvi, jonka attribuutit päivitetään joka kuvalla
@@ -153,14 +157,17 @@
     // Päivitys joka kuvalla: st = aluksen tila (x, y, hdg ruutusuuntana), simSek = simulaatioaika (s), pimeys 0 ... 1
     function paivita(st, simSek, pimeys) {
       rakennaLista();
-      var cam = view.camera.getWorldPosition(tmpA), n = lista.length;
-      mat.uniforms.uDpr.value = view.renderer.getPixelRatio();
+      var cam = view.camera.getWorldPosition(tmpA), n = lista.length, kiik = !!(view.isBino && view.isBino());
+      mat.uniforms.uDpr.value = view.renderer.getPixelRatio(); mat.uniforms.uPx.value = S.valoPx * (kiik ? 1.5 : 1);
+      var hEye = Math.max(0.5, cam.y), geoEye = 2030 * Math.sqrt(hEye);
       for (var i = 0; i < n; i++) {
         var l = lista[i], dx = cam.x - pos[i * 3], dy = -cam.z - (-pos[i * 3 + 2]), d = Math.hypot(dx, dy);
         var I = 0, r = 1, g = 1, b = 0.8;
         if (pimeys > 0.01) {
-          var range = (Number(l.nakyvyys) > 0 ? Number(l.nakyvyys) : 3) * 1852 * 1.2;
-          var vis = 1 - Math.min(1, d / range); vis = vis > 0 ? Math.sqrt(vis) : 0;
+          var range = (Number(l.nakyvyys) > 0 ? Number(l.nakyvyys) : 3) * 1852 * (kiik ? S.kiikariKerroin : 1);
+          var vis = d <= S.valoLahiM ? 1 : Math.max(0, 1 - Math.log(d / S.valoLahiM) / Math.log(Math.max(range, S.valoLahiM * 1.01) / S.valoLahiM));
+          var geo = geoEye + 2030 * Math.sqrt(Math.max(0.5, pos[i * 3 + 1]));   // maantieteellinen kantama (m): valo häviää horisontin taakse
+          if (d > geo * 0.92) vis *= Math.max(0, 1 - (d - geo * 0.92) / (geo * 0.1));
           if (vis > 0) {
             // suunta merelta valoa kohti (tosisuunta): katsojasta valoon
             var gridBrg = Math.atan2(-dx, -dy) / RAD, tos = P ? P.gridToTrue(gridBrg, pos[i * 3], -pos[i * 3 + 2]) : gridBrg;
@@ -196,9 +203,10 @@
       });
       // heijastimet keilan sisällä
       rakennaHeijastimet();
-      var nh = hLista.length, Rh = nakyvyysM > 0 ? Math.min(S.heijMatka, nakyvyysM * 0.5) : S.heijMatka;
+      var kiik2 = !!(view.isBino && view.isBino()), RhMax = S.heijMatka * (kiik2 ? S.heijKiikariKerroin : 1);
+      var nh = hLista.length, Rh = nakyvyysM > 0 ? Math.min(RhMax, nakyvyysM * 0.5) : RhMax, R0 = Math.min(S.heijLahiM, Rh * 0.5), lnR = Math.log(Rh / R0);
       var c1 = Math.cos(S.heitinKulma * 1.25 * RAD), c0 = Math.cos(S.heitinKulma * 0.55 * RAD);
-      hMat.uniforms.uDpr.value = mat.uniforms.uDpr.value;
+      hMat.uniforms.uDpr.value = mat.uniforms.uDpr.value; hMat.uniforms.uPx.value = S.heijPx * (kiik2 ? 1.5 : 1);
       for (var q = 0; q < nh; q++) {
         var Ih = 0;
         if (paalla.length && pimeys > 0.01) {
@@ -207,8 +215,8 @@
             if (hd < 1 || hd > Rh) continue;
             var cs = (hx * L.wDir.x + hy * L.wDir.y + hz * L.wDir.z) / hd;
             if (cs <= c1) continue;
-            var kk = Math.min(1, (cs - c1) / (c0 - c1)), dd = 1 - hd / Rh;
-            Ih = Math.max(Ih, kk * kk * (3 - 2 * kk) * Math.min(1, 0.25 + 1.1 * Math.pow(dd, 0.8)));
+            var kk = Math.min(1, (cs - c1) / (c0 - c1)), dd = hd <= R0 ? 1 : Math.max(0, 1 - Math.log(hd / R0) / lnR);   // 1/d^4 logaritmisesti havaittuna
+            Ih = Math.max(Ih, kk * kk * (3 - 2 * kk) * dd);
           }
         }
         hAlf[q] = Ih * pimeys;

@@ -503,34 +503,8 @@
       group.traverse(function (o) { if (o.isMesh && o.material && o.material.map && o.material.map.isCanvasTexture) { o.material.map.encoding = THREE.sRGBEncoding; o.material.map.needsUpdate = true; } });
       // sisätilan täytevalo: ohjaamon punaiset pinnat saavat hieman omaa kirkkautta, koska sisätilassa ei ole erillistä valaistusta
       group.traverse(function (o) { if (o.isMesh && o.material && o.material.color && BOAT_RED[o.material.color.getHexString()]) { o.material.emissive = o.material.color.clone().multiplyScalar(0.28); } });
-      innerBlack(group); ceilingLight(group);
+      innerBlack(group);
       mergeBoat(group);
-    }
-    // Ohjaamon katto on GLB-mallissa lähes musta laatta (väri 0,08), jolloin sisäkatto näkyi pikimustana (30.12.2026). Laatan alaspäin osoittavista kolmioista
-    // tehdään oma sisäkattoverkko valaistuksesta riippumattomalla (MeshBasic) harmaalla, 1 cm laatan alapuolelle; se ei yhdisty runkoverkkoon (yksi piirtokutsu).
-    function ceilingLight(group) {
-      group.updateMatrixWorld(true);
-      var bb = new THREE.Box3(), add = [];
-      group.traverse(function (o) {
-        if (!o.isMesh || !o.material || !o.material.color) return;
-        var c = o.material.color; if (Math.max(c.r, c.g, c.b) > 0.16) return;
-        o.geometry.computeBoundingBox(); bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
-        if (!(bb.min.y > 3.2 && bb.max.y < 4.0 && bb.min.x > 3.0 && bb.max.x < 8.5 && bb.max.x - bb.min.x > 1.5 && bb.max.z - bb.min.z > 1.5)) return;
-        var g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, P3 = g.attributes.position, out = [];
-        var a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(), nrm = new THREE.Vector3();
-        for (var i = 0; i < P3.count; i += 3) {
-          a.fromBufferAttribute(P3, i); b.fromBufferAttribute(P3, i + 1); d.fromBufferAttribute(P3, i + 2);
-          nrm.subVectors(b, a).cross(d.clone().sub(a)).normalize();
-          if (nrm.y < -0.5) out.push(a.x, a.y - 0.01, a.z, b.x, b.y - 0.01, b.z, d.x, d.y - 0.01, d.z);
-        }
-        if (!out.length) return;
-        var cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(out), 3));
-        var m = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ color: 0x2c3034, side: THREE.FrontSide })); m.name = 'sisakatto';   // sRGB-ulostulossa keskiharmaa
-        o.matrix.decompose(m.position, m.quaternion, m.scale);
-        add.push({ parent: o.parent, mesh: m });
-      });
-      add.forEach(function (x) { x.parent.add(x.mesh); });
-      return add.length;
     }
     // Ohjaamon punainen ikkunavyöhyke on GLB-mallissa yksikerroksinen kaksipuolinen kuori, jonka takapinta näkyi ohjaamosta punaisena (30.12.2026, palaute).
     // Kuori piirretään ulkoa yksipuolisena punaisena, ja sisäpuolelle lisätään käännetty kopio mustana (kiertosuunta ja normaalit käännetty), jotta yhdistäminen toimii.

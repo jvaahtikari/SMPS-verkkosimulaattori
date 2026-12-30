@@ -15,7 +15,7 @@
   'use strict';
   var THREE = root.THREE, MM = root.Merimerkit3D;
   var EC = { r: [0.886, 0.129, 0.110], g: [0.075, 0.627, 0.290], y: [0.949, 0.765, 0.067], b: [0.07, 0.07, 0.07], w: [0.95, 0.95, 0.95], k: [0.9, 0.9, 0.88] };
-  var SETTINGS = { loadRadius: 7000, showRadius: 6500, binoRadius: 9000, resync: 400, minPx: 1.0, maanpintaRaja: 0.25, kummeliLahi: 150, kummeliHyst: 20 };   // showRadius kattaa loistojen 6 000 m:n rajan, binoRadius kiikarin 8,4 km:n viittarajan
+  var SETTINGS = { loadRadius: 7000, showRadius: 6500, binoRadius: 9000, lightRadius: 11000, resync: 400, minPx: 1.0, maanpintaRaja: 0.25, kummeliLahi: 150, kummeliHyst: 20 };   // lightRadius (30.12.2026): loistot listataan yötä varten tähän asti (nimellinen kantama jopa 6 M = 11 km), vain valopisteinä   // showRadius kattaa loistojen 6 000 m:n rajan, binoRadius kiikarin 8,4 km:n viittarajan
 
   function Builder() { this.pos = []; this.nor = []; this.col = []; this.wid = []; this.wide = false; }
   // sylinteri tai katkaistu kartio: (x, z) keskipiste, säteet r0 (alhaalla) ja r1 (ylhäällä), y0..y1, väri [r,g,b]
@@ -135,6 +135,17 @@
             sektorit: (a.sektorit || []).map(function (s) { return { alku: s.alku, loppu: s.loppu, vari: s.vari, rgb: MM.VALO_RGB[String(s.vari).toLowerCase()] || MM.VALO_RGB.v }; }) });
         }
       });
+      // kaukaiset loistot (30.12.2026): pelkät valopisteet valot3d.js:lle lightRadius-säteeltä, 3D-mallia ei tehdä; maanpinta tuntematon -> 0
+      if (S.lightRadius > radius()) {
+        var seen = {}; lights.forEach(function (l) { seen[String(l.numero)] = 1; });
+        var rIn = radius();
+        M.near(x, y, S.lightRadius).forEach(function (a) {
+          if (!(a.valaistu || a.valotunnus) || seen[String(a.numero)] || Math.hypot(a.x - x, a.y - y) <= rIn) return;
+          var gz2 = Math.max(0, groundAt(a.x, a.y) || 0), p2 = MM._normalisoi(a, MM.ASETUKSET);
+          lights.push({ numero: a.numero, nimi: a.nimi, tyyppi: a.tyyppi, x: a.x, y: a.y, maanpinta: gz2, valoKorkeus: a.valoKorkeus, valotunnus: a.valotunnus, nakyvyys: p2.nakyvyys, valaistu: a.valaistu, kaukana: true,
+            sektorit: (a.sektorit || []).map(function (s2) { return { alku: s2.alku, loppu: s2.loppu, vari: s2.vari, rgb: MM.VALO_RGB[String(s2.vari).toLowerCase()] || MM.VALO_RGB.v }; }) });
+        });
+      }
       last.unknown = unknown;
       M.nearSigns(x, y, radius()).forEach(function (sg) {
         var ts = { tyyppi: 'Vesiliikennemerkki', lajityyppi: sg.laji, rajoitusarvo: sg.arvo, lisakilpi1: sg.kilpi, nimi: sg.nimi };
