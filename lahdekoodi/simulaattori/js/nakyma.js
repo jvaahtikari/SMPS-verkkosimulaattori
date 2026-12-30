@@ -232,6 +232,7 @@
         '}',
         'uniform vec3 uSpotPos; uniform vec3 uSpotDir; uniform float uSpotCos; uniform float uSpotI;',
         'uniform vec3 uSpotPos2; uniform vec3 uSpotDir2; uniform float uSpotI2;',
+        'uniform vec4 uNotch; uniform float uNotchPx;',   // Googlen logon lovi (kuvapisteinä, GL-koordinaatit, x0 y0 x1 y1; x1 <= 0 = ei lovea)
         'varying vec3 vW; varying float vDepth;',
         // valonheittimen valaisema vesi: keilan sisällä lämmin valo, joka himmenee etäisyyden mukaan, aallot välkehtivät
         'vec3 spotVesi(vec3 sP, vec3 sD, float sI, vec3 n, vec3 v){',
@@ -243,6 +244,13 @@
         '  return vec3(1.0, 0.94, 0.82) * sI * edge * att * (0.10 + 1.6 * sp);',
         '}',
         'void main(){',
+        // Google 3D -tila (30.12.2026): vettä ei piirretä Googlen logon kohdalle, jotta logo näkyy; vene ja muut kohteet piirtyvät silti sen päälle, eikä
+        // kankaaseen tarvitse leikata reikää (reikä leikkasi myös veneen). Loven ympärille ohut tumma reunus veteen.
+        '  float notchD = 1.0e9;',
+        '  if (uNotch.z > 0.0) {',
+        '    vec2 fc = gl_FragCoord.xy; notchD = max(max(uNotch.x - fc.x, fc.x - uNotch.z), max(uNotch.y - fc.y, fc.y - uNotch.w));',
+        '    if (notchD <= 0.0) discard;',
+        '  }',
         '  vec2 p = vW.xz; float t = uTime; float dist = length(cameraPosition - vW);',
         '  float fade = 1.0 / (1.0 + dist * 0.004);',
         '  vec2 g = vec2(0.0); float wa = seaAmp(vW);',
@@ -323,6 +331,7 @@
         '  if (uSpotI2 > 0.0) c += spotVesi(uSpotPos2, uSpotDir2, uSpotI2, n, v);',
         '  float f = 1.0 - exp(-vDepth * uFogDensity);',
         '  c = mix(c, uFogColor, clamp(f, 0.0, 1.0));',
+        '  c *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 1.5 * uNotchPx, notchD));',
         '  gl_FragColor = vec4(c, 1.0);',
         '}'
       ].join('\n')
@@ -405,6 +414,7 @@
       uCloudTex: { value: cloudTex }, uCloud: { value: S.cloudCover }, uWaveTex: { value: makeWaveTexture() }, uWindDir: { value: new THREE.Vector2(0.7, -0.7) }, uWaveAmp: { value: 1 }, uWaveLen: { value: 3 }, uSteep: { value: 0.06 }, uWindSpd: { value: 3 }, uSeaTex: { value: null }, uSeaO: { value: new THREE.Vector2() }, uSeaU: { value: new THREE.Vector2(1, 0) }, uSeaV: { value: new THREE.Vector2(0, 1) }, uSeaHalf: { value: 1200 }, uSeaOn: { value: 0 }, uCloudLit: { value: new THREE.Color('#ffffff') }, uCloudShade: { value: new THREE.Color('#b0c0d6') },
       // valonheitin (vaihe 4, valot3d.js): paikka ja suunta maailmassa, keilan kosini ja päällä (1) tai pois (0)
       uMoonDir: { value: new THREE.Vector3(0, -1, 0) }, uMoonI: { value: 0 }, uStars: { value: 0 },
+      uNotch: { value: new THREE.Vector4(0, 0, 0, 0) }, uNotchPx: { value: 1 },
       uSpotPos: { value: new THREE.Vector3() }, uSpotDir: { value: new THREE.Vector3(1, 0, 0) }, uSpotCos: { value: 0.995 }, uSpotI: { value: 0 }, uSpotPos2: { value: new THREE.Vector3() }, uSpotDir2: { value: new THREE.Vector3(1, 0, 0) }, uSpotI2: { value: 0 }
     };
     U.uSeaTex.value = new THREE.DataTexture(new Uint8Array([64]), 1, 1, THREE.LuminanceFormat, THREE.UnsignedByteType); U.uSeaTex.value.needsUpdate = true;
@@ -870,6 +880,12 @@
       setOverlay: setOverlay, isOverlay: function () { return ov.on; }, setFogKm: setFogKm, getFogKm: function () { return ov.fogKm; }, setCalib: setCalib, getCalib: function () { return { dHeadingDeg: ov.cal.dHeadingDeg, dPitchDeg: ov.cal.dPitchDeg, tanScale: ov.cal.tanScale }; },
       vfovRequested: function () { return reqVfov; }, eyeAboveWaterM: function () { return eyeZ() - S.waterlineZ; }, overlayHide: overlayHide, wmask: wmask, overlayMat: ov.mat, overlayDome: ov.dome, overlaySettings: ov,
       setCameraPitch: function (d) { camPitchDeg = d; }, isSeated: function () { return seated; },
+      // Googlen logon lovi veteen (CSS-kuvapisteinä kankaan vasemmasta yläkulmasta; w <= 0 poistaa). Muunnetaan piirtopuskurin kuvapisteiksi (GL: y alhaalta).
+      setNotch: function (x, y, wN, hN) {
+        var pr = renderer.getPixelRatio(), hh = renderer.domElement.height;
+        if (!(wN > 0) || !(hN > 0)) { U.uNotch.value.set(0, 0, 0, 0); return; }
+        U.uNotch.value.set(x * pr, hh - (y + hN) * pr, (x + wN) * pr, hh - y * pr); U.uNotchPx.value = pr;
+      },
       camTilt: function () { return camTilt; }, setWind: setWind, setSea: setSea, sea: function () { return sea; }, getWind: function () { return { fromDeg: S.windFromDeg, speed: S.windSpeed }; }, setQuality: setQuality, getQuality: function () { return quality; },
       setBinoculars: setBinoculars, isBino: function () { return bino.on; }, setBinoPitch: setBinoPitch, getBinoPitch: function () { return bino.pitch; },
       baseHfov: baseHfov, gazeSens: function () { return bino.on ? 1 / S.kiikariSuurennus : 1; }, binoState: function () { return { on: bino.on, gaze0: bino.gaze0, pitch: bino.pitch, shakeYaw: bino.shakeYaw, shakePitch: bino.shakePitch }; }

@@ -1191,9 +1191,9 @@
     if (on) {
       // vaihe 3n: oma kangas pysyy näkyvissä Googlen kartan päällä (läpinäkyvä tausta), ja Googlen lisenssimerkinnän kohta alareunassa jää vapaaksi
       G.view.setCalib(root.Google3D.getCalib()); G.view.setFogKm(G.fogKm); G.view.setOverlay(true); applyBoatMode();
-      $('v3').classList.add('g3d-over'); G.g3NotchY = null; canvas.style.clipPath = ''; if ($('g3badge')) $('g3badge').hidden = true; $('pane3d').classList.add('g3d');
+      $('v3').classList.add('g3d-over'); G.g3NotchY = null; canvas.style.clipPath = ''; $('pane3d').classList.add('g3d');
     } else {
-      canvas.style.visibility = ''; canvas.style.clipPath = ''; G.view.veil.style.visibility = ''; if ($('g3badge')) $('g3badge').hidden = true;
+      canvas.style.visibility = ''; canvas.style.clipPath = ''; G.view.veil.style.visibility = ''; G.g3NotchY = null; if (G.view.setNotch) G.view.setNotch(0, 0, 0, 0);
       G.view.setOverlay(false); applyBoatMode();
       $('v3').classList.remove('g3d-over'); $('pane3d').classList.remove('g3d');
     }
@@ -1231,15 +1231,13 @@
     var v = G.view, vf = v.vfovRequested(), h = $('v3').clientHeight || 1, m = G.g3M || 0;
     return m > 0 ? 2 * Math.atan(Math.tan(vf * RAD / 2) * Math.max(0.2, (h - 2 * m) / h)) / RAD : vf;
   }
-  // Oman kankaan lovi Googlen logon kohdalla: logon kokoinen suorakaide (ei kaistaa alareunaan asti), jotta logo näkyy ja oma vesi jatkuu sen ympärillä (30.12.2026)
-  function g3Notch(y) {
-    var c = G.view ? G.view.canvas : null; if (!c || !(G.ext === 'google')) return;
-    y = Math.round(y); if (y === G.g3NotchY) return; G.g3NotchY = y;
-    var W = root.Google3D.SETTINGS.attribClipW, H = root.Google3D.SETTINGS.attribClipPx, y1 = y + H;
-    c.style.clipPath = 'polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 ' + y1 + 'px, ' + W + 'px ' + y1 + 'px, ' + W + 'px ' + y + 'px, 0 ' + y + 'px)';
-    // ohut kehys loven ympärille (ei logon päälle), jotta lovi näyttää tarkoitukselliselta merkinnältä eikä reiältä
-    var b = $('g3badge'); if (!b) { b = document.createElement('div'); b.id = 'g3badge'; $('v3').appendChild(b); }
-    b.style.top = y + 'px'; b.style.width = W + 'px'; b.style.height = H + 'px'; b.hidden = false;
+  // Googlen logon lovi (30.12.2026): vettä ei piirretä logon kohdalle (nakyma.js setNotch), kankaaseen ei leikata reikää. Logo on elementin vasemmassa
+  // alakulmassa: teksti noin 9-30 px alareunasta ja noin 150 px leveä, joten lovi kattaa alueen attribClipBottom...attribClipBottom + attribClipPx.
+  function g3Notch(bottomY) {
+    if (!G.view || !G.view.setNotch) return;
+    var gS = root.Google3D.SETTINGS, y = Math.round(bottomY - gS.attribClipBottom - gS.attribClipPx);
+    if (y === G.g3NotchY) return; G.g3NotchY = y;
+    G.view.setNotch(0, y, gS.attribClipW, gS.attribClipPx);
   }
   function updateGoogle() {
     if (G.ext !== 'google' || !G.g3 || !G.g3.isActive()) return;
@@ -1256,7 +1254,7 @@
       var tf = Math.abs(ty) < 0.3 ? '' : 'translateY(' + ty.toFixed(1) + 'px)';
       if (el.style.transform !== tf) el.style.transform = tf;
     }
-    g3Notch(hv / 2 + ty + eh / 2 - root.Google3D.SETTINGS.attribClipPx);
+    g3Notch(hv / 2 + ty + eh / 2);
   }
 
   // ---------- kiikari (vaihe 3g) ----------

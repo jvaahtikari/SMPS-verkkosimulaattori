@@ -40,7 +40,7 @@
     keyStore: 'sim.googleKey',
     altStore: 'sim.googleAltOffset',
     calibStore: 'sim.googleKalib',
-    attribClipPx: 26, attribClipW: 150,   // vasemman alakulman lovi logon kokoisena (logo ja tietolähteet), ei kaistaa (27.10.2026, 30.12.2026)
+    attribClipPx: 32, attribClipW: 164, attribClipBottom: 2,   // vasemman alakulman lovi logon kokoisena: korkeus, leveys ja väli elementin alareunasta (27.10.2026, 30.12.2026)
     attribClipPxOld: 24,         // oman kankaan alareunasta rajataan tämän verran pois, jotta Googlen lähdemerkintä (logo ja tietolähteet) jää näkyviin
     fogLevelsKm: [0, 20, 10, 5, 2, 1],  // sumukerroksen näkyvyys (km), 0 = ei sumukerrosta
     googleVeneSkaala: 1.08,   // vaihe 3o: omat veneet piirretään kerrostilassa näin paljon suurempina, jotta ne peittävät Googlen veneiden reunat
