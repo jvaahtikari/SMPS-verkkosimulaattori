@@ -128,9 +128,10 @@ Reittikartan oma kuvaus on tiedostossa [docs/REITTIKARTTA.md](docs/REITTIKARTTA.
 | `reittikartta.html` | Reittikartta yhtenä tiedostona (tuotettu) |
 | `simulaattori.webmanifest` | Kotivalikkoon lisätyn sivun asetukset |
 | `api/` | Vercelin palvelinfunktiot: `google.js` (Google-avain), `simu.js` (miehistötilan Supabase-avain), `mml.js` (Maanmittauslaitoksen välityspalvelu Reittikartalle) |
+| `mallit/` | Repan 3D-malli `Pv417_Repa.glb` (kopio `lahdekoodi/simulaattori/mallit/`-hakemistosta, `build.py` kopioi) |
 | `lahdekoodi/simulaattori.html` | Simulaattorin lähdesivu |
 | `lahdekoodi/simulaattori/js/` | Simulaattorin moduulit (alla) |
-| `lahdekoodi/simulaattori/lib/` | three.js r128 ja supabase-js |
+| `lahdekoodi/simulaattori/lib/` | three.js r128, sen GLTFLoader ja supabase-js |
 | `lahdekoodi/simulaattori/testit/` | Yksikkötestit (Node), Playwright-testit (`*_pw.py`) ja selaintestit (`selain/`) |
 | `lahdekoodi/index.html`, `js/`, `css/`, `lib/`, `tests/` | Reittikartan lähdekoodi ja testit |
 | `lahdekoodi/build.py` | Kokoaa `index.html`:n ja `reittikartta.html`:n repon juureen |
@@ -156,7 +157,7 @@ Simulaattorin moduulit:
 | `miehisto.js` | Miehistötilan yhteys (Supabase Realtime, paikallisesti BroadcastChannel) |
 | `puhe.js` | Miehistötilan puheyhteys (WebRTC) |
 | `aineisto.js`, `mvt.js`, `paikka.js` | Aineistopaketin luku (PMTiles, MVT, Terrain-RGB) ja koordinaatit |
-| `runko.js` | Repan runkomalli |
+| `runko.js` | Repan runkomalli mittataulukosta: rungon kuori, kansikorkeudet ja mitat törmäykseen, pohjakosketukseen ja valoihin; näkyvä vene on GLB-malli `mallit/Pv417_Repa.glb` (Repa vaihe 3g, valokuvien ja piirustusten mukaan), jonka `nakyma.js` lataa ajon alussa, ja runko.js:n malli on varalla, jos lataus epäonnistuu |
 
 ## Julkaisu
 
@@ -232,7 +233,7 @@ Kun muutat Reittikartan lähdekoodia, sama muutos kannattaa viedä myös erillis
 | AIS (Reittikartta) | Fintraffic, Digitraffic | CC BY 4.0 |
 | Nykyinen sää | Open-Meteo.com | CC BY 4.0 |
 | Google 3D -maisema | Google Maps Platform | Googlen ehdot, lähdemerkintä näkyvissä |
-| three.js r128 | three.js-tekijät | MIT |
+| three.js r128 ja GLTFLoader | three.js-tekijät | MIT |
 | supabase-js | Supabase | MIT |
 | Leaflet, pmtiles, protomaps-leaflet (Reittikartta) | | BSD-2, BSD-3 |
 

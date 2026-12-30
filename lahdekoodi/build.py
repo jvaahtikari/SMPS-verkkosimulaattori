@@ -35,3 +35,11 @@ for src, dst in (('simulaattori.html', 'index.html'), ('index.html', 'reittikart
     out = ROOT.parent / dst
     out.write_text(html, encoding='utf-8')
     print(out, len(html.encode('utf-8')), 'tavua')
+
+# Repan GLB-malli (30.12.2026): jaetaan erillisenä tiedostona repon juuren hakemistosta mallit/, koska sitä ei voi upottaa sivuun.
+import shutil
+(ROOT.parent / 'mallit').mkdir(exist_ok=True)
+for glb in (ROOT / 'simulaattori' / 'mallit').glob('*.glb'):
+    dst = ROOT.parent / 'mallit' / glb.name
+    shutil.copyfile(glb, dst)
+    print(dst, dst.stat().st_size, 'tavua')

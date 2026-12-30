@@ -439,29 +439,39 @@
     // laiturit, aallonmurtajat ja vesikivet (aineiston kerros vesieste), alle 1 500 m:n päässä
     var piers = root.Laiturit3D ? root.Laiturit3D.create(scene) : null;
     // ---- alus ----
+    // Runkomalli (runko.js) antaa aina rungon kuoren, kansikorkeudet ja mitat (törmäys, pohjakosketus, valot). Näkyvä vene on 30.12.2026 alkaen
+    // GLB-malli (mallit/Pv417_Repa.glb, Repan vaiheen 3g malli valokuvien ja piirustusten mukaan, 43 000 kolmiota, sisätila ja avoimet ikkunat),
+    // joka ladataan GLTFLoaderilla ajon alussa. Kunnes se on ladattu, tai jos lataus epäonnistuu, näkyvissä on runko.js:n yksinkertaistettu malli.
     var runko = root.Runko.build(THREE, root.Runko.DATA, { interior: true, merge: true });
+    var boatGroup = runko.boat;   // näkyvä vene (vaihtuu GLB-malliin latauksen jälkeen)
     // Suorituskyky: rungon PBR-materiaalit (MeshStandardMaterial) vaihdetaan Lambert-materiaaleiksi, koska ohjelmistopiirrossa ja heikoilla puhelimilla
     // PBR-varjostin hidastaa kuvaa moninkertaisesti eikä ulkoasussa ole eroa tasaisilla pinnoilla.
-    runko.boat.traverse(function (o) {
-      if (!o.isMesh || !o.material) return;
-      var m = o.material;
-      if (m.isMeshStandardMaterial) {
-        var l = new THREE.MeshLambertMaterial({ color: m.color, map: m.map || null, vertexColors: m.vertexColors, side: m.side, transparent: m.transparent, opacity: m.opacity, emissive: m.emissive || new THREE.Color(0) });
-        if (m.name) l.name = m.name; o.material = l; m.dispose();
-      }
-    });
-    // kankaalle piirretyt tekstuurit (rungon tekstit) ovat sRGB-arvoja
-    runko.boat.traverse(function (o) { if (o.isMesh && o.material && o.material.map && o.material.map.isCanvasTexture) { o.material.map.encoding = THREE.sRGBEncoding; o.material.map.needsUpdate = true; } });
+    function prepareBoat(group) {
+      group.traverse(function (o) {
+        if (!o.isMesh || !o.material) return;
+        var m = o.material;
+        if (m.isMeshStandardMaterial) {
+          var l = new THREE.MeshLambertMaterial({ color: m.color, map: m.map || null, vertexColors: m.vertexColors, side: m.side, transparent: m.transparent, opacity: m.opacity, emissive: m.emissive || new THREE.Color(0), alphaTest: m.alphaTest || 0 });
+          if (m.name) l.name = m.name; o.material = l; m.dispose();
+        }
+      });
+      // kankaalle piirretyt tekstuurit (rungon tekstit) ovat sRGB-arvoja
+      group.traverse(function (o) { if (o.isMesh && o.material && o.material.map && o.material.map.isCanvasTexture) { o.material.map.encoding = THREE.sRGBEncoding; o.material.map.needsUpdate = true; } });
+      // sisätilan täytevalo: ohjaamon punaiset pinnat saavat hieman omaa kirkkautta, koska sisätilassa ei ole erillistä valaistusta
+      group.traverse(function (o) { if (o.isMesh && o.material && o.material.color && BOAT_RED[o.material.color.getHexString()]) { o.material.emissive = o.material.color.clone().multiplyScalar(0.28); } });
+      mergeBoat(group);
+    }
+    var BOAT_RED = { d8402a: 1, c42b22: 1, cc3227: 1, c9302a: 1, c8321f: 1 };
     var rig = new THREE.Group(); rig.rotation.order = 'YZX'; scene.add(rig);
+    prepareBoat(runko.boat);
     runko.boat.position.set(-S.pivotX, -S.waterlineZ, 0); rig.add(runko.boat);
-    // sisätilan täytevalo: ohjaamon punainen pinta saa hieman omaa kirkkautta, koska sisätilassa ei ole erillistä valaistusta
-    runko.boat.traverse(function (o) { if (o.isMesh && o.material && o.material.color && o.material.color.getHexString() === 'd8402a') { o.material.emissive = o.material.color.clone().multiplyScalar(0.28); } });
     // Piirtokutsujen vähentäminen: rungon Lambert-verkot yhdistetään kahdeksi (yksipuolinen ja kaksipuolinen) verkoksi kärkivärein.
-    // Ohjelmistopiirrossa ja heikoilla puhelimilla jokainen piirtokutsu maksaa, ja runkomallissa on yli 40 materiaalia.
-    (function mergeBoat() {
-      var bp = runko.boat.position.clone(); runko.boat.position.set(0, 0, 0); runko.boat.updateMatrixWorld(true);
+    // Ohjelmistopiirrossa ja heikoilla puhelimilla jokainen piirtokutsu maksaa, ja runkomallissa on yli 40 materiaalia (GLB-mallissa 650 verkkoa).
+    // Kärkiväreillä (GLB: rungon raita ja vesiviiva paistettu kärkiväreiksi) väri on kärkiväri kertaa materiaalin väri.
+    function mergeBoat(group) {
+      var bp = group.position.clone(); group.position.set(0, 0, 0); group.updateMatrixWorld(true);
       var buckets = { 0: [], 2: [] }, drop = [];
-      runko.boat.traverse(function (o) {
+      group.traverse(function (o) {
         if (!o.isMesh || !o.material || !o.material.isMeshLambertMaterial || o.material.map || o.material.transparent || !o.visible) return;
         buckets[o.material.side === THREE.DoubleSide ? 2 : 0].push(o); drop.push(o);
       });
@@ -470,24 +480,40 @@
         var n = 0; list.forEach(function (o) { var g = o.geometry; n += g.index ? g.index.count : g.attributes.position.count; });
         var pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), k = 0, v = new THREE.Vector3(), nm = new THREE.Matrix3();
         list.forEach(function (o) {
-          var g = o.geometry, P3 = g.attributes.position, N3 = g.attributes.normal, idx = g.index, cnt = idx ? idx.count : P3.count, c = o.material.color, e = o.material.emissive;
+          var g = o.geometry, P3 = g.attributes.position, N3 = g.attributes.normal, C3 = g.attributes.color, idx = g.index, cnt = idx ? idx.count : P3.count, c = o.material.color, e = o.material.emissive;
           var r = Math.min(1, c.r + (e ? e.r : 0)), gg = Math.min(1, c.g + (e ? e.g : 0)), b = Math.min(1, c.b + (e ? e.b : 0));
           nm.getNormalMatrix(o.matrixWorld);
           for (var i = 0; i < cnt; i++) {
             var vi = idx ? idx.getX(i) : i;
             v.fromBufferAttribute(P3, vi).applyMatrix4(o.matrixWorld); pos[k * 3] = v.x; pos[k * 3 + 1] = v.y; pos[k * 3 + 2] = v.z;
             if (N3) { v.fromBufferAttribute(N3, vi).applyMatrix3(nm).normalize(); nor[k * 3] = v.x; nor[k * 3 + 1] = v.y; nor[k * 3 + 2] = v.z; }
-            col[k * 3] = r; col[k * 3 + 1] = gg; col[k * 3 + 2] = b; k++;
+            if (C3) { col[k * 3] = r * C3.getX(vi); col[k * 3 + 1] = gg * C3.getY(vi); col[k * 3 + 2] = b * C3.getZ(vi); }
+            else { col[k * 3] = r; col[k * 3 + 1] = gg; col[k * 3 + 2] = b; }
+            k++;
           }
         });
         var geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
         geo.computeBoundingSphere();
         var m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: side === 2 ? THREE.DoubleSide : THREE.FrontSide }));
-        m.name = 'runko_yhdistetty_' + side; m.frustumCulled = false; runko.boat.add(m);
+        m.name = 'runko_yhdistetty_' + side; m.frustumCulled = false; group.add(m);
       });
       drop.forEach(function (o) { if (o.parent) o.parent.remove(o); o.geometry.dispose(); });
-      runko.boat.position.copy(bp); runko.boat.updateMatrixWorld(true);
+      group.position.copy(bp); group.updateMatrixWorld(true);
+    }
+    // GLB-mallin lataus. Osoite: rakennetulla sivulla (index.html repon juuressa) mallit/, lähdesivulla simulaattori/mallit/. opts.boatModelUrl ohittaa.
+    var boatModel = { url: null, loaded: false, error: null };
+    (function loadBoatModel() {
+      if (!THREE.GLTFLoader || opts.boatModel === false) return;
+      var dev = !!(root.document && root.document.querySelector('script[src$="simulaattori/js/nakyma.js"]'));
+      boatModel.url = opts.boatModelUrl || ((dev ? 'simulaattori/' : '') + 'mallit/Pv417_Repa.glb');
+      new THREE.GLTFLoader().load(boatModel.url, function (g) {
+        var b = g.scene; b.name = 'Pv417_Repa';
+        // GLB on samassa kehyksessä kuin runko.js (x keulaan, y ylös, z SB), joten se asetetaan samaan paikkaan
+        prepareBoat(b);
+        b.position.set(-S.pivotX, -S.waterlineZ, 0); b.visible = runko.boat.visible;
+        rig.remove(runko.boat); rig.add(b); boatGroup = b; boatModel.loaded = true;
+      }, undefined, function (e) { boatModel.error = (e && e.message) || String(e); if (root.console) console.warn('[Nakyma] Repan GLB-malli ei latautunut, käytössä runko.js: ' + boatModel.error); });
     })();
     var seated = false;
     function eyeZ() { return seated ? S.eyeSitZ : S.eyeStandZ; }
@@ -633,7 +659,7 @@
       on = !!on; if (on === bino.on) return;
       if (on) { bino.gaze0 = gazeCmd; bino.pitch = 0; bino.sh.p = [0, 0]; bino.sh.v = [0, 0]; bino.shakeYaw = bino.shakePitch = 0; }
       bino.on = on;
-      runko.boat.visible = !on;   // kiikaria pidetään ikkunan ulkopuolella, joten ohjaamon katto ja ikkunapuitteet eivät peitä kuvaa
+      boatGroup.visible = !on;   // kiikaria pidetään ikkunan ulkopuolella, joten ohjaamon katto ja ikkunapuitteet eivät peitä kuvaa
       if (!on) { gazeCmd = bino.gaze0; gaze = bino.gaze0; bino.pitch = 0; bino.shakeYaw = bino.shakePitch = 0; }
       updateFov();
       aids3d.setBino(on, S.kiikariSuurennus);
@@ -810,7 +836,7 @@
       scene: scene, camera: camera, renderer: renderer, rig: rig, boat: runko, terrain: terrain, aids: aids3d, landmarks: landmarks, piers: piers, canvas: canvas, settings: S, uniforms: U, veil: veil,
       setSize: setSize, render: render, setSimTime: setSimTime, setGaze: setGaze, getGaze: getGaze, stepGaze: stepGaze, getGazeNow: function () { return gaze; }, hfov: function () { return 2 * Math.atan(Math.tan(camera.fov * RAD / 2) * camera.aspect) / RAD; }, setHfov: function (d) { S.hfovDeg = d; updateFov(); }, setSeat: setSeat, setEye: setEye,
       setPixelBudget: setPixelBudget, getPixelBudget: getPixelBudget, rendererStats: rendererStats, frameStats: frameStats, resetFrameStats: resetFrameStats,
-      rebase: rebase, addExtra: addExtra, sunScreen: sunScreen, sun: function () { return sun; }, lightElev: function () { return lightElevDeg; }, night: function () { return night; }, setWeather: setWeather, weather: function () { return { weather: S.weather, moon: S.moonMode, cloud: S.cloudCover }; },
+      rebase: rebase, addExtra: addExtra, sunScreen: sunScreen, sun: function () { return sun; }, lightElev: function () { return lightElevDeg; }, boatModel: function () { return boatModel; }, night: function () { return night; }, setWeather: setWeather, weather: function () { return { weather: S.weather, moon: S.moonMode, cloud: S.cloudCover }; },
       setFree: setFree, clearFree: clearFree,
       setOverlay: setOverlay, isOverlay: function () { return ov.on; }, setFogKm: setFogKm, getFogKm: function () { return ov.fogKm; }, setCalib: setCalib, getCalib: function () { return { dHeadingDeg: ov.cal.dHeadingDeg, dPitchDeg: ov.cal.dPitchDeg, tanScale: ov.cal.tanScale }; },
       vfovRequested: function () { return reqVfov; }, eyeAboveWaterM: function () { return eyeZ() - S.waterlineZ; }, overlayHide: overlayHide, wmask: wmask, overlayMat: ov.mat, overlayDome: ov.dome, overlaySettings: ov,
