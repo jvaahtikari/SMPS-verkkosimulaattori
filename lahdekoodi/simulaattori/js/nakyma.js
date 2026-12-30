@@ -30,6 +30,10 @@
     cloudCover: 0.55,         // pilvien peitto 0...1 (kevyt grafiikka ei piirrä pilviä), sää asettaa (setWeather)
     weather: 'puoli',         // sää (vaihe 4): 'selkea', 'puoli' tai 'pilvi'. Pilvisyys himmentää päivän auringon ja yön kuun ja tähdet
     moonMode: 'auto',         // kuu: 'auto' = kalenterin mukaan (vaihe ja korkeus), 'taysi' = täysikuu korkealla, 'ei' = ei kuuta
+    // Google 3D -kerrostila (30.12.2026): Googlen kuva on kesäpäivän ilmakuva, joten oman veden ja valojen valaistus lukitaan päivällä vähintään tähän auringon
+    // korkeuteen (aste). Talvella keskipäivän aurinko on Tampereella noin 5°, jolloin oma vesi heijasti kellertävää usvaa ja näytti hiekalta Googlen sinisen rannan vieressä.
+    // Siirtymä on liukuva auringon korkeudella 0 ... 4°, joten hämärä ja yö (himmennys) toimivat kuten ennen. Oma näkymä käyttää aina todellista aurinkoa.
+    overlaySunMinDeg: 28,
     maxDist: 8000,
     pixelBudgetMp: 0.55,      // piirtopuskurin pikselien enimmäismäärä (miljoonaa), tarkentuu kuvanopeuden mukaan
     pixelMinMp: 0.3, pixelMaxMp: 1.4,   // alaraja 0,3 (2.11.2026): pienempi tarkkuus porrasti ikkunapuitteet ja kuva näytti rosoiselta
@@ -63,8 +67,10 @@
   var SKY_KEYS = [
     { e: -9, hor: '#161d30', zen: '#05070f', sun: '#ff9a4a', sunI: 0.00, hemiSky: '#2b3a5c', hemiGnd: '#1a1d22', hemiI: 0.10, cloudLit: '#2a3248', cloudShade: '#10141f' },
     { e: -3, hor: '#4a4a66', zen: '#12203f', sun: '#ff8a3a', sunI: 0.03, hemiSky: '#47557a', hemiGnd: '#2b2724', hemiI: 0.20, cloudLit: '#7a6a7e', cloudShade: '#2a2c40' },
-    { e: 1.5, hor: '#f2b27a', zen: '#3b5f9a', sun: '#ff9b4a', sunI: 0.34, hemiSky: '#8fa3c8', hemiGnd: '#5a4a3c', hemiI: 0.34, cloudLit: '#ffc890', cloudShade: '#7a6878' },
-    { e: 8, hor: '#f1d4a8', zen: '#4a7fbd', sun: '#ffc27a', sunI: 0.62, hemiSky: '#a8c0de', hemiGnd: '#6a6048', hemiI: 0.42, cloudLit: '#ffe6c4', cloudShade: '#98a4b8' },
+    // matala aurinko (30.12.2026): horisontin ja sumun sävy viileämpi ja vähemmän kylläinen, koska vesi heijastaa horisontin väriä ja kellanruskea usva teki
+    // vedestä hiekan näköisen (talvella keskipäivän aurinko on 5°). Kullankeltainen jää vain auringon omaan väriin ja pilvien valaistuun puoleen.
+    { e: 1.5, hor: '#dfc3a4', zen: '#3b5f9a', sun: '#ff9b4a', sunI: 0.34, hemiSky: '#8fa3c8', hemiGnd: '#5a4a3c', hemiI: 0.34, cloudLit: '#f8c69a', cloudShade: '#7a6878' },
+    { e: 8, hor: '#dad8cf', zen: '#4a7fbd', sun: '#ffcf96', sunI: 0.62, hemiSky: '#a8c0de', hemiGnd: '#6a6048', hemiI: 0.42, cloudLit: '#fbe9d0', cloudShade: '#98a4b8' },
     { e: 20, hor: '#e4e6dc', zen: '#3472bd', sun: '#ffe2b8', sunI: 0.86, hemiSky: '#b4cde8', hemiGnd: '#6e6b4c', hemiI: 0.48, cloudLit: '#fffaf0', cloudShade: '#a9b9cf' },
     { e: 45, hor: '#dfe6e8', zen: '#2b6bba', sun: '#fff0d8', sunI: 0.98, hemiSky: '#b9d2ee', hemiGnd: '#6e6f4e', hemiI: 0.52, cloudLit: '#ffffff', cloudShade: '#b0c0d6' }
   ];
@@ -551,6 +557,7 @@
         veil.style.display = '';
       }
       applyFog(); updateFov();
+      setSimTime(simMs);   // kerrostilan valaistuslukitus (overlaySunMinDeg) päälle tai pois heti, ei vasta seuraavalla kellon päivityksellä
     }
     function setFogKm(km) { ov.fogKm = Math.max(0, +km || 0); applyFog(); }
     function setCalib(c) { c = c || {}; ov.cal.dHeadingDeg = +c.dHeadingDeg || 0; ov.cal.dPitchDeg = +c.dPitchDeg || 0; ov.cal.tanScale = (+c.tanScale > 0.3 && +c.tanScale < 3) ? +c.tanScale : 1; updateFov(); }
@@ -558,7 +565,7 @@
 
     // ---- tila ----
     var gaze = 0, gazeCmd = 0, w = 1, h = 1, dpr = Math.min(root.devicePixelRatio || 1, 3), pixelMp = S.pixelBudgetMp;
-    var sun = { elevDeg: 45, azDeg: 180 }, sunDirW = new THREE.Vector3(0, 1, 0), simMs = Date.now(), moonDirW = new THREE.Vector3(0, -1, 0), night = null;
+    var sun = { elevDeg: 45, azDeg: 180 }, sunDirW = new THREE.Vector3(0, 1, 0), simMs = Date.now(), moonDirW = new THREE.Vector3(0, -1, 0), night = null, lightElevDeg = 45;
     var frames = [], lastT = 0, bobT = 0, camPitchDeg = 0, sea = null, seaT = 0;
     // aallokko aluksen kohdalla (aallot.js): { hs, tp, toGrid } keinuntaa varten
     function setSea(o) { sea = o; }
@@ -650,6 +657,10 @@
       simMs = ms;
       var s = sun = sunPosition(ms, 61.5, 23.77);
       var e = s.elevDeg;
+      // Google 3D -kerrostila (30.12.2026): valaistuksen aurinko nostetaan kesäpäivän korkeuteen (overlaySunMinDeg), kun todellinen aurinko on horisontin yläpuolella.
+      // Suunta (atsimuutti) pysyy todellisena. sun() palauttaa aina todellisen auringon, jota ajo käyttää hämärän ja yön päättelyyn.
+      if (ov.on && S.overlaySunMinDeg > 0 && e > 0 && e < S.overlaySunMinDeg) e = e + (S.overlaySunMinDeg - e) * smooth01(e / 4);
+      lightElevDeg = e;
       var day = smooth01((e + 3) / 14);          // 0 yöllä ja 1 yli 11 asteen korkeudella
       var gridAz = P.trueToGrid(s.azDeg, 0, 0);
       var a = gridAz * RAD, ce = Math.cos(Math.max(e, -5) * RAD);
@@ -799,7 +810,7 @@
       scene: scene, camera: camera, renderer: renderer, rig: rig, boat: runko, terrain: terrain, aids: aids3d, landmarks: landmarks, piers: piers, canvas: canvas, settings: S, uniforms: U, veil: veil,
       setSize: setSize, render: render, setSimTime: setSimTime, setGaze: setGaze, getGaze: getGaze, stepGaze: stepGaze, getGazeNow: function () { return gaze; }, hfov: function () { return 2 * Math.atan(Math.tan(camera.fov * RAD / 2) * camera.aspect) / RAD; }, setHfov: function (d) { S.hfovDeg = d; updateFov(); }, setSeat: setSeat, setEye: setEye,
       setPixelBudget: setPixelBudget, getPixelBudget: getPixelBudget, rendererStats: rendererStats, frameStats: frameStats, resetFrameStats: resetFrameStats,
-      rebase: rebase, addExtra: addExtra, sunScreen: sunScreen, sun: function () { return sun; }, night: function () { return night; }, setWeather: setWeather, weather: function () { return { weather: S.weather, moon: S.moonMode, cloud: S.cloudCover }; },
+      rebase: rebase, addExtra: addExtra, sunScreen: sunScreen, sun: function () { return sun; }, lightElev: function () { return lightElevDeg; }, night: function () { return night; }, setWeather: setWeather, weather: function () { return { weather: S.weather, moon: S.moonMode, cloud: S.cloudCover }; },
       setFree: setFree, clearFree: clearFree,
       setOverlay: setOverlay, isOverlay: function () { return ov.on; }, setFogKm: setFogKm, getFogKm: function () { return ov.fogKm; }, setCalib: setCalib, getCalib: function () { return { dHeadingDeg: ov.cal.dHeadingDeg, dPitchDeg: ov.cal.dPitchDeg, tanScale: ov.cal.tanScale }; },
       vfovRequested: function () { return reqVfov; }, eyeAboveWaterM: function () { return eyeZ() - S.waterlineZ; }, overlayHide: overlayHide, wmask: wmask, overlayMat: ov.mat, overlayDome: ov.dome, overlaySettings: ov,

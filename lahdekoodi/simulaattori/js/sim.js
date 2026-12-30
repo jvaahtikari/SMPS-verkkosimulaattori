@@ -166,8 +166,26 @@
     if (night) {
       var hr = new Date(ms + helsinkiOffsetMin(ms) * 60000).getUTCHours(), after = hr >= 12;
       el.textContent = (after ? 'Auringonlaskun jälkeen' : 'Ennen auringonnousua') + (sun.elevDeg < -6 ? ', yö. ' : ', hämärä. ') + 'Loistot palavat valotunnustensa mukaan, plotteri on yönäytöllä ja valonheittimet ovat käytettävissä (auringon korkeus ' + Math.round(sun.elevDeg) + '°). Ajo alkaa omalla näkymällä, koska Google 3D on päivänvalokuva.';
-    } else el.textContent = (sun.elevDeg < 3 ? 'Hämärä alkaa, loistot syttyvät. ' : 'Päivänäkymä. ') + 'Auringon korkeus ' + Math.round(sun.elevDeg) + '°. Näkymä seuraa kelloa: yö tulee ajon aikana, kun aurinko laskee.';
+    } else {
+      var lowSun = sun.elevDeg >= 3 && sun.elevDeg < 15, minG = root.Nakyma.SETTINGS.overlaySunMinDeg;
+      el.textContent = (sun.elevDeg < 3 ? 'Hämärä alkaa, loistot syttyvät. ' : 'Päivänäkymä. ') + 'Auringon korkeus ' + Math.round(sun.elevDeg) + '°. Näkymä seuraa kelloa: yö tulee ajon aikana, kun aurinko laskee.' +
+        (lowSun ? ' Matala aurinko: oma maisema on harmaa ja hämyinen. Google 3D -tilassa valaistus on kesäpäivän (aurinko vähintään ' + minG + '°), koska Googlen kuva on kesäkuva.' : '');
+    }
     updateWxHint(ms);
+  }
+  // Oletuspäivä (30.12.2026): tänään, paitsi talvella, kun keskipäivän aurinko jää alle 15°:n. Silloin oletus on kesäpäivä 1.7., koska Repan kausi on avovesiaika
+  // ja Googlen maisema on kesäkuva. Päivän voi vaihtaa kentästä.
+  function defaultDateStr() {
+    var today = todayHelsinki();
+    try {
+      var y = Number(today.slice(0, 4)), noon = Date.UTC(y, Number(today.slice(5, 7)) - 1, Number(today.slice(8, 10)), 10, 0, 0);   // klo 12 Suomen aikaa = 10 UTC (talvi), riittää arvioon
+      if (root.Nakyma.sunPosition(noon, 61.5, 23.77).elevDeg < 15) return y + '-07-01';
+    } catch (e) {}
+    return today;
+  }
+  function updateDateDefaultLabel() {
+    var b = $('segClock').querySelector('button[data-v="custom"] small'); if (!b) return;
+    b.textContent = G.dateStr === todayHelsinki() ? 'oletus tänään 12.00' : 'oletus kesäpäivä 1.7. klo 12.00';
   }
   // ---- nykyinen sää (live, 29.10.2026) ----
   // Open-Meteo (open-meteo.com, avoin, ei avainta, CC BY 4.0): tämänhetkinen tuuli 10 m:n korkeudella, puuskat, pilvisyys ja sääkoodi Näsijärven kohdalta.
@@ -248,7 +266,7 @@
   function updateSceneHint() {
     var el = $('sceneHint'); if (!el) return;
     var has = !!(root.Google3D && root.Google3D.getKey());
-    el.textContent = G.scene === 'google' ? (has ? 'Googlen fotorealistinen maisema, oma vesi, vene ja merkit sen päällä. Hämärässä ja yöllä ajo alkaa omalla maisemalla, koska Google 3D on päivänvalokuva. Ajon aikana vaihto oikean yläkulman napista (Oma näkymä / Google 3D).' : 'Google 3D -avainta ei saatu palvelimelta, joten ajo alkaa omalla maisemalla.') : 'Oma maisema avoimesta aineistosta. Toimii myös ilman verkkoa.';
+    el.textContent = G.scene === 'google' ? (has ? 'Googlen fotorealistinen maisema, oma vesi, vene ja merkit sen päällä. Hämärässä ja yöllä ajo alkaa omalla maisemalla, koska Google 3D on päivänvalokuva. Ajon aikana vaihto oikean yläkulman napista (Oma näkymä / Google 3D). ' + 'Rajoitteet: Googlen kuva on kesäpäivän ilmakuva, joten Google 3D -tilassa oma valaistus lukitaan kesäpäivään (aurinko vähintään ' + root.Nakyma.SETTINGS.overlaySunMinDeg + '°) eikä talvinen matala aurinko näy. Rannassa oma vesi ja Googlen rantaviiva eivät osu täsmälleen yhteen, ja Googlen laiturit, veneet ja rantakivet voivat näyttää leijuvan tai leikkautua. Googlen logo ja lähdemerkintä pysyvät näkyvissä vasemmassa alakulmassa (Googlen käyttöehto), eikä niiden kokoa voi muuttaa.' : 'Google 3D -avainta ei saatu palvelimelta, joten ajo alkaa omalla maisemalla.') : 'Oma maisema avoimesta aineistosta. Toimii myös ilman verkkoa.';
   }
   function initGoogleKey() {
     root.Google3D.fetchServerKey(function () { updateSceneHint(); });
@@ -284,7 +302,7 @@
     if (!G.scene) G.scene = 'google';
     Array.prototype.forEach.call($('segScene').children, function (c) { c.classList.toggle('on', c.getAttribute('data-v') === G.scene); });
     segInit('segScene', function (v) { G.scene = v; try { localStorage.setItem('sim.maisema', v); } catch (e) {} updateSceneHint(); });
-    G.dateStr = todayHelsinki(); $('dateIn').value = G.dateStr;
+    G.dateStr = defaultDateStr(); $('dateIn').value = G.dateStr; updateDateDefaultLabel();
     segInit('segClock', function (v) { G.clockMode = v; updateClockHint(); });
     // sää ja kuu (vaihe 4): yön pimeysaste
     ['segWeather', 'segMoon'].forEach(function (id) { Array.prototype.forEach.call($(id).children, function (c) { c.classList.toggle('on', c.getAttribute('data-v') === (id === 'segWeather' ? G.weather : G.moon)); }); });
@@ -301,7 +319,7 @@
     segInit('segWxMode', function (v) { G.wxLive = v === 'live'; savePrefs(); applyWxMode(); });
     applyWxMode();
     $('clockIn').addEventListener('input', function () { G.clockStr = $('clockIn').value || '12:00'; updateClockHint(); });
-    $('dateIn').addEventListener('input', function () { G.dateStr = $('dateIn').value || todayHelsinki(); updateClockHint(); });
+    $('dateIn').addEventListener('input', function () { G.dateStr = $('dateIn').value || defaultDateStr(); updateClockHint(); });
     updateClockHint();
     initGoogleKey();
     $('startBtn').addEventListener('click', startRun);
@@ -1228,7 +1246,7 @@
     // ei käänny horisontin yläpuolelle eikä kallistu. Suurennus peittää kallistuksen paljastamat kulmat.
     var ct = g3Motion() ? G.view.camTilt() : null, ty = 0, r = 0, sc = 1, eh = hv - 2 * m;
     if (el && ct) {
-      var ppd = hv / Math.max(10, G.view.vfovRequested()); ty = ct.pitchDeg * ppd; r = ct.rollDeg; sc = 1 + Math.min(0.35, Math.abs(r) / 45);
+      var ppd = hv / Math.max(10, G.view.vfovRequested()); ty = ct.pitchDeg * ppd; r = ct.rollDeg; sc = 1 + Math.min(0.12, Math.abs(r) / 45);   // suurennus enintään 12 % (30.12.2026): Googlen logo kasvaa samassa suhteessa, ennen 35 %
     }
     // logon kulman (elementin vasen alakulma) paikka muunnoksen jälkeen; jos se menisi ruudun alle, siirtoa rajoitetaan
     var rr = r * RAD, cornerY = function (t) { return hv / 2 + t + sc * (-wv / 2 * Math.sin(rr) + eh / 2 * Math.cos(rr)); };

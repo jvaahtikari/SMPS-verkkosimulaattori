@@ -564,7 +564,7 @@ input[type=date]{margin-top:8px;min-height:48px;font-size:18px;padding:6px 10px;
     <div class="warn"><b>Ei navigointikäyttöön.</b> Aineistot ovat avointa dataa, eikä ohjelma täytä asianmukaisen merikartan vaatimuksia.</div>
     <details class="src"><summary>Lähteet ja käyttöehdot</summary>
       <p id="srcText">Sisältää Maanmittauslaitoksen, Väyläviraston, Liikenne- ja viestintäviraston, Luonnonvarakeskuksen sekä Digi- ja väestötietoviraston avointa aineistoa. Ei navigointikäyttöön. Ei täytä asianmukaisen merikartan vaatimuksia.</p>
-      <p>Merikartan syvyysalueet: Liikenne- ja viestintävirasto, plotterin väritys Reittikartan vektorikartan mukaan. Valinnainen rasterimerikartta: Liikenne- ja viestintävirasto. Nykyinen sää: Open-Meteo.com (CC BY 4.0). Kirjastot: three.js (MIT) ja PMTiles (BSD-3). Ohjelman oma koodi: PolyForm Noncommercial 1.0.0.</p>
+      <p>Merikartan syvyysalueet: Liikenne- ja viestintävirasto, plotterin väritys Reittikartan vektorikartan mukaan. Valinnainen rasterimerikartta: Liikenne- ja viestintävirasto. Nykyinen sää: Open-Meteo.com (CC BY 4.0). Valinnainen Google 3D -maisema: Google Maps Platform, Googlen käyttöehtojen mukaisesti (lähdemerkintä näkyvissä, kuvaa ei käytetä aineistona). Kirjastot: three.js (MIT) ja PMTiles (BSD-3). Ohjelman oma koodi: PolyForm Noncommercial 1.0.0.</p>
     </details>
   </div>
 </section>
@@ -10363,6 +10363,10 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     cloudCover: 0.55,         // pilvien peitto 0...1 (kevyt grafiikka ei piirrä pilviä), sää asettaa (setWeather)
     weather: 'puoli',         // sää (vaihe 4): 'selkea', 'puoli' tai 'pilvi'. Pilvisyys himmentää päivän auringon ja yön kuun ja tähdet
     moonMode: 'auto',         // kuu: 'auto' = kalenterin mukaan (vaihe ja korkeus), 'taysi' = täysikuu korkealla, 'ei' = ei kuuta
+    // Google 3D -kerrostila (30.12.2026): Googlen kuva on kesäpäivän ilmakuva, joten oman veden ja valojen valaistus lukitaan päivällä vähintään tähän auringon
+    // korkeuteen (aste). Talvella keskipäivän aurinko on Tampereella noin 5°, jolloin oma vesi heijasti kellertävää usvaa ja näytti hiekalta Googlen sinisen rannan vieressä.
+    // Siirtymä on liukuva auringon korkeudella 0 ... 4°, joten hämärä ja yö (himmennys) toimivat kuten ennen. Oma näkymä käyttää aina todellista aurinkoa.
+    overlaySunMinDeg: 28,
     maxDist: 8000,
     pixelBudgetMp: 0.55,      // piirtopuskurin pikselien enimmäismäärä (miljoonaa), tarkentuu kuvanopeuden mukaan
     pixelMinMp: 0.3, pixelMaxMp: 1.4,   // alaraja 0,3 (2.11.2026): pienempi tarkkuus porrasti ikkunapuitteet ja kuva näytti rosoiselta
@@ -10396,8 +10400,10 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
   var SKY_KEYS = [
     { e: -9, hor: '#161d30', zen: '#05070f', sun: '#ff9a4a', sunI: 0.00, hemiSky: '#2b3a5c', hemiGnd: '#1a1d22', hemiI: 0.10, cloudLit: '#2a3248', cloudShade: '#10141f' },
     { e: -3, hor: '#4a4a66', zen: '#12203f', sun: '#ff8a3a', sunI: 0.03, hemiSky: '#47557a', hemiGnd: '#2b2724', hemiI: 0.20, cloudLit: '#7a6a7e', cloudShade: '#2a2c40' },
-    { e: 1.5, hor: '#f2b27a', zen: '#3b5f9a', sun: '#ff9b4a', sunI: 0.34, hemiSky: '#8fa3c8', hemiGnd: '#5a4a3c', hemiI: 0.34, cloudLit: '#ffc890', cloudShade: '#7a6878' },
-    { e: 8, hor: '#f1d4a8', zen: '#4a7fbd', sun: '#ffc27a', sunI: 0.62, hemiSky: '#a8c0de', hemiGnd: '#6a6048', hemiI: 0.42, cloudLit: '#ffe6c4', cloudShade: '#98a4b8' },
+    // matala aurinko (30.12.2026): horisontin ja sumun sävy viileämpi ja vähemmän kylläinen, koska vesi heijastaa horisontin väriä ja kellanruskea usva teki
+    // vedestä hiekan näköisen (talvella keskipäivän aurinko on 5°). Kullankeltainen jää vain auringon omaan väriin ja pilvien valaistuun puoleen.
+    { e: 1.5, hor: '#dfc3a4', zen: '#3b5f9a', sun: '#ff9b4a', sunI: 0.34, hemiSky: '#8fa3c8', hemiGnd: '#5a4a3c', hemiI: 0.34, cloudLit: '#f8c69a', cloudShade: '#7a6878' },
+    { e: 8, hor: '#dad8cf', zen: '#4a7fbd', sun: '#ffcf96', sunI: 0.62, hemiSky: '#a8c0de', hemiGnd: '#6a6048', hemiI: 0.42, cloudLit: '#fbe9d0', cloudShade: '#98a4b8' },
     { e: 20, hor: '#e4e6dc', zen: '#3472bd', sun: '#ffe2b8', sunI: 0.86, hemiSky: '#b4cde8', hemiGnd: '#6e6b4c', hemiI: 0.48, cloudLit: '#fffaf0', cloudShade: '#a9b9cf' },
     { e: 45, hor: '#dfe6e8', zen: '#2b6bba', sun: '#fff0d8', sunI: 0.98, hemiSky: '#b9d2ee', hemiGnd: '#6e6f4e', hemiI: 0.52, cloudLit: '#ffffff', cloudShade: '#b0c0d6' }
   ];
@@ -10884,6 +10890,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
         veil.style.display = '';
       }
       applyFog(); updateFov();
+      setSimTime(simMs);   // kerrostilan valaistuslukitus (overlaySunMinDeg) päälle tai pois heti, ei vasta seuraavalla kellon päivityksellä
     }
     function setFogKm(km) { ov.fogKm = Math.max(0, +km || 0); applyFog(); }
     function setCalib(c) { c = c || {}; ov.cal.dHeadingDeg = +c.dHeadingDeg || 0; ov.cal.dPitchDeg = +c.dPitchDeg || 0; ov.cal.tanScale = (+c.tanScale > 0.3 && +c.tanScale < 3) ? +c.tanScale : 1; updateFov(); }
@@ -10891,7 +10898,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
 
     // ---- tila ----
     var gaze = 0, gazeCmd = 0, w = 1, h = 1, dpr = Math.min(root.devicePixelRatio || 1, 3), pixelMp = S.pixelBudgetMp;
-    var sun = { elevDeg: 45, azDeg: 180 }, sunDirW = new THREE.Vector3(0, 1, 0), simMs = Date.now(), moonDirW = new THREE.Vector3(0, -1, 0), night = null;
+    var sun = { elevDeg: 45, azDeg: 180 }, sunDirW = new THREE.Vector3(0, 1, 0), simMs = Date.now(), moonDirW = new THREE.Vector3(0, -1, 0), night = null, lightElevDeg = 45;
     var frames = [], lastT = 0, bobT = 0, camPitchDeg = 0, sea = null, seaT = 0;
     // aallokko aluksen kohdalla (aallot.js): { hs, tp, toGrid } keinuntaa varten
     function setSea(o) { sea = o; }
@@ -10983,6 +10990,10 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       simMs = ms;
       var s = sun = sunPosition(ms, 61.5, 23.77);
       var e = s.elevDeg;
+      // Google 3D -kerrostila (30.12.2026): valaistuksen aurinko nostetaan kesäpäivän korkeuteen (overlaySunMinDeg), kun todellinen aurinko on horisontin yläpuolella.
+      // Suunta (atsimuutti) pysyy todellisena. sun() palauttaa aina todellisen auringon, jota ajo käyttää hämärän ja yön päättelyyn.
+      if (ov.on && S.overlaySunMinDeg > 0 && e > 0 && e < S.overlaySunMinDeg) e = e + (S.overlaySunMinDeg - e) * smooth01(e / 4);
+      lightElevDeg = e;
       var day = smooth01((e + 3) / 14);          // 0 yöllä ja 1 yli 11 asteen korkeudella
       var gridAz = P.trueToGrid(s.azDeg, 0, 0);
       var a = gridAz * RAD, ce = Math.cos(Math.max(e, -5) * RAD);
@@ -11132,7 +11143,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       scene: scene, camera: camera, renderer: renderer, rig: rig, boat: runko, terrain: terrain, aids: aids3d, landmarks: landmarks, piers: piers, canvas: canvas, settings: S, uniforms: U, veil: veil,
       setSize: setSize, render: render, setSimTime: setSimTime, setGaze: setGaze, getGaze: getGaze, stepGaze: stepGaze, getGazeNow: function () { return gaze; }, hfov: function () { return 2 * Math.atan(Math.tan(camera.fov * RAD / 2) * camera.aspect) / RAD; }, setHfov: function (d) { S.hfovDeg = d; updateFov(); }, setSeat: setSeat, setEye: setEye,
       setPixelBudget: setPixelBudget, getPixelBudget: getPixelBudget, rendererStats: rendererStats, frameStats: frameStats, resetFrameStats: resetFrameStats,
-      rebase: rebase, addExtra: addExtra, sunScreen: sunScreen, sun: function () { return sun; }, night: function () { return night; }, setWeather: setWeather, weather: function () { return { weather: S.weather, moon: S.moonMode, cloud: S.cloudCover }; },
+      rebase: rebase, addExtra: addExtra, sunScreen: sunScreen, sun: function () { return sun; }, lightElev: function () { return lightElevDeg; }, night: function () { return night; }, setWeather: setWeather, weather: function () { return { weather: S.weather, moon: S.moonMode, cloud: S.cloudCover }; },
       setFree: setFree, clearFree: clearFree,
       setOverlay: setOverlay, isOverlay: function () { return ov.on; }, setFogKm: setFogKm, getFogKm: function () { return ov.fogKm; }, setCalib: setCalib, getCalib: function () { return { dHeadingDeg: ov.cal.dHeadingDeg, dPitchDeg: ov.cal.dPitchDeg, tanScale: ov.cal.tanScale }; },
       vfovRequested: function () { return reqVfov; }, eyeAboveWaterM: function () { return eyeZ() - S.waterlineZ; }, overlayHide: overlayHide, wmask: wmask, overlayMat: ov.mat, overlayDome: ov.dome, overlaySettings: ov,
@@ -14520,8 +14531,26 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     if (night) {
       var hr = new Date(ms + helsinkiOffsetMin(ms) * 60000).getUTCHours(), after = hr >= 12;
       el.textContent = (after ? 'Auringonlaskun jälkeen' : 'Ennen auringonnousua') + (sun.elevDeg < -6 ? ', yö. ' : ', hämärä. ') + 'Loistot palavat valotunnustensa mukaan, plotteri on yönäytöllä ja valonheittimet ovat käytettävissä (auringon korkeus ' + Math.round(sun.elevDeg) + '°). Ajo alkaa omalla näkymällä, koska Google 3D on päivänvalokuva.';
-    } else el.textContent = (sun.elevDeg < 3 ? 'Hämärä alkaa, loistot syttyvät. ' : 'Päivänäkymä. ') + 'Auringon korkeus ' + Math.round(sun.elevDeg) + '°. Näkymä seuraa kelloa: yö tulee ajon aikana, kun aurinko laskee.';
+    } else {
+      var lowSun = sun.elevDeg >= 3 && sun.elevDeg < 15, minG = root.Nakyma.SETTINGS.overlaySunMinDeg;
+      el.textContent = (sun.elevDeg < 3 ? 'Hämärä alkaa, loistot syttyvät. ' : 'Päivänäkymä. ') + 'Auringon korkeus ' + Math.round(sun.elevDeg) + '°. Näkymä seuraa kelloa: yö tulee ajon aikana, kun aurinko laskee.' +
+        (lowSun ? ' Matala aurinko: oma maisema on harmaa ja hämyinen. Google 3D -tilassa valaistus on kesäpäivän (aurinko vähintään ' + minG + '°), koska Googlen kuva on kesäkuva.' : '');
+    }
     updateWxHint(ms);
+  }
+  // Oletuspäivä (30.12.2026): tänään, paitsi talvella, kun keskipäivän aurinko jää alle 15°:n. Silloin oletus on kesäpäivä 1.7., koska Repan kausi on avovesiaika
+  // ja Googlen maisema on kesäkuva. Päivän voi vaihtaa kentästä.
+  function defaultDateStr() {
+    var today = todayHelsinki();
+    try {
+      var y = Number(today.slice(0, 4)), noon = Date.UTC(y, Number(today.slice(5, 7)) - 1, Number(today.slice(8, 10)), 10, 0, 0);   // klo 12 Suomen aikaa = 10 UTC (talvi), riittää arvioon
+      if (root.Nakyma.sunPosition(noon, 61.5, 23.77).elevDeg < 15) return y + '-07-01';
+    } catch (e) {}
+    return today;
+  }
+  function updateDateDefaultLabel() {
+    var b = $('segClock').querySelector('button[data-v="custom"] small'); if (!b) return;
+    b.textContent = G.dateStr === todayHelsinki() ? 'oletus tänään 12.00' : 'oletus kesäpäivä 1.7. klo 12.00';
   }
   // ---- nykyinen sää (live, 29.10.2026) ----
   // Open-Meteo (open-meteo.com, avoin, ei avainta, CC BY 4.0): tämänhetkinen tuuli 10 m:n korkeudella, puuskat, pilvisyys ja sääkoodi Näsijärven kohdalta.
@@ -14602,7 +14631,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
   function updateSceneHint() {
     var el = $('sceneHint'); if (!el) return;
     var has = !!(root.Google3D && root.Google3D.getKey());
-    el.textContent = G.scene === 'google' ? (has ? 'Googlen fotorealistinen maisema, oma vesi, vene ja merkit sen päällä. Hämärässä ja yöllä ajo alkaa omalla maisemalla, koska Google 3D on päivänvalokuva. Ajon aikana vaihto oikean yläkulman napista (Oma näkymä / Google 3D).' : 'Google 3D -avainta ei saatu palvelimelta, joten ajo alkaa omalla maisemalla.') : 'Oma maisema avoimesta aineistosta. Toimii myös ilman verkkoa.';
+    el.textContent = G.scene === 'google' ? (has ? 'Googlen fotorealistinen maisema, oma vesi, vene ja merkit sen päällä. Hämärässä ja yöllä ajo alkaa omalla maisemalla, koska Google 3D on päivänvalokuva. Ajon aikana vaihto oikean yläkulman napista (Oma näkymä / Google 3D). ' + 'Rajoitteet: Googlen kuva on kesäpäivän ilmakuva, joten Google 3D -tilassa oma valaistus lukitaan kesäpäivään (aurinko vähintään ' + root.Nakyma.SETTINGS.overlaySunMinDeg + '°) eikä talvinen matala aurinko näy. Rannassa oma vesi ja Googlen rantaviiva eivät osu täsmälleen yhteen, ja Googlen laiturit, veneet ja rantakivet voivat näyttää leijuvan tai leikkautua. Googlen logo ja lähdemerkintä pysyvät näkyvissä vasemmassa alakulmassa (Googlen käyttöehto), eikä niiden kokoa voi muuttaa.' : 'Google 3D -avainta ei saatu palvelimelta, joten ajo alkaa omalla maisemalla.') : 'Oma maisema avoimesta aineistosta. Toimii myös ilman verkkoa.';
   }
   function initGoogleKey() {
     root.Google3D.fetchServerKey(function () { updateSceneHint(); });
@@ -14638,7 +14667,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     if (!G.scene) G.scene = 'google';
     Array.prototype.forEach.call($('segScene').children, function (c) { c.classList.toggle('on', c.getAttribute('data-v') === G.scene); });
     segInit('segScene', function (v) { G.scene = v; try { localStorage.setItem('sim.maisema', v); } catch (e) {} updateSceneHint(); });
-    G.dateStr = todayHelsinki(); $('dateIn').value = G.dateStr;
+    G.dateStr = defaultDateStr(); $('dateIn').value = G.dateStr; updateDateDefaultLabel();
     segInit('segClock', function (v) { G.clockMode = v; updateClockHint(); });
     // sää ja kuu (vaihe 4): yön pimeysaste
     ['segWeather', 'segMoon'].forEach(function (id) { Array.prototype.forEach.call($(id).children, function (c) { c.classList.toggle('on', c.getAttribute('data-v') === (id === 'segWeather' ? G.weather : G.moon)); }); });
@@ -14655,7 +14684,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     segInit('segWxMode', function (v) { G.wxLive = v === 'live'; savePrefs(); applyWxMode(); });
     applyWxMode();
     $('clockIn').addEventListener('input', function () { G.clockStr = $('clockIn').value || '12:00'; updateClockHint(); });
-    $('dateIn').addEventListener('input', function () { G.dateStr = $('dateIn').value || todayHelsinki(); updateClockHint(); });
+    $('dateIn').addEventListener('input', function () { G.dateStr = $('dateIn').value || defaultDateStr(); updateClockHint(); });
     updateClockHint();
     initGoogleKey();
     $('startBtn').addEventListener('click', startRun);
@@ -15582,7 +15611,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     // ei käänny horisontin yläpuolelle eikä kallistu. Suurennus peittää kallistuksen paljastamat kulmat.
     var ct = g3Motion() ? G.view.camTilt() : null, ty = 0, r = 0, sc = 1, eh = hv - 2 * m;
     if (el && ct) {
-      var ppd = hv / Math.max(10, G.view.vfovRequested()); ty = ct.pitchDeg * ppd; r = ct.rollDeg; sc = 1 + Math.min(0.35, Math.abs(r) / 45);
+      var ppd = hv / Math.max(10, G.view.vfovRequested()); ty = ct.pitchDeg * ppd; r = ct.rollDeg; sc = 1 + Math.min(0.12, Math.abs(r) / 45);   // suurennus enintään 12 % (30.12.2026): Googlen logo kasvaa samassa suhteessa, ennen 35 %
     }
     // logon kulman (elementin vasen alakulma) paikka muunnoksen jälkeen; jos se menisi ruudun alle, siirtoa rajoitetaan
     var rr = r * RAD, cornerY = function (t) { return hv / 2 + t + sc * (-wv / 2 * Math.sin(rr) + eh / 2 * Math.cos(rr)); };
