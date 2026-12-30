@@ -349,6 +349,7 @@
     if (qs.get('vesi') !== 'iso') splitWater(G.view);   // vesitason syvyystarkkuus (vaihe 3l)
     G.boats = root.Veneet3D && qs.get('veneet') !== 'ei' ? attachBoats(G.view) : null;   // laituriveneet (vaihe 3l)
     G.valot = root.Valot3D ? G.view.addExtra(root.Valot3D.create(G.view)) : null;
+    G.kvalot = root.Kaupunginvalot3D ? G.view.addExtra(root.Kaupunginvalot3D.create(G.view)) : null;   // kaupungin ja rannan valot yöllä (30.12.2026)
     G.aallot = root.Aallot ? G.view.addExtra(root.Aallot.create(G.view)) : null;          // aallokko tuulen ja pyyhkäisymatkan mukaan (vaihe 4)          // yön valot ja valonheitin (vaihe 4)
     applyBoatsQuality();
     new ResizeObserver(function () { layout(); }).observe($('stage'));
@@ -1453,6 +1454,7 @@
       liveRefresh();
     }
     if (G.valot && G.mode === 'run') G.valot.paivita(S, (S.clockMs / 1000) % 86400, G.night.dark);
+    if (G.kvalot && G.mode === 'run') G.kvalot.paivita(S, G.night.dark, Math.min(0.25, (now - (G.night.kvT || now)) / 1000)); G.night.kvT = now;
     if (G.aallot && G.mode === 'run') { G.aallot.paivita(S, Math.min(0.25, (now - (G.night.waveT || now)) / 1000)); G.night.waveT = now; }
   }
   // Valonheittimet: kaksi valoa katolla, ruorimiehen ('helm') ja navigoijan ('nav') yläpuolella. Miehistötilassa kumpikin ohjaa omaansa ja toisen

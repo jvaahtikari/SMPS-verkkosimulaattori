@@ -116,6 +116,7 @@
     'uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform float uSunGlow;',
     'uniform sampler2D uCloudTex; uniform float uCloud; uniform float uTime; uniform vec3 uCloudLit; uniform vec3 uCloudShade;',
     'uniform vec3 uMoonDir; uniform float uMoonI; uniform float uStars;',
+    'uniform vec3 uGlowDir; uniform float uGlowI;',   // kaupungin valojen hehku taivaalla horisontin tuntumassa (kaupunginvalot3d.js, 30.12.2026)
     'float cloudCov(vec2 uv, float t){',
     '  float n1 = texture2D(uCloudTex, uv + vec2(t * 0.0042, t * 0.0016)).r;',
     '  float n2 = texture2D(uCloudTex, uv * 2.7 + vec2(0.37 - t * 0.0025, 0.11 + t * 0.0012)).r;',
@@ -132,6 +133,9 @@
     // kuu: kiekko (hieman todellista suurempi, jotta näkyy pienellä ruudulla) ja heikko kehä
     '  if (uMoonI > 0.0) { float m = max(dot(d, uMoonDir), 0.0); float m2 = m * m, m4 = m2 * m2, m8 = m4 * m4, m16 = m8 * m8, m64 = m16 * m16 * m16 * m16;',
     '    c += vec3(0.80, 0.84, 0.95) * uMoonI * (smoothstep(0.99993, 0.99996, m) * 0.9 + m64 * m64 * m16 * 0.05); }',
+    // kaupungin hehku: lämmin oranssinkeltainen kajo horisontissa kaupungin suunnassa, leviää noin ±60° ja sammuu 10° korkeudessa
+    '  if (uGlowI > 0.0) { vec2 dh = d.xz / max(length(d.xz), 0.001); float gq = max(dot(dh, uGlowDir.xz), 0.0); gq = gq * gq;',
+    '    c += vec3(1.0, 0.72, 0.45) * uGlowI * (0.35 + 0.65 * gq) * gq * exp(-max(d.y, 0.0) * 9.0); }',
     '  return c;',
     '}',
     // Kevyt versio vesiheijastukseen: yksi pilvitekstuurihaku, ei auringon puoleista valaistusta (aaltoilevassa pinnassa yksityiskohta ei näy)
@@ -446,6 +450,7 @@
       // valonheitin (vaihe 4, valot3d.js): paikka ja suunta maailmassa, keilan kosini ja päällä (1) tai pois (0)
       uMoonDir: { value: new THREE.Vector3(0, -1, 0) }, uMoonI: { value: 0 }, uStars: { value: 0 },
       uNotch: { value: new THREE.Vector4(0, 0, 0, 0) }, uNotchPx: { value: 1 },
+      uGlowDir: { value: new THREE.Vector3(0, 0, 1) }, uGlowI: { value: 0 },
       uBoat: { value: new THREE.Vector4(0, 0, 0, 1) }, uBoatSpd: { value: 0 }, uWake: { value: (function () { var a = []; for (var i = 0; i < 32; i++) a.push(new THREE.Vector4(0, 0, 0, 0)); return a; })() }, uWakeN: { value: 0 },
       uSpotPos: { value: new THREE.Vector3() }, uSpotDir: { value: new THREE.Vector3(1, 0, 0) }, uSpotCos: { value: 0.995 }, uSpotI: { value: 0 }, uSpotPos2: { value: new THREE.Vector3() }, uSpotDir2: { value: new THREE.Vector3(1, 0, 0) }, uSpotI2: { value: 0 }
     };
