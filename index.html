@@ -14239,7 +14239,9 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
         '    vec2 d = cos(ang) * wd + sin(ang) * wq; float k = 6.28318 / lam, w = sqrt(9.81 * k);',
         '    float mi = i == 0 || i == 3 || i == 6 ? m0 : (i == 1 || i == 4 || i == 7 ? m1 : m2);',
         '    float fd = 1.0 - smoothstep(lam * 25.0, lam * 70.0, dist), a = stp * 0.7 / (1.0 + 0.22 * fi) * fd * (0.2 + 2.4 * mi * mi);',   // keskiarvo noin 1 (tasajakauma)
-        '    float ph = k * dot(d, p) - w * t + fi * 1.913, sn = sin(ph), pr = exp(ks * (sn - 1.0));',
+        // harjojen mutkittelu (30.12.2026, palaute: ristikko): jokaisen aallon vaihetta heilutetaan hitaalla kohinalla (jakso noin 11 aallonpituutta, enintään
+        // ±2,5 rad), jolloin harjat eivät ole suoria viivoja eivätkä eri suuntiin kulkevat harjat leikkaa säännölliseksi ristikoksi
+        '    float ph = k * dot(d, p) - w * t + fi * 1.913 + (texture2D(uWaveTex, p / (lam * 11.0) + vec2(fi * 0.23, fi * 0.41)).b - 0.5) * 5.0, sn = sin(ph), pr = exp(ks * (sn - 1.0));',
         '    g += d * (a * ks * 0.5 * cos(ph) * pr); hh += a * pr; asum += a; if (i < 4) cr = max(cr, pr * fd);',
         '  }',
         '#ifdef WATER_TEX',
@@ -14286,7 +14288,8 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
         '    float fn = texture2D(uWaveTex, vec2(fq.x / (Lp * 1.3), (fq.y - cf * t) / (Lp * 0.9)) * 0.25).b;',
         '    float fm = texture2D(uWaveTex, vec2(fq.x / (Lp * 1.2), (fq.y - cf * 0.8 * t) / (Lp * 0.6)) * 0.25 + vec2(0.31, 0.67)).b;',
         '    float fn2 = texture2D(uWaveTex, vec2(fq.x / 1.8, (fq.y - cf * t) / 1.2) * 0.25 + 0.5).b;',
-        '    float cov = clamp((uWindSpd - 4.5) / 9.5, 0.0, 1.0) * (0.5 + 0.5 * smoothstep(0.03, 0.12, stp)) * smoothstep(0.012, 0.03, stp);',
+        // peitto paikallisen aallonkorkeuden mukaan (30.12.2026): suojaisessa satama-altaassa (Hs alle noin 0,13 m) ei vaahtopäitä, vaikka tuuli olisi kova; wa * 0,11 m on paikallinen Hs
+        '    float cov = smoothstep(1.2, 2.5, wa) * clamp((uWindSpd - 4.5) / 9.5, 0.0, 1.0) * (0.5 + 0.5 * smoothstep(0.03, 0.12, stp)) * smoothstep(0.012, 0.03, stp);',
         '    float crs = hh / asum, mask = smoothstep(0.84 - 0.28 * cov, 0.95 - 0.28 * cov, fm);',
         '    float fv = crs * (0.6 + 0.4 * fn) + (fn2 - 0.5) * 0.2;',
         '    float foam = smoothstep(0.42 - 0.12 * cov, 0.5 - 0.12 * cov, fv) * mask * (0.7 + 0.25 * cov) * step(0.001, cov) * (1.0 - smoothstep(500.0, 2000.0, dist));',
