@@ -193,6 +193,7 @@ input[type=date]{margin-top:8px;min-height:48px;font-size:18px;padding:6px 10px;
 .v3.g3d-over .view3d-canvas{z-index:1}
 .v3.g3d-over{background:#22343c}   /* 2.11.2026: Googlen kartta on ruutua matalampi (logo pysyy näkyvissä), kaistat katon ja oman veden alla */
 .v3.g3d-over .view3d-veil{z-index:2}
+#g3badge{position:absolute;left:0;z-index:2;pointer-events:none;box-sizing:border-box;border:1px solid rgba(255,255,255,.3);border-left:0;box-shadow:0 0 0 1px rgba(0,0,0,.5)}   /* 30.12.2026: kehys Googlen logon loven ympärille */
 .g3d-box > *{pointer-events:none}
 .keyin{margin-top:8px;width:100%;box-sizing:border-box;min-height:48px;font-size:16px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:#fff}
 .g3d-badge{right:6px;bottom:6px;display:flex;align-items:center;gap:6px;padding:2px;font-size:11px;line-height:1.2;max-width:calc(100% - 140px);white-space:nowrap}   /* 28.10.2026: oikea alakulma, ettei puhelimen pikkukuva peitä nappia */

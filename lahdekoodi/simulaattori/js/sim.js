@@ -1191,9 +1191,9 @@
     if (on) {
       // vaihe 3n: oma kangas pysyy näkyvissä Googlen kartan päällä (läpinäkyvä tausta), ja Googlen lisenssimerkinnän kohta alareunassa jää vapaaksi
       G.view.setCalib(root.Google3D.getCalib()); G.view.setFogKm(G.fogKm); G.view.setOverlay(true); applyBoatMode();
-      $('v3').classList.add('g3d-over'); G.g3NotchY = null; canvas.style.clipPath = ''; $('pane3d').classList.add('g3d');
+      $('v3').classList.add('g3d-over'); G.g3NotchY = null; canvas.style.clipPath = ''; if ($('g3badge')) $('g3badge').hidden = true; $('pane3d').classList.add('g3d');
     } else {
-      canvas.style.visibility = ''; canvas.style.clipPath = ''; G.view.veil.style.visibility = '';
+      canvas.style.visibility = ''; canvas.style.clipPath = ''; G.view.veil.style.visibility = ''; if ($('g3badge')) $('g3badge').hidden = true;
       G.view.setOverlay(false); applyBoatMode();
       $('v3').classList.remove('g3d-over'); $('pane3d').classList.remove('g3d');
     }
@@ -1237,6 +1237,9 @@
     y = Math.round(y); if (y === G.g3NotchY) return; G.g3NotchY = y;
     var W = root.Google3D.SETTINGS.attribClipW, H = root.Google3D.SETTINGS.attribClipPx, y1 = y + H;
     c.style.clipPath = 'polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 ' + y1 + 'px, ' + W + 'px ' + y1 + 'px, ' + W + 'px ' + y + 'px, 0 ' + y + 'px)';
+    // ohut kehys loven ympärille (ei logon päälle), jotta lovi näyttää tarkoitukselliselta merkinnältä eikä reiältä
+    var b = $('g3badge'); if (!b) { b = document.createElement('div'); b.id = 'g3badge'; $('v3').appendChild(b); }
+    b.style.top = y + 'px'; b.style.width = W + 'px'; b.style.height = H + 'px'; b.hidden = false;
   }
   function updateGoogle() {
     if (G.ext !== 'google' || !G.g3 || !G.g3.isActive()) return;
