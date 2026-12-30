@@ -14272,15 +14272,17 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
         // vaahtopäät (2.11.2026, palaute: ristikko): laikkuina siellä, missä usean aallon harjat osuvat yhteen (hh / asum), eikä yksittäisen aallon harjaa pitkin,
         // jolloin eri suuntiin kulkevat harjat piirsivät valkoisen ristikon. Suuri kohinamaski (useita aallonpituuksia) valitsee murtuvat kohdat ja harjan
         // suuntainen kohina katkoo ne. Peitto tuulen ja jyrkkyyden mukaan: järvellä vaahtopäitä noin 5 m/s:sta, 10-14 m/s tuulessa muutama prosentti pinnasta.
+        // 30.12.2026 (palaute: vaahto näytti jäälautoilta): laikkumaski noin aallonpituuden kokoinen (ennen 5-7 aallonpituutta), kynnys tiukempi ja hienokohina
+        // voimakkaampi, jolloin vaahtopäät ovat pieniä, hajallaan olevia harjan kärkiä eivätkä kymmenien metrien levyisiä kenttiä.
         '  if (uWindSpd > 4.5 && dist < 2000.0 && asum > 0.0) {',
         '    vec2 fq = vec2(dot(p, wq), dot(p, wd)); float cf = sqrt(9.81 * Lp / 6.28318);',
         '    float fn = texture2D(uWaveTex, vec2(fq.x / (Lp * 1.3), (fq.y - cf * t) / (Lp * 0.9)) * 0.25).b;',
-        '    float fm = texture2D(uWaveTex, vec2(fq.x / (Lp * 7.0), (fq.y - cf * 0.8 * t) / (Lp * 5.0)) * 0.25 + vec2(0.31, 0.67)).b;',
+        '    float fm = texture2D(uWaveTex, vec2(fq.x / (Lp * 1.2), (fq.y - cf * 0.8 * t) / (Lp * 0.6)) * 0.25 + vec2(0.31, 0.67)).b;',
         '    float fn2 = texture2D(uWaveTex, vec2(fq.x / 1.8, (fq.y - cf * t) / 1.2) * 0.25 + 0.5).b;',
         '    float cov = clamp((uWindSpd - 4.5) / 9.5, 0.0, 1.0) * (0.5 + 0.5 * smoothstep(0.03, 0.12, stp)) * smoothstep(0.012, 0.03, stp);',
-        '    float crs = hh / asum, mask = smoothstep(0.88 - 0.46 * cov, 0.96 - 0.46 * cov, fm);',
-        '    float fv = crs * (0.6 + 0.4 * fn) + (fn2 - 0.5) * 0.08;',
-        '    float foam = smoothstep(0.36 - 0.12 * cov, 0.45 - 0.12 * cov, fv) * mask * (0.7 + 0.25 * cov) * step(0.001, cov) * (1.0 - smoothstep(500.0, 2000.0, dist));',
+        '    float crs = hh / asum, mask = smoothstep(0.84 - 0.28 * cov, 0.95 - 0.28 * cov, fm);',
+        '    float fv = crs * (0.6 + 0.4 * fn) + (fn2 - 0.5) * 0.2;',
+        '    float foam = smoothstep(0.42 - 0.12 * cov, 0.5 - 0.12 * cov, fv) * mask * (0.7 + 0.25 * cov) * step(0.001, cov) * (1.0 - smoothstep(500.0, 2000.0, dist));',
         '    c = mix(c, vec3(0.88, 0.91, 0.93) * (0.25 + 0.75 * uDay) * (1.0 - 0.15 * uCloud), clamp(foam, 0.0, 0.92));',
         '  }',
         '  if (uSpotI > 0.0) c += spotVesi(uSpotPos, uSpotDir, uSpotI, n, v);',
@@ -14425,7 +14427,34 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       group.traverse(function (o) { if (o.isMesh && o.material && o.material.map && o.material.map.isCanvasTexture) { o.material.map.encoding = THREE.sRGBEncoding; o.material.map.needsUpdate = true; } });
       // sisätilan täytevalo: ohjaamon punaiset pinnat saavat hieman omaa kirkkautta, koska sisätilassa ei ole erillistä valaistusta
       group.traverse(function (o) { if (o.isMesh && o.material && o.material.color && BOAT_RED[o.material.color.getHexString()]) { o.material.emissive = o.material.color.clone().multiplyScalar(0.28); } });
+      innerBlack(group);
       mergeBoat(group);
+    }
+    // Ohjaamon punainen ikkunavyöhyke on GLB-mallissa yksikerroksinen kaksipuolinen kuori, jonka takapinta näkyi ohjaamosta punaisena (30.12.2026, palaute).
+    // Kuori piirretään ulkoa yksipuolisena punaisena, ja sisäpuolelle lisätään käännetty kopio mustana (kiertosuunta ja normaalit käännetty), jotta yhdistäminen toimii.
+    function innerBlack(group) {
+      group.updateMatrixWorld(true);
+      var add = [], bb = new THREE.Box3();
+      group.traverse(function (o) {
+        if (!o.isMesh || !o.material || !o.material.color || o.material.side !== THREE.DoubleSide) return;
+        var c = o.material.color; if (!(c.r > 0.5 && c.g < 0.35 && c.b < 0.3)) return;
+        o.geometry.computeBoundingBox(); bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+        if (!(bb.min.y > 2.4 && bb.max.y < 4.2 && bb.min.x > 3.0 && bb.max.x < 8.0)) return;
+        var g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(), P3 = g.attributes.position, N3 = g.attributes.normal;
+        for (var i = 0; i < P3.count; i += 3) {
+          var x = P3.getX(i + 1), y = P3.getY(i + 1), z = P3.getZ(i + 1);
+          P3.setXYZ(i + 1, P3.getX(i + 2), P3.getY(i + 2), P3.getZ(i + 2)); P3.setXYZ(i + 2, x, y, z);
+          if (N3) { var nx = N3.getX(i + 1), ny = N3.getY(i + 1), nz = N3.getZ(i + 1); N3.setXYZ(i + 1, N3.getX(i + 2), N3.getY(i + 2), N3.getZ(i + 2)); N3.setXYZ(i + 2, nx, ny, nz); }
+        }
+        if (N3) for (var k = 0; k < N3.count; k++) N3.setXYZ(k, -N3.getX(k), -N3.getY(k), -N3.getZ(k));
+        if (g.attributes.color) g.deleteAttribute('color');
+        var inner = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x141414, side: THREE.FrontSide }));
+        o.matrix.decompose(inner.position, inner.quaternion, inner.scale); inner.name = (o.name || 'punainen') + '_sisa';
+        o.material = o.material.clone(); o.material.side = THREE.FrontSide;
+        add.push({ parent: o.parent, mesh: inner });
+      });
+      add.forEach(function (a) { a.parent.add(a.mesh); });
+      return add.length;
     }
     var BOAT_RED = { d8402a: 1, c42b22: 1, cc3227: 1, c9302a: 1, c8321f: 1 };
     var rig = new THREE.Group(); rig.rotation.order = 'YZX'; scene.add(rig);
