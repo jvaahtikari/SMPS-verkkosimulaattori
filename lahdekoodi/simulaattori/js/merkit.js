@@ -70,6 +70,7 @@
         numero: num, nimi: p.nimi || '', tyyppi: p.tyyppi || '', alityyppi: p.alityyppi || '',
         nl: p.navigointilaji == null ? 0 : Number(p.navigointilaji), valaistu: p.valaistu === 'K',
         valotunnus: p.valotunnus || '', valoKorkeus: p.valon_korkeus_vedesta == null ? null : Number(p.valon_korkeus_vedesta),
+        valon_nakyvyys: p.valon_nakyvyys == null ? null : Number(p.valon_nakyvyys),   // nimellinen kantama (M); puuttui 31.12.2026 asti, jolloin kaikki loistot saivat oletuksen 3 M
         sektorit: sektorit, vayla: p.vayla || '', lon: ll.lon, lat: ll.lat, e: en.e, n: en.n, x: w.x, y: w.y
       });
     });

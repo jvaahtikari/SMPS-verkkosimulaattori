@@ -147,9 +147,13 @@
         });
       }
       last.unknown = unknown;
-      M.nearSigns(x, y, radius()).forEach(function (sg) {
+      // Samassa tolpassa olevat merkit (esim. nopeusrajoitus ja aallokon aiheuttamisen kielto samoilla koordinaateilla) pinotaan päällekkäin (31.12.2026):
+      // aiemmin ne piirtyivät täsmälleen samaan kohtaan ja vain toinen näkyi. Alin on pienimmän lajinumeron merkki, seuraava kilven korkeuden verran ylempänä.
+      var pino = {};
+      M.nearSigns(x, y, radius()).slice().sort(function (p1, p2) { return (Number(p1.laji) || 0) - (Number(p2.laji) || 0); }).forEach(function (sg) {
         var ts = { tyyppi: 'Vesiliikennemerkki', lajityyppi: sg.laji, rajoitusarvo: sg.arvo, lisakilpi1: sg.kilpi, nimi: sg.nimi };
-        items.push({ turvalaite: ts, x: sg.x, y: sg.y, z: Math.max(0, groundAt(sg.x, sg.y) || 0), suunta: bearing(x - sg.x, y - sg.y) });
+        var pk = Math.round(sg.e != null ? sg.e : sg.x) + '/' + Math.round(sg.n != null ? sg.n : sg.y), kerros = pino[pk] || 0; pino[pk] = kerros + 1;
+        items.push({ turvalaite: ts, x: sg.x, y: sg.y, z: Math.max(0, groundAt(sg.x, sg.y) || 0) + kerros * (MM.ASETUKSET.kilpiKoko + 0.06), suunta: bearing(x - sg.x, y - sg.y) });
       });
       // kummelit: sama joukko sekä lähi- että kaukomallina, tarkkuustaso valitaan lodKummelit-funktiossa
       kumItems.forEach(function (c) { items.push(c.it); });

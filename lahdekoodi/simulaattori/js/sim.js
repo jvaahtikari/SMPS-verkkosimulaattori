@@ -345,7 +345,7 @@
     if (qs.get('kalibrointi') === '1' && root.Kalibrointi) root.Kalibrointi.attach({ G: G, P: P, L: L, doc: doc, setExtView: setExtView, toast: toast });
     root.__view = G.view; root.__pl = G.pl;
     G.bridges = root.Sillat3D ? root.Sillat3D.attach(G.view) : null;   // sillat (vaihe 3i): piirto joka kuvalla view.render-kutsun yhteydessä, rebase addExtra-kautta
-    G.view.setQuality(gfxNow());
+    G.view.setQuality(gfxNow()); G.view.setFogKm(G.fogKm);   // näkyvyys myös omassa näkymässä (31.12.2026)
     if (qs.get('vesi') !== 'iso') splitWater(G.view);   // vesitason syvyystarkkuus (vaihe 3l)
     G.boats = root.Veneet3D && qs.get('veneet') !== 'ei' ? attachBoats(G.view) : null;   // laituriveneet (vaihe 3l)
     G.valot = root.Valot3D ? G.view.addExtra(root.Valot3D.create(G.view)) : null;
@@ -1444,7 +1444,8 @@
       if (dusk !== n.dusk && n.dusk !== null && G.mode === 'run') nightGoogle(dusk);
       if (dusk !== n.dusk) { n.dusk = dusk; $('spotBox').hidden = !dusk; if (!dusk && G.valot) { setSpot(false, spotOwn()); if (G.crew.role === 'solo') setSpot(false, spotOwn() === 'helm' ? 'nav' : 'helm'); } }
       var pn = e < -2; if (pn !== n.plotNight) { n.plotNight = pn; $('paneP').classList.toggle('yo', pn); }
-      if (G.valot) G.valot.asetaNakyvyys(G.ext === 'google' ? G.fogKm * 1000 : 0);   // sumukerros on vain Google 3D -näkymässä
+      if (G.valot) G.valot.asetaNakyvyys(G.fogKm * 1000);   // sumu vaikuttaa valoihin ja heijastimiin molemmissa näkymissä (31.12.2026)
+      if (G.kvalot && G.kvalot.asetaNakyvyys) G.kvalot.asetaNakyvyys(G.fogKm * 1000);
       $('v3').style.setProperty('--g3dim', String(Math.round((1 - 0.88 * n.dark) * 100) / 100));
       // tuuli ja sää aluksen tilasta näkymään (nykyinen sää päivittyy ajon aikana, miehistötilassa navigoija saa ne ruorimiehen tilasta)
       var vw = v.getWind(); if (vw.fromDeg !== S.windFrom || vw.speed !== S.windSpeed) v.setWind(S.windFrom, S.windSpeed);
@@ -1872,7 +1873,7 @@
     if (c.kind === 'kiikari') return c.value.on ? 'Kiikari päälle, suunta ' + pad3(c.value.suunta) + '°' : 'Kiikari pois, suunta ' + pad3(c.value.suunta) + '°';
     if (c.kind === 'sea') return 'Tutka SEA ' + (c.value === -1 ? 'AUTO' : c.value === 0 ? 'pois' : c.value);
     if (c.kind === 'saa') return 'Sää päivittyi: ' + c.value;
-    if (c.kind === 'nakyvyys') return c.value > 0 ? 'Näkyvyys (Google 3D): ' + c.value + ' km' : 'Näkyvyys (Google 3D): ei sumukerrosta';
+    if (c.kind === 'nakyvyys') return c.value > 0 ? 'Näkyvyys: ' + String(c.value).replace('.', ',') + ' km' : 'Näkyvyys: selkeä';
     if (c.kind === 'google3d') return c.value ? 'Ulkonäkymä: Google 3D (testi)' : 'Ulkonäkymä: oma';
     if (c.kind === 'googlesatama') return c.value ? 'Satamat (Google 3D): Googlen omat' : 'Satamat (Google 3D): omat veneet';
     if (c.kind === 'eblvrm') return c.value ? 'Plotterin EBL ja VRM päälle' : 'Plotterin EBL ja VRM pois';
@@ -1885,7 +1886,7 @@
     $('mTune').textContent = 'Tutkan viritys: ' + (G.radarTune === 'huono' ? 'huono' : 'hyvä');
     $('mGfx').textContent = 'Grafiikka: ' + (gfxNow() === 'light' ? 'kevyt' : 'täysi');
     $('mView').textContent = 'Ulkonäkymä: ' + (G.ext === 'google' ? 'Google 3D (testi)' : 'oma');
-    $('mVis').textContent = 'Näkyvyys (Google 3D): ' + (G.fogKm > 0 ? G.fogKm + ' km' : 'ei sumukerrosta');
+    $('mVis').textContent = 'Näkyvyys: ' + (G.fogKm > 0 ? String(G.fogKm).replace('.', ',') + ' km' : 'selkeä');
     $('mPort').textContent = 'Satamat (Google 3D): ' + (G.satama === 'google' ? 'Googlen omat' : 'omat veneet');
   }
 

@@ -29,7 +29,8 @@
       fragmentShader: 'varying vec3 vC; varying float vI; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0; if (r > 1.0) discard; float core = smoothstep(0.4, 0.0, r); float halo = pow(1.0 - r, 2.0) * 0.6; gl_FragColor = vec4(vC * (core * 1.9 + halo) * vI + vec3(core * 0.5 * vI), 1.0); }'
     });
     var pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 49; pts.visible = false; scene.add(pts);
-    var tiles = new Map(), pending = new Set(), items = [], dirty = false, last = { x: 1e9, y: 1e9 }, hT = 0, keskusta = null;
+    var tiles = new Map(), pending = new Set(), items = [], dirty = false, last = { x: 1e9, y: 1e9 }, hT = 0, keskusta = null, nakyvyysM = 0;
+    function asetaNakyvyys(m) { nakyvyysM = Number(m) > 0 ? Number(m) : 0; }
 
     function tileList(cx, cy) {
       var ll = P.worldToLonLat(cx, cy), t = P.lonlatToTile(ll.lon, ll.lat, Z);
@@ -116,10 +117,10 @@
       hT += dt || 0; if (hT > 1.5) { hT = 0; updateHeights(400); }
       var cam = view.camera.getWorldPosition(tmp), kiik = !!(view.isBino && view.isBino()), kk = kiik ? 2 : 1;
       mat.uniforms.uDpr.value = view.renderer.getPixelRatio(); mat.uniforms.uPx.value = kiik ? 11 : 8;
-      var lnLahi = Math.log(LAHI);
+      var lnLahi = Math.log(LAHI), sigX = nakyvyysM > 0 ? Math.max(0, 3.0 / nakyvyysM - 0.000139) : 0;   // sumun lisävaimennus (Allardin laki)
       for (var i = 0; i < items.length; i++) {
         var dx = cam.x - pos[i * 3], dz = cam.z - pos[i * 3 + 2], d = Math.hypot(dx, dz), R = items[i].r * kk;
-        var v = d <= LAHI ? 1 : Math.max(0, 1 - (Math.log(d) - lnLahi) / (Math.log(R) - lnLahi));
+        var v = Math.max(0, Math.min(1, (2 * (Math.log(R) - Math.log(Math.max(d, 1))) - sigX * d) / (2 * (Math.log(R) - lnLahi))));
         alf[i] = v * pimeys;
       }
       geo.attributes.aI.needsUpdate = true; pts.visible = items.length > 0;
@@ -128,13 +129,13 @@
         if (!keskusta) { var w = P.lonlatToEN(KESKUSTA.lon, KESKUSTA.lat); keskusta = { e: w.e, n: w.n }; }
         var o = P.getOrigin(), gx = keskusta.e - o.e - cam.x, gz = -(keskusta.n - o.n) - cam.z, gd = Math.hypot(gx, gz);
         U.uGlowDir.value.set(gx / Math.max(1, gd), 0, gz / Math.max(1, gd));
-        U.uGlowI.value = pimeys * 0.16 * Math.max(0.15, 1 - gd / 14000);
+        U.uGlowI.value = pimeys * 0.16 * Math.max(0.15, 1 - gd / 14000) * (nakyvyysM > 0 ? Math.min(1, nakyvyysM / 10000) : 1);
       }
     }
     var tmp = new THREE.Vector3();
     function rebase() { dirty = true; }
     function tilasto() { return { ruutuja: tiles.size, pisteita: items.length, ladataan: pending.size }; }
-    return { paivita: paivita, rebase: rebase, tilasto: tilasto, points: pts };
+    return { paivita: paivita, rebase: rebase, tilasto: tilasto, asetaNakyvyys: asetaNakyvyys, points: pts };
   }
 
   var api = { create: create, hash: hash };

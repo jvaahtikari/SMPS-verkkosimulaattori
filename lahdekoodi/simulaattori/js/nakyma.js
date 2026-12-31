@@ -651,19 +651,24 @@
     });
     // taivaan sumukupu: kaukana (yli maastoaineiston) horisontin lähellä oleva sumu, kun sumukerros on päällä
     ov.dome = new THREE.Mesh(new THREE.SphereGeometry(1000, 24, 12), new THREE.ShaderMaterial({
-      uniforms: { uFogColor: { value: U.uFogColor.value }, uFarA: { value: 0 }, uElev: { value: ov.domeElevDeg } },
+      uniforms: { uFogColor: { value: U.uFogColor.value }, uSigma: { value: 0 }, uDist: { value: ov.domeDist }, uH: { value: 150 } },
       side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: true, fog: false, toneMapped: false,
       vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w; }',
-      fragmentShader: 'uniform vec3 uFogColor; uniform float uFarA; uniform float uElev; varying vec3 vDir; void main(){ float el = degrees(asin(clamp(vDir.y, -1.0, 1.0))); float a = uFarA * (1.0 - smoothstep(0.0, uElev, el)); gl_FragColor = vec4(uFogColor, a); }'
+      // sumukerroksen paksuus uH (m): katseen matka sumussa on uH / sin(korkeuskulma), enintään uDist. Horisontissa sumu peittää taivaan, zeniitissä ohut (31.12.2026)
+      fragmentShader: 'uniform vec3 uFogColor; uniform float uSigma; uniform float uDist; uniform float uH; varying vec3 vDir; void main(){ float sy = max(vDir.y, 0.0); float pl = min(uDist, uH / max(sy, 0.0107)); float a = 1.0 - exp(-pl * uSigma); gl_FragColor = vec4(uFogColor, a); }'
     }));
     ov.dome.frustumCulled = false; ov.dome.visible = false; ov.dome.renderOrder = 90; scene.add(ov.dome);
+    // Näkyvyys (31.12.2026): meteorologinen näkyvyys V on etäisyys, jolla kontrasti on 5 % (Koschmieder), joten vaimennuskerroin on 3,0 / V.
+    // Aiemmin kerroin oli 1 / V, jolloin "1 km näkyvyydellä" kohteet erottuivat vielä 3 km:n päähän, ja sumu toimi vain Google 3D -tilassa.
+    // Nyt sumu on myös omassa näkymässä: maasto ja kohteet scene.fog, vesi uFogDensity, taivas sumukupu.
+    function fogSigma() { return ov.fogKm > 0 ? 3.0 / (ov.fogKm * 1000) : 0; }
     function applyFog() {
-      var dens = ov.on && ov.fogKm > 0 ? 1 / (ov.fogKm * 1000) : S.fogDensity;
+      var sig = fogSigma(), dens = Math.max(sig, S.fogDensity);
       scene.fog.density = dens; U.uFogDensity.value = dens;
-      ov.mat.uniforms.uInvVis.value = ov.on && ov.fogKm > 0 ? 1 / (ov.fogKm * 1000) : 0;
-      ov.mat.colorWrite = ov.on && ov.fogKm > 0;
-      ov.dome.material.uniforms.uFarA.value = ov.on && ov.fogKm > 0 ? 1 - Math.exp(-ov.domeDist / (ov.fogKm * 1000)) : 0;
-      ov.dome.visible = ov.on && ov.fogKm > 0;
+      ov.mat.uniforms.uInvVis.value = ov.on && sig > 0 ? sig : 0;
+      ov.mat.colorWrite = ov.on && sig > 0;
+      ov.dome.material.uniforms.uSigma.value = sig;
+      ov.dome.visible = sig > 0;
     }
     function layerSet(o, l) { if (o && o.layers) o.layers.set(l); }
     // kerrostilassa piirrettävät ja piilotettavat: maastoverkko ja rakennukset ovat tasolla 2 (syvyys- ja sumukierros), latvusto ja puut tasolla 3 (ei piirretä)

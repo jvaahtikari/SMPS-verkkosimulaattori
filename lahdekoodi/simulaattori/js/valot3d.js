@@ -15,29 +15,38 @@
   var RAD = Math.PI / 180;
 
   // ---------- valotunnus ----------
-  // Tulkitsee esim. "VQ (3) 5 s", "Fl 5 s", "Q", "Iso 4 s", "Oc (2) 8 s", "LFl 10 s", "F", "Al WR". Palauttaa { laji, ryhma, jakso } (jakso sekunteina).
+  // Tulkitsee esim. "VQ (3) 5 s", "Fl 5 s", "Q", "Iso 4 s", "Oc (2) 8 s", "LFl 10 s", "F", "Al WR", "VQ (6) + LFl 10 s", "Fl (2+1) 10 s".
+  // Palauttaa { laji, ryhma, ryhmat, pitka, jakso } (jakso sekunteina). ryhmat = yhdistetyn ryhmävilkun osaryhmät, pitka = ryhmän jälkeen kestovilkku
+  // (etelämerkki: NPv (6) + V 10 s tai Pv (6) + V 15 s, lisävilkun pituus vähintään 2 s; Liikenneviraston määräys 28.5.2015, 12 §).
   function tulkitse(txt) {
     var s = String(txt || '').replace(/,/g, '.').trim();
-    var m = /^(?:Al\.?\s*)?(F|LFl|Fl|IVQ|IQ|VQ|UQ|Q|Iso|Oc|Mo)\b\s*(?:\(([^)]*)\))?\s*(?:[A-Za-z]{1,3}\.?\s+)?(\d+(?:\.\d+)?)?\s*s?/i.exec(s);
-    if (!m) return { laji: 'F', ryhma: 1, jakso: 0 };
+    var m = /^(?:Al\.?\s*)?(F|LFl|Fl|IVQ|IQ|VQ|UQ|Q|Iso|Oc|Mo)\b\s*(?:\(([^)]*)\))?\s*(\+\s*LFl\b)?\s*(?:[A-Za-z]{1,3}\.?\s+)?(\d+(?:\.\d+)?)?\s*s?/i.exec(s);
+    if (!m) return { laji: 'F', ryhma: 1, ryhmat: null, pitka: false, jakso: 0 };
     var laji = m[1].toUpperCase().replace('LFL', 'LFl').replace('FL', 'Fl').replace('ISO', 'Iso').replace('OC', 'Oc').replace('MO', 'Mo');
-    var ryhma = 1, g = m[2] ? m[2].split('+').map(function (x) { return parseInt(x, 10) || 0; }).reduce(function (a, b) { return a + b; }, 0) : 1;
+    var osat = m[2] ? m[2].split('+').map(function (x) { return parseInt(x, 10) || 0; }).filter(function (x) { return x > 0; }) : [];
+    var ryhma = 1, g = osat.reduce(function (a, b) { return a + b; }, 0);
     if (g > 0 && laji !== 'Mo') ryhma = g;
-    return { laji: laji, ryhma: ryhma, jakso: m[3] ? Number(m[3]) : 0 };
+    return { laji: laji, ryhma: ryhma, ryhmat: osat.length > 1 && laji !== 'Mo' ? osat : null, pitka: !!m[3], jakso: m[4] ? Number(m[4]) : 0 };
   }
   // Valon tila hetkellä t (s): 0 ... 1, reunat pehmennetty hieman
   function rytmi(tun, t) {
     var L = tun.laji, n = tun.ryhma, P = tun.jakso, ph;
-    function pulssit(kesto, vali) {   // n välähdystä (kesto, väli) jakson alussa, loppu pimeää
-      var x = ph, jaks = kesto + vali;
-      for (var i = 0; i < n; i++) { if (x < kesto) return 1; if (x < jaks) return 0; x -= jaks; }
+    // n välähdystä (kesto, väli) jakson alussa, loppu pimeää. Yhdistetyssä ryhmässä (ryhmat) osaryhmien välissä on pidempi tauko (ryhmaVali).
+    // pitka: ryhmän jälkeen kestovilkku (2 s).
+    function pulssit(kesto, vali, ryhmaVali) {
+      var x = ph, jaks = kesto + vali, osat = tun.ryhmat || [n];
+      for (var gi = 0; gi < osat.length; gi++) {
+        for (var i = 0; i < osat[gi]; i++) { if (x < kesto) return 1; if (x < jaks) return 0; x -= jaks; }
+        if (gi < osat.length - 1) { var lisa = Math.max(0, (ryhmaVali || vali * 2.5) - vali); if (x < lisa) return 0; x -= lisa; }
+      }
+      if (tun.pitka) return x < 2.0 ? 1 : 0;
       return 0;
     }
     if (L === 'F') return 1;
     if (L === 'Q' || L === 'VQ' || L === 'UQ' || L === 'IQ' || L === 'IVQ') {
       var f = L === 'Q' || L === 'IQ' ? 1 : L === 'UQ' ? 4 : 2, jj = 1 / f, on = jj * 0.42;
-      if (n > 1 || P > 0) {             // ryhmä tai jakso: n välähdystä, sitten pimeää jakson loppuun (IQ: jatkuva, mutta tauko jakson lopussa)
-        var Pq = P || (n * jj + 2);
+      if (n > 1 || P > 0 || tun.pitka) { // ryhmä tai jakso: n välähdystä, sitten pimeää jakson loppuun (IQ: jatkuva, mutta tauko jakson lopussa)
+        var Pq = P || (n * jj + (tun.pitka ? 2 + 3 : 2));
         ph = ((t % Pq) + Pq) % Pq;
         if (L === 'IQ' || L === 'IVQ') { var dark = Math.max(0.5, Pq * 0.25); return ph > Pq - dark ? 0 : (ph % jj) < on ? 1 : 0; }
         return pulssit(on, jj - on);
@@ -47,7 +56,7 @@
     if (L === 'Iso') { var Pi = P || 2; ph = ((t % Pi) + Pi) % Pi; return ph < Pi / 2 ? 1 : 0; }
     if (L === 'Oc') {                    // pimennys: valo on päällä suurimman osan jaksosta, n lyhyttä pimennystä
       var Po = P || 4; ph = ((t % Po) + Po) % Po;
-      var d = Math.min(1, Po * 0.2), x2 = ph;
+      var d = Math.min(1, Po * 0.2 / Math.max(1, n * 0.6)), x2 = ph;
       for (var k = 0; k < n; k++) { if (x2 < d) return 0; if (x2 < d * 2) return 1; x2 -= d * 2; }
       return 1;
     }
@@ -55,7 +64,9 @@
     if (L === 'Mo') { var Pm = P || 8; ph = ((t % Pm) + Pm) % Pm; return ph < 0.4 || (ph > 0.8 && ph < 2.0) ? 1 : 0; }
     // Fl (välähdys): 0,5 s tai jakson mukaan lyhyempi
     var Pf = P || Math.max(2, n * 1.5 + 1); ph = ((t % Pf) + Pf) % Pf;
-    var kesto = Math.min(0.6, Pf / (n * 3)); return pulssit(kesto, Math.max(0.6, kesto * 2));
+    var kesto = Math.min(0.6, Pf / (n * 3)), vali = Math.max(0.6, kesto * 2);
+    if (n > 1 && n * (kesto + vali) > Pf * 0.75) vali = Math.max(kesto, Pf * 0.75 / n - kesto);   // lyhyt jakso: välähdykset mahtuvat jaksoon ja loppuun jää selvä tauko
+    return pulssit(kesto, vali);
   }
   // Sektorin valinta katsojan suunnasta: suunta merelta valoa kohti (tosisuunta, aste)
   function sektori(sek, suunta) {
@@ -75,7 +86,10 @@
     // Maantieteellinen kantama 2,03 M * (sqrt(h_valo) + sqrt(h_silmä)) katkaisee valon horisontin taakse. Kiikari (7x50) kerää noin 50-kertaisesti valoa, joten
     // kantama kerrotaan kiikariKerroin-arvolla ja piste piirretään suurempana. Heijastimet: valo kulkee matkan kahdesti (1/d^4), havaittuna logaritmisesti:
     // täysi kirkkaus heijLahiM:n päässä, kynnys heijMatka-etäisyydellä (noin 1 Mcd:n valonheitin, selkeä sää).
-    var S = { valoPx: 15, heijPx: 8, heijMatka: 2500, heijLahiM: 700, valoLahiM: 400, kiikariKerroin: 2.5, heijKiikariKerroin: 1.8, heitinKulma: 5.5, heitinMatka: 900, heitinI: 3.2, heitinX: 1.1, heitinY: 3.05, heitinSivu: 0.75, keilaPituus: 320, keilaAlfa: 0.075 };
+    // Sumu (31.12.2026, Allardin laki): valaistusvoimakkuus E = I exp(-sigma d) / d^2. Nimellinen kantama Rn on määritelty 10 M:n näkyvyydelle (sigma10 = 3 / 18 520 m),
+    // joten E / kynnys = (Rn / d)^2 exp(sigma10 Rn - sigma d). Kirkkaus on tämän logaritmi suhteessa arvoon valoLahiM:n päässä selkeällä säällä. Kiikari (7x50)
+    // vahvistaa pistemäistä valoa noin 40-kertaisesti (kiikariVahvistus). Heijastin: valo kulkee matkan kahdesti, (Rh / d)^4 exp(-2 sigma d).
+    var S = { valoPx: 15, heijPx: 8, heijMatka: 2500, heijLahiM: 700, valoLahiM: 400, kiikariVahvistus: 40, heijKiikariKerroin: 1.8, sigma10: 3 / 18520, sigmaSelkea: 0.000139, heitinKulma: 5.5, heitinMatka: 900, heitinI: 3.2, heitinX: 1.1, heitinY: 3.05, heitinSivu: 0.75, keilaPituus: 320, keilaAlfa: 0.075 };
     if (opts.settings) for (var k in opts.settings) S[k] = opts.settings[k];
 
     // loistot: pistepilvi, jonka attribuutit päivitetään joka kuvalla
@@ -164,8 +178,10 @@
         var l = lista[i], dx = cam.x - pos[i * 3], dy = -cam.z - (-pos[i * 3 + 2]), d = Math.hypot(dx, dy);
         var I = 0, r = 1, g = 1, b = 0.8;
         if (pimeys > 0.01) {
-          var range = (Number(l.nakyvyys) > 0 ? Number(l.nakyvyys) : 3) * 1852 * (kiik ? S.kiikariKerroin : 1);
-          var vis = d <= S.valoLahiM ? 1 : Math.max(0, 1 - Math.log(d / S.valoLahiM) / Math.log(Math.max(range, S.valoLahiM * 1.01) / S.valoLahiM));
+          var Rn = (Number(l.nakyvyys) > 0 ? Number(l.nakyvyys) : 3) * 1852, sig = nakyvyysM > 0 ? Math.max(3.0 / nakyvyysM, S.sigmaSelkea) : S.sigmaSelkea;
+          var lnb = 2 * Math.log(Rn / Math.max(d, 1)) + S.sigma10 * Rn - sig * d + (kiik ? Math.log(S.kiikariVahvistus) : 0);
+          var lnb0 = Math.max(0.5, 2 * Math.log(Rn / S.valoLahiM) + S.sigma10 * Rn - S.sigmaSelkea * S.valoLahiM);
+          var vis = Math.max(0, Math.min(1, lnb / lnb0));
           var geoR = geoEye + 2030 * Math.sqrt(Math.max(0.5, pos[i * 3 + 1]));   // maantieteellinen kantama (m): valo häviää horisontin taakse
           if (d > geoR * 0.92) vis *= Math.max(0, 1 - (d - geoR * 0.92) / (geoR * 0.1));
           if (vis > 0) {
@@ -204,7 +220,7 @@
       // heijastimet keilan sisällä
       rakennaHeijastimet();
       var kiik2 = !!(view.isBino && view.isBino()), RhMax = S.heijMatka * (kiik2 ? S.heijKiikariKerroin : 1);
-      var nh = hLista.length, Rh = nakyvyysM > 0 ? Math.min(RhMax, nakyvyysM * 0.5) : RhMax, R0 = Math.min(S.heijLahiM, Rh * 0.5), lnR = Math.log(Rh / R0);
+      var nh = hLista.length, Rh = RhMax, R0 = S.heijLahiM, lnR = 4 * Math.log(S.heijMatka / R0), sigH = nakyvyysM > 0 ? 3.0 / nakyvyysM : 0;
       var c1 = Math.cos(S.heitinKulma * 1.25 * RAD), c0 = Math.cos(S.heitinKulma * 0.55 * RAD);
       hMat.uniforms.uDpr.value = mat.uniforms.uDpr.value; hMat.uniforms.uPx.value = S.heijPx * (kiik2 ? 1.5 : 1);
       for (var q = 0; q < nh; q++) {
@@ -215,7 +231,7 @@
             if (hd < 1 || hd > Rh) continue;
             var cs = (hx * L.wDir.x + hy * L.wDir.y + hz * L.wDir.z) / hd;
             if (cs <= c1) continue;
-            var kk = Math.min(1, (cs - c1) / (c0 - c1)), dd = hd <= R0 ? 1 : Math.max(0, 1 - Math.log(hd / R0) / lnR);   // 1/d^4 logaritmisesti havaittuna
+            var kk = Math.min(1, (cs - c1) / (c0 - c1)), dd = Math.max(0, Math.min(1, (4 * Math.log(Rh / Math.max(hd, 1)) - 2 * sigH * hd) / lnR));   // (Rh/d)^4 exp(-2 sigma d) logaritmisesti havaittuna
             Ih = Math.max(Ih, kk * kk * (3 - 2 * kk) * dd);
           }
         }

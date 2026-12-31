@@ -739,7 +739,7 @@ input[type=date]{margin-top:8px;min-height:48px;font-size:18px;padding:6px 10px;
     <button type="button" class="big" id="mView">Ulkonäkymä: oma</button>
     <button type="button" class="big" id="mFull">Koko näyttö</button>
     <div class="hint" id="fullHint" hidden>iPhonessa selaimen palkit saa pois avaamalla sivun kotivalikosta: Jaa ja sitten Lisää Koti-valikkoon. Kotivalikosta avattuna simulaattori aukeaa koko näytölle.</div>
-    <button type="button" class="big" id="mVis">Näkyvyys (Google 3D): ei sumukerrosta</button>
+    <button type="button" class="big" id="mVis">Näkyvyys: selkeä</button>
     <button type="button" class="big" id="mPort">Satamat (Google 3D): omat veneet</button>
     <button type="button" class="big" id="mHelp">Näppäimet</button>
     <button type="button" class="big" id="mClose">Sulje</button>
@@ -8764,6 +8764,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         numero: num, nimi: p.nimi || '', tyyppi: p.tyyppi || '', alityyppi: p.alityyppi || '',
         nl: p.navigointilaji == null ? 0 : Number(p.navigointilaji), valaistu: p.valaistu === 'K',
         valotunnus: p.valotunnus || '', valoKorkeus: p.valon_korkeus_vedesta == null ? null : Number(p.valon_korkeus_vedesta),
+        valon_nakyvyys: p.valon_nakyvyys == null ? null : Number(p.valon_nakyvyys),   // nimellinen kantama (M); puuttui 31.12.2026 asti, jolloin kaikki loistot saivat oletuksen 3 M
         sektorit: sektorit, vayla: p.vayla || '', lon: ll.lon, lat: ll.lat, e: en.e, n: en.n, x: w.x, y: w.y
       });
     });
@@ -9765,9 +9766,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         });
       }
       last.unknown = unknown;
-      M.nearSigns(x, y, radius()).forEach(function (sg) {
+      // Samassa tolpassa olevat merkit (esim. nopeusrajoitus ja aallokon aiheuttamisen kielto samoilla koordinaateilla) pinotaan päällekkäin (31.12.2026):
+      // aiemmin ne piirtyivät täsmälleen samaan kohtaan ja vain toinen näkyi. Alin on pienimmän lajinumeron merkki, seuraava kilven korkeuden verran ylempänä.
+      var pino = {};
+      M.nearSigns(x, y, radius()).slice().sort(function (p1, p2) { return (Number(p1.laji) || 0) - (Number(p2.laji) || 0); }).forEach(function (sg) {
         var ts = { tyyppi: 'Vesiliikennemerkki', lajityyppi: sg.laji, rajoitusarvo: sg.arvo, lisakilpi1: sg.kilpi, nimi: sg.nimi };
-        items.push({ turvalaite: ts, x: sg.x, y: sg.y, z: Math.max(0, groundAt(sg.x, sg.y) || 0), suunta: bearing(x - sg.x, y - sg.y) });
+        var pk = Math.round(sg.e != null ? sg.e : sg.x) + '/' + Math.round(sg.n != null ? sg.n : sg.y), kerros = pino[pk] || 0; pino[pk] = kerros + 1;
+        items.push({ turvalaite: ts, x: sg.x, y: sg.y, z: Math.max(0, groundAt(sg.x, sg.y) || 0) + kerros * (MM.ASETUKSET.kilpiKoko + 0.06), suunta: bearing(x - sg.x, y - sg.y) });
       });
       // kummelit: sama joukko sekä lähi- että kaukomallina, tarkkuustaso valitaan lodKummelit-funktiossa
       kumItems.forEach(function (c) { items.push(c.it); });
@@ -14627,19 +14632,24 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     });
     // taivaan sumukupu: kaukana (yli maastoaineiston) horisontin lähellä oleva sumu, kun sumukerros on päällä
     ov.dome = new THREE.Mesh(new THREE.SphereGeometry(1000, 24, 12), new THREE.ShaderMaterial({
-      uniforms: { uFogColor: { value: U.uFogColor.value }, uFarA: { value: 0 }, uElev: { value: ov.domeElevDeg } },
+      uniforms: { uFogColor: { value: U.uFogColor.value }, uSigma: { value: 0 }, uDist: { value: ov.domeDist }, uH: { value: 150 } },
       side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: true, fog: false, toneMapped: false,
       vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w; }',
-      fragmentShader: 'uniform vec3 uFogColor; uniform float uFarA; uniform float uElev; varying vec3 vDir; void main(){ float el = degrees(asin(clamp(vDir.y, -1.0, 1.0))); float a = uFarA * (1.0 - smoothstep(0.0, uElev, el)); gl_FragColor = vec4(uFogColor, a); }'
+      // sumukerroksen paksuus uH (m): katseen matka sumussa on uH / sin(korkeuskulma), enintään uDist. Horisontissa sumu peittää taivaan, zeniitissä ohut (31.12.2026)
+      fragmentShader: 'uniform vec3 uFogColor; uniform float uSigma; uniform float uDist; uniform float uH; varying vec3 vDir; void main(){ float sy = max(vDir.y, 0.0); float pl = min(uDist, uH / max(sy, 0.0107)); float a = 1.0 - exp(-pl * uSigma); gl_FragColor = vec4(uFogColor, a); }'
     }));
     ov.dome.frustumCulled = false; ov.dome.visible = false; ov.dome.renderOrder = 90; scene.add(ov.dome);
+    // Näkyvyys (31.12.2026): meteorologinen näkyvyys V on etäisyys, jolla kontrasti on 5 % (Koschmieder), joten vaimennuskerroin on 3,0 / V.
+    // Aiemmin kerroin oli 1 / V, jolloin "1 km näkyvyydellä" kohteet erottuivat vielä 3 km:n päähän, ja sumu toimi vain Google 3D -tilassa.
+    // Nyt sumu on myös omassa näkymässä: maasto ja kohteet scene.fog, vesi uFogDensity, taivas sumukupu.
+    function fogSigma() { return ov.fogKm > 0 ? 3.0 / (ov.fogKm * 1000) : 0; }
     function applyFog() {
-      var dens = ov.on && ov.fogKm > 0 ? 1 / (ov.fogKm * 1000) : S.fogDensity;
+      var sig = fogSigma(), dens = Math.max(sig, S.fogDensity);
       scene.fog.density = dens; U.uFogDensity.value = dens;
-      ov.mat.uniforms.uInvVis.value = ov.on && ov.fogKm > 0 ? 1 / (ov.fogKm * 1000) : 0;
-      ov.mat.colorWrite = ov.on && ov.fogKm > 0;
-      ov.dome.material.uniforms.uFarA.value = ov.on && ov.fogKm > 0 ? 1 - Math.exp(-ov.domeDist / (ov.fogKm * 1000)) : 0;
-      ov.dome.visible = ov.on && ov.fogKm > 0;
+      ov.mat.uniforms.uInvVis.value = ov.on && sig > 0 ? sig : 0;
+      ov.mat.colorWrite = ov.on && sig > 0;
+      ov.dome.material.uniforms.uSigma.value = sig;
+      ov.dome.visible = sig > 0;
     }
     function layerSet(o, l) { if (o && o.layers) o.layers.set(l); }
     // kerrostilassa piirrettävät ja piilotettavat: maastoverkko ja rakennukset ovat tasolla 2 (syvyys- ja sumukierros), latvusto ja puut tasolla 3 (ei piirretä)
@@ -15334,29 +15344,38 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
   var RAD = Math.PI / 180;
 
   // ---------- valotunnus ----------
-  // Tulkitsee esim. "VQ (3) 5 s", "Fl 5 s", "Q", "Iso 4 s", "Oc (2) 8 s", "LFl 10 s", "F", "Al WR". Palauttaa { laji, ryhma, jakso } (jakso sekunteina).
+  // Tulkitsee esim. "VQ (3) 5 s", "Fl 5 s", "Q", "Iso 4 s", "Oc (2) 8 s", "LFl 10 s", "F", "Al WR", "VQ (6) + LFl 10 s", "Fl (2+1) 10 s".
+  // Palauttaa { laji, ryhma, ryhmat, pitka, jakso } (jakso sekunteina). ryhmat = yhdistetyn ryhmävilkun osaryhmät, pitka = ryhmän jälkeen kestovilkku
+  // (etelämerkki: NPv (6) + V 10 s tai Pv (6) + V 15 s, lisävilkun pituus vähintään 2 s; Liikenneviraston määräys 28.5.2015, 12 §).
   function tulkitse(txt) {
     var s = String(txt || '').replace(/,/g, '.').trim();
-    var m = /^(?:Al\.?\s*)?(F|LFl|Fl|IVQ|IQ|VQ|UQ|Q|Iso|Oc|Mo)\b\s*(?:\(([^)]*)\))?\s*(?:[A-Za-z]{1,3}\.?\s+)?(\d+(?:\.\d+)?)?\s*s?/i.exec(s);
-    if (!m) return { laji: 'F', ryhma: 1, jakso: 0 };
+    var m = /^(?:Al\.?\s*)?(F|LFl|Fl|IVQ|IQ|VQ|UQ|Q|Iso|Oc|Mo)\b\s*(?:\(([^)]*)\))?\s*(\+\s*LFl\b)?\s*(?:[A-Za-z]{1,3}\.?\s+)?(\d+(?:\.\d+)?)?\s*s?/i.exec(s);
+    if (!m) return { laji: 'F', ryhma: 1, ryhmat: null, pitka: false, jakso: 0 };
     var laji = m[1].toUpperCase().replace('LFL', 'LFl').replace('FL', 'Fl').replace('ISO', 'Iso').replace('OC', 'Oc').replace('MO', 'Mo');
-    var ryhma = 1, g = m[2] ? m[2].split('+').map(function (x) { return parseInt(x, 10) || 0; }).reduce(function (a, b) { return a + b; }, 0) : 1;
+    var osat = m[2] ? m[2].split('+').map(function (x) { return parseInt(x, 10) || 0; }).filter(function (x) { return x > 0; }) : [];
+    var ryhma = 1, g = osat.reduce(function (a, b) { return a + b; }, 0);
     if (g > 0 && laji !== 'Mo') ryhma = g;
-    return { laji: laji, ryhma: ryhma, jakso: m[3] ? Number(m[3]) : 0 };
+    return { laji: laji, ryhma: ryhma, ryhmat: osat.length > 1 && laji !== 'Mo' ? osat : null, pitka: !!m[3], jakso: m[4] ? Number(m[4]) : 0 };
   }
   // Valon tila hetkellä t (s): 0 ... 1, reunat pehmennetty hieman
   function rytmi(tun, t) {
     var L = tun.laji, n = tun.ryhma, P = tun.jakso, ph;
-    function pulssit(kesto, vali) {   // n välähdystä (kesto, väli) jakson alussa, loppu pimeää
-      var x = ph, jaks = kesto + vali;
-      for (var i = 0; i < n; i++) { if (x < kesto) return 1; if (x < jaks) return 0; x -= jaks; }
+    // n välähdystä (kesto, väli) jakson alussa, loppu pimeää. Yhdistetyssä ryhmässä (ryhmat) osaryhmien välissä on pidempi tauko (ryhmaVali).
+    // pitka: ryhmän jälkeen kestovilkku (2 s).
+    function pulssit(kesto, vali, ryhmaVali) {
+      var x = ph, jaks = kesto + vali, osat = tun.ryhmat || [n];
+      for (var gi = 0; gi < osat.length; gi++) {
+        for (var i = 0; i < osat[gi]; i++) { if (x < kesto) return 1; if (x < jaks) return 0; x -= jaks; }
+        if (gi < osat.length - 1) { var lisa = Math.max(0, (ryhmaVali || vali * 2.5) - vali); if (x < lisa) return 0; x -= lisa; }
+      }
+      if (tun.pitka) return x < 2.0 ? 1 : 0;
       return 0;
     }
     if (L === 'F') return 1;
     if (L === 'Q' || L === 'VQ' || L === 'UQ' || L === 'IQ' || L === 'IVQ') {
       var f = L === 'Q' || L === 'IQ' ? 1 : L === 'UQ' ? 4 : 2, jj = 1 / f, on = jj * 0.42;
-      if (n > 1 || P > 0) {             // ryhmä tai jakso: n välähdystä, sitten pimeää jakson loppuun (IQ: jatkuva, mutta tauko jakson lopussa)
-        var Pq = P || (n * jj + 2);
+      if (n > 1 || P > 0 || tun.pitka) { // ryhmä tai jakso: n välähdystä, sitten pimeää jakson loppuun (IQ: jatkuva, mutta tauko jakson lopussa)
+        var Pq = P || (n * jj + (tun.pitka ? 2 + 3 : 2));
         ph = ((t % Pq) + Pq) % Pq;
         if (L === 'IQ' || L === 'IVQ') { var dark = Math.max(0.5, Pq * 0.25); return ph > Pq - dark ? 0 : (ph % jj) < on ? 1 : 0; }
         return pulssit(on, jj - on);
@@ -15366,7 +15385,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     if (L === 'Iso') { var Pi = P || 2; ph = ((t % Pi) + Pi) % Pi; return ph < Pi / 2 ? 1 : 0; }
     if (L === 'Oc') {                    // pimennys: valo on päällä suurimman osan jaksosta, n lyhyttä pimennystä
       var Po = P || 4; ph = ((t % Po) + Po) % Po;
-      var d = Math.min(1, Po * 0.2), x2 = ph;
+      var d = Math.min(1, Po * 0.2 / Math.max(1, n * 0.6)), x2 = ph;
       for (var k = 0; k < n; k++) { if (x2 < d) return 0; if (x2 < d * 2) return 1; x2 -= d * 2; }
       return 1;
     }
@@ -15374,7 +15393,9 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     if (L === 'Mo') { var Pm = P || 8; ph = ((t % Pm) + Pm) % Pm; return ph < 0.4 || (ph > 0.8 && ph < 2.0) ? 1 : 0; }
     // Fl (välähdys): 0,5 s tai jakson mukaan lyhyempi
     var Pf = P || Math.max(2, n * 1.5 + 1); ph = ((t % Pf) + Pf) % Pf;
-    var kesto = Math.min(0.6, Pf / (n * 3)); return pulssit(kesto, Math.max(0.6, kesto * 2));
+    var kesto = Math.min(0.6, Pf / (n * 3)), vali = Math.max(0.6, kesto * 2);
+    if (n > 1 && n * (kesto + vali) > Pf * 0.75) vali = Math.max(kesto, Pf * 0.75 / n - kesto);   // lyhyt jakso: välähdykset mahtuvat jaksoon ja loppuun jää selvä tauko
+    return pulssit(kesto, vali);
   }
   // Sektorin valinta katsojan suunnasta: suunta merelta valoa kohti (tosisuunta, aste)
   function sektori(sek, suunta) {
@@ -15394,7 +15415,10 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     // Maantieteellinen kantama 2,03 M * (sqrt(h_valo) + sqrt(h_silmä)) katkaisee valon horisontin taakse. Kiikari (7x50) kerää noin 50-kertaisesti valoa, joten
     // kantama kerrotaan kiikariKerroin-arvolla ja piste piirretään suurempana. Heijastimet: valo kulkee matkan kahdesti (1/d^4), havaittuna logaritmisesti:
     // täysi kirkkaus heijLahiM:n päässä, kynnys heijMatka-etäisyydellä (noin 1 Mcd:n valonheitin, selkeä sää).
-    var S = { valoPx: 15, heijPx: 8, heijMatka: 2500, heijLahiM: 700, valoLahiM: 400, kiikariKerroin: 2.5, heijKiikariKerroin: 1.8, heitinKulma: 5.5, heitinMatka: 900, heitinI: 3.2, heitinX: 1.1, heitinY: 3.05, heitinSivu: 0.75, keilaPituus: 320, keilaAlfa: 0.075 };
+    // Sumu (31.12.2026, Allardin laki): valaistusvoimakkuus E = I exp(-sigma d) / d^2. Nimellinen kantama Rn on määritelty 10 M:n näkyvyydelle (sigma10 = 3 / 18 520 m),
+    // joten E / kynnys = (Rn / d)^2 exp(sigma10 Rn - sigma d). Kirkkaus on tämän logaritmi suhteessa arvoon valoLahiM:n päässä selkeällä säällä. Kiikari (7x50)
+    // vahvistaa pistemäistä valoa noin 40-kertaisesti (kiikariVahvistus). Heijastin: valo kulkee matkan kahdesti, (Rh / d)^4 exp(-2 sigma d).
+    var S = { valoPx: 15, heijPx: 8, heijMatka: 2500, heijLahiM: 700, valoLahiM: 400, kiikariVahvistus: 40, heijKiikariKerroin: 1.8, sigma10: 3 / 18520, sigmaSelkea: 0.000139, heitinKulma: 5.5, heitinMatka: 900, heitinI: 3.2, heitinX: 1.1, heitinY: 3.05, heitinSivu: 0.75, keilaPituus: 320, keilaAlfa: 0.075 };
     if (opts.settings) for (var k in opts.settings) S[k] = opts.settings[k];
 
     // loistot: pistepilvi, jonka attribuutit päivitetään joka kuvalla
@@ -15483,8 +15507,10 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
         var l = lista[i], dx = cam.x - pos[i * 3], dy = -cam.z - (-pos[i * 3 + 2]), d = Math.hypot(dx, dy);
         var I = 0, r = 1, g = 1, b = 0.8;
         if (pimeys > 0.01) {
-          var range = (Number(l.nakyvyys) > 0 ? Number(l.nakyvyys) : 3) * 1852 * (kiik ? S.kiikariKerroin : 1);
-          var vis = d <= S.valoLahiM ? 1 : Math.max(0, 1 - Math.log(d / S.valoLahiM) / Math.log(Math.max(range, S.valoLahiM * 1.01) / S.valoLahiM));
+          var Rn = (Number(l.nakyvyys) > 0 ? Number(l.nakyvyys) : 3) * 1852, sig = nakyvyysM > 0 ? Math.max(3.0 / nakyvyysM, S.sigmaSelkea) : S.sigmaSelkea;
+          var lnb = 2 * Math.log(Rn / Math.max(d, 1)) + S.sigma10 * Rn - sig * d + (kiik ? Math.log(S.kiikariVahvistus) : 0);
+          var lnb0 = Math.max(0.5, 2 * Math.log(Rn / S.valoLahiM) + S.sigma10 * Rn - S.sigmaSelkea * S.valoLahiM);
+          var vis = Math.max(0, Math.min(1, lnb / lnb0));
           var geoR = geoEye + 2030 * Math.sqrt(Math.max(0.5, pos[i * 3 + 1]));   // maantieteellinen kantama (m): valo häviää horisontin taakse
           if (d > geoR * 0.92) vis *= Math.max(0, 1 - (d - geoR * 0.92) / (geoR * 0.1));
           if (vis > 0) {
@@ -15523,7 +15549,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       // heijastimet keilan sisällä
       rakennaHeijastimet();
       var kiik2 = !!(view.isBino && view.isBino()), RhMax = S.heijMatka * (kiik2 ? S.heijKiikariKerroin : 1);
-      var nh = hLista.length, Rh = nakyvyysM > 0 ? Math.min(RhMax, nakyvyysM * 0.5) : RhMax, R0 = Math.min(S.heijLahiM, Rh * 0.5), lnR = Math.log(Rh / R0);
+      var nh = hLista.length, Rh = RhMax, R0 = S.heijLahiM, lnR = 4 * Math.log(S.heijMatka / R0), sigH = nakyvyysM > 0 ? 3.0 / nakyvyysM : 0;
       var c1 = Math.cos(S.heitinKulma * 1.25 * RAD), c0 = Math.cos(S.heitinKulma * 0.55 * RAD);
       hMat.uniforms.uDpr.value = mat.uniforms.uDpr.value; hMat.uniforms.uPx.value = S.heijPx * (kiik2 ? 1.5 : 1);
       for (var q = 0; q < nh; q++) {
@@ -15534,7 +15560,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
             if (hd < 1 || hd > Rh) continue;
             var cs = (hx * L.wDir.x + hy * L.wDir.y + hz * L.wDir.z) / hd;
             if (cs <= c1) continue;
-            var kk = Math.min(1, (cs - c1) / (c0 - c1)), dd = hd <= R0 ? 1 : Math.max(0, 1 - Math.log(hd / R0) / lnR);   // 1/d^4 logaritmisesti havaittuna
+            var kk = Math.min(1, (cs - c1) / (c0 - c1)), dd = Math.max(0, Math.min(1, (4 * Math.log(Rh / Math.max(hd, 1)) - 2 * sigH * hd) / lnR));   // (Rh/d)^4 exp(-2 sigma d) logaritmisesti havaittuna
             Ih = Math.max(Ih, kk * kk * (3 - 2 * kk) * dd);
           }
         }
@@ -15586,7 +15612,8 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       fragmentShader: 'varying vec3 vC; varying float vI; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0; if (r > 1.0) discard; float core = smoothstep(0.4, 0.0, r); float halo = pow(1.0 - r, 2.0) * 0.6; gl_FragColor = vec4(vC * (core * 1.9 + halo) * vI + vec3(core * 0.5 * vI), 1.0); }'
     });
     var pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 49; pts.visible = false; scene.add(pts);
-    var tiles = new Map(), pending = new Set(), items = [], dirty = false, last = { x: 1e9, y: 1e9 }, hT = 0, keskusta = null;
+    var tiles = new Map(), pending = new Set(), items = [], dirty = false, last = { x: 1e9, y: 1e9 }, hT = 0, keskusta = null, nakyvyysM = 0;
+    function asetaNakyvyys(m) { nakyvyysM = Number(m) > 0 ? Number(m) : 0; }
 
     function tileList(cx, cy) {
       var ll = P.worldToLonLat(cx, cy), t = P.lonlatToTile(ll.lon, ll.lat, Z);
@@ -15673,10 +15700,10 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       hT += dt || 0; if (hT > 1.5) { hT = 0; updateHeights(400); }
       var cam = view.camera.getWorldPosition(tmp), kiik = !!(view.isBino && view.isBino()), kk = kiik ? 2 : 1;
       mat.uniforms.uDpr.value = view.renderer.getPixelRatio(); mat.uniforms.uPx.value = kiik ? 11 : 8;
-      var lnLahi = Math.log(LAHI);
+      var lnLahi = Math.log(LAHI), sigX = nakyvyysM > 0 ? Math.max(0, 3.0 / nakyvyysM - 0.000139) : 0;   // sumun lisävaimennus (Allardin laki)
       for (var i = 0; i < items.length; i++) {
         var dx = cam.x - pos[i * 3], dz = cam.z - pos[i * 3 + 2], d = Math.hypot(dx, dz), R = items[i].r * kk;
-        var v = d <= LAHI ? 1 : Math.max(0, 1 - (Math.log(d) - lnLahi) / (Math.log(R) - lnLahi));
+        var v = Math.max(0, Math.min(1, (2 * (Math.log(R) - Math.log(Math.max(d, 1))) - sigX * d) / (2 * (Math.log(R) - lnLahi))));
         alf[i] = v * pimeys;
       }
       geo.attributes.aI.needsUpdate = true; pts.visible = items.length > 0;
@@ -15685,13 +15712,13 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
         if (!keskusta) { var w = P.lonlatToEN(KESKUSTA.lon, KESKUSTA.lat); keskusta = { e: w.e, n: w.n }; }
         var o = P.getOrigin(), gx = keskusta.e - o.e - cam.x, gz = -(keskusta.n - o.n) - cam.z, gd = Math.hypot(gx, gz);
         U.uGlowDir.value.set(gx / Math.max(1, gd), 0, gz / Math.max(1, gd));
-        U.uGlowI.value = pimeys * 0.16 * Math.max(0.15, 1 - gd / 14000);
+        U.uGlowI.value = pimeys * 0.16 * Math.max(0.15, 1 - gd / 14000) * (nakyvyysM > 0 ? Math.min(1, nakyvyysM / 10000) : 1);
       }
     }
     var tmp = new THREE.Vector3();
     function rebase() { dirty = true; }
     function tilasto() { return { ruutuja: tiles.size, pisteita: items.length, ladataan: pending.size }; }
-    return { paivita: paivita, rebase: rebase, tilasto: tilasto, points: pts };
+    return { paivita: paivita, rebase: rebase, tilasto: tilasto, asetaNakyvyys: asetaNakyvyys, points: pts };
   }
 
   var api = { create: create, hash: hash };
@@ -15948,7 +15975,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     calibStore: 'sim.googleKalib',
     attribClipPx: 32, attribClipW: 164, attribClipBottom: 2,   // vasemman alakulman lovi logon kokoisena: korkeus, leveys ja väli elementin alareunasta (27.10.2026, 30.12.2026)
     attribClipPxOld: 24,         // oman kankaan alareunasta rajataan tämän verran pois, jotta Googlen lähdemerkintä (logo ja tietolähteet) jää näkyviin
-    fogLevelsKm: [0, 20, 10, 5, 2, 1],  // sumukerroksen näkyvyys (km), 0 = ei sumukerrosta
+    fogLevelsKm: [0, 20, 10, 5, 2, 1, 0.5, 0.2],  // näkyvyys (km), 0 = selkeä (noin 22 km). 0,5 ja 0,2 km lisätty 31.12.2026 (sumu, jossa ajetaan tutkalla)
     googleVeneSkaala: 1.08,   // vaihe 3o: omat veneet piirretään kerrostilassa näin paljon suurempina, jotta ne peittävät Googlen veneiden reunat
     googleSatama: 'oma'       // vaihe 3o: 'oma' = omat laiturit ja veneet Googlen päällä, 'google' = satama-alueilla (laitureista 60 m) oma vesi läpinäkyvä ja Googlen oma satama näkyy sellaisenaan.
                               // Oletus 'google' 28.10.2026 -> 'oma' 30.12.2026 (palaute: veneiden läpi pääsi ajamaan): törmäys ja tutka käyttävät omia veneitä, joten
@@ -18674,7 +18701,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     if (qs.get('kalibrointi') === '1' && root.Kalibrointi) root.Kalibrointi.attach({ G: G, P: P, L: L, doc: doc, setExtView: setExtView, toast: toast });
     root.__view = G.view; root.__pl = G.pl;
     G.bridges = root.Sillat3D ? root.Sillat3D.attach(G.view) : null;   // sillat (vaihe 3i): piirto joka kuvalla view.render-kutsun yhteydessä, rebase addExtra-kautta
-    G.view.setQuality(gfxNow());
+    G.view.setQuality(gfxNow()); G.view.setFogKm(G.fogKm);   // näkyvyys myös omassa näkymässä (31.12.2026)
     if (qs.get('vesi') !== 'iso') splitWater(G.view);   // vesitason syvyystarkkuus (vaihe 3l)
     G.boats = root.Veneet3D && qs.get('veneet') !== 'ei' ? attachBoats(G.view) : null;   // laituriveneet (vaihe 3l)
     G.valot = root.Valot3D ? G.view.addExtra(root.Valot3D.create(G.view)) : null;
@@ -19773,7 +19800,8 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       if (dusk !== n.dusk && n.dusk !== null && G.mode === 'run') nightGoogle(dusk);
       if (dusk !== n.dusk) { n.dusk = dusk; $('spotBox').hidden = !dusk; if (!dusk && G.valot) { setSpot(false, spotOwn()); if (G.crew.role === 'solo') setSpot(false, spotOwn() === 'helm' ? 'nav' : 'helm'); } }
       var pn = e < -2; if (pn !== n.plotNight) { n.plotNight = pn; $('paneP').classList.toggle('yo', pn); }
-      if (G.valot) G.valot.asetaNakyvyys(G.ext === 'google' ? G.fogKm * 1000 : 0);   // sumukerros on vain Google 3D -näkymässä
+      if (G.valot) G.valot.asetaNakyvyys(G.fogKm * 1000);   // sumu vaikuttaa valoihin ja heijastimiin molemmissa näkymissä (31.12.2026)
+      if (G.kvalot && G.kvalot.asetaNakyvyys) G.kvalot.asetaNakyvyys(G.fogKm * 1000);
       $('v3').style.setProperty('--g3dim', String(Math.round((1 - 0.88 * n.dark) * 100) / 100));
       // tuuli ja sää aluksen tilasta näkymään (nykyinen sää päivittyy ajon aikana, miehistötilassa navigoija saa ne ruorimiehen tilasta)
       var vw = v.getWind(); if (vw.fromDeg !== S.windFrom || vw.speed !== S.windSpeed) v.setWind(S.windFrom, S.windSpeed);
@@ -20201,7 +20229,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     if (c.kind === 'kiikari') return c.value.on ? 'Kiikari päälle, suunta ' + pad3(c.value.suunta) + '°' : 'Kiikari pois, suunta ' + pad3(c.value.suunta) + '°';
     if (c.kind === 'sea') return 'Tutka SEA ' + (c.value === -1 ? 'AUTO' : c.value === 0 ? 'pois' : c.value);
     if (c.kind === 'saa') return 'Sää päivittyi: ' + c.value;
-    if (c.kind === 'nakyvyys') return c.value > 0 ? 'Näkyvyys (Google 3D): ' + c.value + ' km' : 'Näkyvyys (Google 3D): ei sumukerrosta';
+    if (c.kind === 'nakyvyys') return c.value > 0 ? 'Näkyvyys: ' + String(c.value).replace('.', ',') + ' km' : 'Näkyvyys: selkeä';
     if (c.kind === 'google3d') return c.value ? 'Ulkonäkymä: Google 3D (testi)' : 'Ulkonäkymä: oma';
     if (c.kind === 'googlesatama') return c.value ? 'Satamat (Google 3D): Googlen omat' : 'Satamat (Google 3D): omat veneet';
     if (c.kind === 'eblvrm') return c.value ? 'Plotterin EBL ja VRM päälle' : 'Plotterin EBL ja VRM pois';
@@ -20214,7 +20242,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     $('mTune').textContent = 'Tutkan viritys: ' + (G.radarTune === 'huono' ? 'huono' : 'hyvä');
     $('mGfx').textContent = 'Grafiikka: ' + (gfxNow() === 'light' ? 'kevyt' : 'täysi');
     $('mView').textContent = 'Ulkonäkymä: ' + (G.ext === 'google' ? 'Google 3D (testi)' : 'oma');
-    $('mVis').textContent = 'Näkyvyys (Google 3D): ' + (G.fogKm > 0 ? G.fogKm + ' km' : 'ei sumukerrosta');
+    $('mVis').textContent = 'Näkyvyys: ' + (G.fogKm > 0 ? String(G.fogKm).replace('.', ',') + ' km' : 'selkeä');
     $('mPort').textContent = 'Satamat (Google 3D): ' + (G.satama === 'google' ? 'Googlen omat' : 'omat veneet');
   }
 

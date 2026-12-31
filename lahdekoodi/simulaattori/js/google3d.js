@@ -42,7 +42,7 @@
     calibStore: 'sim.googleKalib',
     attribClipPx: 32, attribClipW: 164, attribClipBottom: 2,   // vasemman alakulman lovi logon kokoisena: korkeus, leveys ja väli elementin alareunasta (27.10.2026, 30.12.2026)
     attribClipPxOld: 24,         // oman kankaan alareunasta rajataan tämän verran pois, jotta Googlen lähdemerkintä (logo ja tietolähteet) jää näkyviin
-    fogLevelsKm: [0, 20, 10, 5, 2, 1],  // sumukerroksen näkyvyys (km), 0 = ei sumukerrosta
+    fogLevelsKm: [0, 20, 10, 5, 2, 1, 0.5, 0.2],  // näkyvyys (km), 0 = selkeä (noin 22 km). 0,5 ja 0,2 km lisätty 31.12.2026 (sumu, jossa ajetaan tutkalla)
     googleVeneSkaala: 1.08,   // vaihe 3o: omat veneet piirretään kerrostilassa näin paljon suurempina, jotta ne peittävät Googlen veneiden reunat
     googleSatama: 'oma'       // vaihe 3o: 'oma' = omat laiturit ja veneet Googlen päällä, 'google' = satama-alueilla (laitureista 60 m) oma vesi läpinäkyvä ja Googlen oma satama näkyy sellaisenaan.
                               // Oletus 'google' 28.10.2026 -> 'oma' 30.12.2026 (palaute: veneiden läpi pääsi ajamaan): törmäys ja tutka käyttävät omia veneitä, joten
