@@ -13609,7 +13609,10 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
         var split = shouldSplit(n);
         if (!split || n.noKids) { if (n.state === 'built') out.push(n); return true; }
         var ks = kids(n), ready = true, i;
-        for (i = 0; i < 4; i++) { var c = ks[i]; if (nearDist(c) > MAX_DIST) continue; if (!isDone(c)) { ready = false; if (c.state === 'new') want.push(c); } }
+        // Odottavat lapset (31.12.2026): lapsisolmu, joka on jo rakennettu mutta odottaa sisaruksiaan, ei käy visit-funktion kautta, joten sen käyttöaika (last) jäi
+        // nollaksi. Kun rakennettuja solmuja oli yli MAX_BUILT (pidemmän ajon jälkeen), evict poisti juuri nämä tuoreimmat solmut ensimmäisinä ja säästi kaukana
+        // taakse jääneet. Lapset rakennettiin uudelleen ja poistettiin taas, jolloin maasto jäi pysyvästi karkeimmalle tasolle ilman puita ja rakennuksia.
+        for (i = 0; i < 4; i++) { var c = ks[i]; if (nearDist(c) > MAX_DIST) continue; c.last = n.last; if (!isDone(c)) { ready = false; if (c.state === 'new') want.push(c); } }
         if (ready) { for (i = 0; i < 4; i++) if (nearDist(ks[i]) <= MAX_DIST) visit(ks[i]); return true; }
         if (n.state === 'built') out.push(n);
         return true;
