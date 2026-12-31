@@ -1446,7 +1446,7 @@
       var pn = e < -2; if (pn !== n.plotNight) { n.plotNight = pn; $('paneP').classList.toggle('yo', pn); }
       if (G.valot) G.valot.asetaNakyvyys(G.fogKm * 1000);   // sumu vaikuttaa valoihin ja heijastimiin molemmissa näkymissä (31.12.2026)
       if (G.kvalot && G.kvalot.asetaNakyvyys) G.kvalot.asetaNakyvyys(G.fogKm * 1000);
-      $('v3').style.setProperty('--g3dim', String(Math.round((1 - 0.88 * n.dark) * 100) / 100));
+      $('v3').style.setProperty('--g3dim', String(Math.round((1 - 0.88 * smooth01((1 - e) / 13)) * 100) / 100));   // Google-kuvan himmennys hämärän mukaan: täysi +1°:ssa, pimein -12°:ssa (31.12.2026, ennen pimein jo -6°:ssa)
       // tuuli ja sää aluksen tilasta näkymään (nykyinen sää päivittyy ajon aikana, miehistötilassa navigoija saa ne ruorimiehen tilasta)
       var vw = v.getWind(); if (vw.fromDeg !== S.windFrom || vw.speed !== S.windSpeed) v.setWind(S.windFrom, S.windSpeed);
       if (S.weather && v.weather().weather !== S.weather) v.setWeather(S.weather);

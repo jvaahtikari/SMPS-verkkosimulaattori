@@ -14046,8 +14046,12 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
   function smooth01(x) { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }
   // Avainkehykset auringon korkeuden (aste) mukaan: taivaan ja sumun värit (näyttöavaruus), auringon väri, auringon ja hemisfäärivalon voimakkuus (lineaarinen) ja pilvien värit
   var SKY_KEYS = [
-    { e: -9, hor: '#161d30', zen: '#05070f', sun: '#ff9a4a', sunI: 0.00, hemiSky: '#2b3a5c', hemiGnd: '#1a1d22', hemiI: 0.10, cloudLit: '#2a3248', cloudShade: '#10141f' },
-    { e: -3, hor: '#4a4a66', zen: '#12203f', sun: '#ff8a3a', sunI: 0.03, hemiSky: '#47557a', hemiGnd: '#2b2724', hemiI: 0.20, cloudLit: '#7a6a7e', cloudShade: '#2a2c40' },
+    // Hämärä (31.12.2026): pimeys tuli aiemmin jo auringon ollessa 6-9° horisontin alla, eli puoli tuntia auringonlaskun jälkeen oli täysi yö ja kesäyö (aurinko alimmillaan
+    // noin -5°) piirtyi pimeänä. Todellisuudessa porvarillisen hämärän (0 ... -6°) aikana näkee vielä hyvin, nauttisen hämärän (-6 ... -12°) aikana horisontti ja rantojen
+    // ääriviivat erottuvat, ja vasta noin -12°:n jälkeen on pimeää. Avainkehykset on siksi venytetty: -3° kirkas hämärä, -6° sininen hetki, -12° yö.
+    { e: -12, hor: '#161d30', zen: '#05070f', sun: '#ff9a4a', sunI: 0.00, hemiSky: '#2b3a5c', hemiGnd: '#1a1d22', hemiI: 0.10, cloudLit: '#2a3248', cloudShade: '#10141f' },
+    { e: -6, hor: '#353d5e', zen: '#0c1730', sun: '#ff9248', sunI: 0.00, hemiSky: '#3a4970', hemiGnd: '#222126', hemiI: 0.16, cloudLit: '#4c4f6c', cloudShade: '#1b1f31' },
+    { e: -3, hor: '#666a8a', zen: '#1b2d55', sun: '#ff8a3a', sunI: 0.03, hemiSky: '#56658c', hemiGnd: '#2f2b28', hemiI: 0.25, cloudLit: '#8a7a8c', cloudShade: '#33354a' },
     // matala aurinko (30.12.2026): horisontin ja sumun sävy viileämpi ja vähemmän kylläinen, koska vesi heijastaa horisontin väriä ja kellanruskea usva teki
     // vedestä hiekan näköisen (talvella keskipäivän aurinko on 5°). Kullankeltainen jää vain auringon omaan väriin ja pilvien valaistuun puoleen.
     { e: 1.5, hor: '#dfc3a4', zen: '#3b5f9a', sun: '#ff9b4a', sunI: 0.34, hemiSky: '#8fa3c8', hemiGnd: '#5a4a3c', hemiI: 0.34, cloudLit: '#f8c69a', cloudShade: '#7a6878' },
@@ -14097,7 +14101,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     'uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform float uSunGlow;',
     'uniform sampler2D uCloudTex; uniform float uCloud; uniform float uTime; uniform vec3 uCloudLit; uniform vec3 uCloudShade;',
     'uniform vec3 uMoonDir; uniform float uMoonI; uniform float uStars;',
-    'uniform vec3 uGlowDir; uniform float uGlowI;',   // kaupungin valojen hehku taivaalla horisontin tuntumassa (kaupunginvalot3d.js, 30.12.2026)
+    'uniform vec3 uGlowDir; uniform float uGlowI; uniform float uTwi;',   // kaupungin valojen hehku taivaalla horisontin tuntumassa (kaupunginvalot3d.js, 30.12.2026)
     'float cloudCov(vec2 uv, float t){',
     '  float n1 = texture2D(uCloudTex, uv + vec2(t * 0.0042, t * 0.0016)).r;',
     '  float n2 = texture2D(uCloudTex, uv * 2.7 + vec2(0.37 - t * 0.0025, 0.11 + t * 0.0012)).r;',
@@ -14117,6 +14121,9 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     // kaupungin hehku: lämmin oranssinkeltainen kajo horisontissa kaupungin suunnassa, leviää noin ±60° ja sammuu 10° korkeudessa
     '  if (uGlowI > 0.0) { vec2 dh = d.xz / max(length(d.xz), 0.001); float gq = max(dot(dh, uGlowDir.xz), 0.0); gq = gq * gq;',
     '    c += vec3(1.0, 0.72, 0.45) * uGlowI * (0.35 + 0.65 * gq) * gq * exp(-max(d.y, 0.0) * 9.0); }',
+    // hämärän kajo (31.12.2026): auringonlaskun jälkeen ja ennen nousua horisontti hehkuu auringon suunnassa oranssina ja sen yllä vaaleansinisenä, kunnes aurinko on noin 12° horisontin alla
+    '  if (uTwi > 0.0) { vec2 dt = d.xz / max(length(d.xz), 0.001); vec2 st = uSunDir.xz / max(length(uSunDir.xz), 0.001); float tq = max(dot(dt, st), 0.0), t2 = tq * tq, ey = max(d.y, 0.0);',
+    '    c += (vec3(1.0, 0.52, 0.26) * (0.2 + 0.8 * t2 * t2) * exp(-ey * 8.0) + vec3(0.30, 0.40, 0.62) * 0.45 * exp(-ey * 2.6)) * tq * uTwi; }',
     '  return c;',
     '}',
     // Kevyt versio vesiheijastukseen: yksi pilvitekstuurihaku, ei auringon puoleista valaistusta (aaltoilevassa pinnassa yksityiskohta ei näy)
@@ -14205,7 +14212,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       uniforms: U, fog: false, toneMapped: false, defines: full ? { WATER_TEX: 1 } : {},
       vertexShader: 'varying vec3 vW; varying float vDepth; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vec4 mv = viewMatrix * w; vDepth = -mv.z; gl_Position = projectionMatrix * mv; }',
       fragmentShader: GLSL_SKY + [
-        'uniform vec3 uDeep; uniform vec3 uFogColor; uniform float uFogDensity; uniform float uDay;',
+        'uniform vec3 uDeep; uniform vec3 uFogColor; uniform float uFogDensity; uniform float uDay; uniform float uFogSig;',
         'uniform sampler2D uWaveTex; uniform vec2 uWindDir; uniform float uWaveAmp; uniform float uWaveLen; uniform float uSteep; uniform float uWindSpd;',
         // aaltomalli (aallot.js): aaltojen voimakkuus paikan mukaan tuulen suuntaisesta ruudukosta (pyyhkäisymatka), ruudukon ulkopuolella uWaveAmp
         'uniform sampler2D uSeaTex; uniform vec2 uSeaO; uniform vec2 uSeaU; uniform vec2 uSeaV; uniform float uSeaHalf; uniform float uSeaOn;',
@@ -14306,6 +14313,8 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
         '  float fr = 0.02 + 0.98 * om2 * om2 * om;',
         '  vec3 r = reflect(-v, n); r.y = abs(r.y);',
         '  vec3 refl = skyColW(r);',
+        // sumussa vesi heijastaa sumua eikä sinistä taivasta (31.12.2026): sama 150 m paksu sumukerros kuin taivaan sumukuvussa
+        '  if (uFogSig > 0.0) refl = mix(refl, uFogColor, 1.0 - exp(-min(14000.0, 150.0 / max(r.y, 0.0107)) * uFogSig));',
         // järviveden oma väri (tumma, humuksen ruskehtavanvihreä) valaistuksen mukaan: pilvisellä harmaampi ja tummempi, taivaan heijastus Fresnelin mukaan
         '  vec3 body = uDeep * (0.25 + 0.75 * uDay) * (1.0 - 0.35 * uCloud) + mix(uZenith, uHorizon, 0.5) * 0.05 * uDay;',
         '  vec3 c = mix(body, refl, clamp(fr, 0.0, 1.0));',
@@ -14431,7 +14440,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       // valonheitin (vaihe 4, valot3d.js): paikka ja suunta maailmassa, keilan kosini ja päällä (1) tai pois (0)
       uMoonDir: { value: new THREE.Vector3(0, -1, 0) }, uMoonI: { value: 0 }, uStars: { value: 0 },
       uNotch: { value: new THREE.Vector4(0, 0, 0, 0) }, uNotchPx: { value: 1 },
-      uGlowDir: { value: new THREE.Vector3(0, 0, 1) }, uGlowI: { value: 0 },
+      uGlowDir: { value: new THREE.Vector3(0, 0, 1) }, uGlowI: { value: 0 }, uTwi: { value: 0 }, uFogSig: { value: 0 },
       uBoat: { value: new THREE.Vector4(0, 0, 0, 1) }, uBoatSpd: { value: 0 }, uWake: { value: (function () { var a = []; for (var i = 0; i < 32; i++) a.push(new THREE.Vector4(0, 0, 0, 0)); return a; })() }, uWakeN: { value: 0 },
       uSpotPos: { value: new THREE.Vector3() }, uSpotDir: { value: new THREE.Vector3(1, 0, 0) }, uSpotCos: { value: 0.995 }, uSpotI: { value: 0 }, uSpotPos2: { value: new THREE.Vector3() }, uSpotDir2: { value: new THREE.Vector3(1, 0, 0) }, uSpotI2: { value: 0 }
     };
@@ -14650,6 +14659,8 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       ov.mat.colorWrite = ov.on && sig > 0;
       ov.dome.material.uniforms.uSigma.value = sig;
       ov.dome.visible = sig > 0;
+      U.uFogSig.value = sig;
+      if (typeof setSimTime === 'function' && simMs != null && sunL) setSimTime(simMs);   // sumun vaikutus valaistukseen heti
     }
     function layerSet(o, l) { if (o && o.layers) o.layers.set(l); }
     // kerrostilassa piirrettävät ja piilotettavat: maastoverkko ja rakennukset ovat tasolla 2 (syvyys- ja sumukierros), latvusto ja puut tasolla 3 (ei piirretä)
@@ -14814,20 +14825,31 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       var m = skyModel(e);
       U.uHorizon.value.copy(m.hor); U.uZenith.value.copy(m.zen); U.uFogColor.value.copy(m.hor);
       U.uDay.value = day; U.uSunGlow.value = smooth01((e + 1.5) / 6);
+      U.uTwi.value = 0.5 * smooth01((e + 12) / 7) * (1 - smooth01((e + 1) / 5));   // hämärän kajo: suurimmillaan -1 ... -5°, sammuu -12°:ssa
       U.uSunColor.value.copy(m.sun); U.uCloudLit.value.copy(m.cloudLit); U.uCloudShade.value.copy(m.cloudShade);
       sunL.color.copy(lin('#' + m.sun.getHexString()));
       sunL.intensity = m.sunI * smooth01((e + 2) / 6);
       hemi.color.copy(m.hemiSky); hemi.groundColor.copy(m.hemiGnd); hemi.intensity = m.hemiI;
       // yön pimeys (vaihe 4): kuun vaihe ja korkeus, tähdet ja kaupungin hehku pilvien mukaan. Valoisuus nl suhteessa aiempaan oletusyöhön (0,6 = ennallaan)
       var ne = nightEnv(ms, S.cloudCover, S.moonMode), cl = ne.cloud, mo = ne.moon, moonLight = ne.moonLight, nl = ne.nl;
-      var nightW = smooth01((-e - 1) / 8), kk = 1 + (Math.min(1.4, nl / 0.6) - 1) * nightW, kc = 1 + (Math.max(0.1, Math.min(1.25, nl / 0.6)) - 1) * nightW;
+      var nightW = smooth01((-e - 4) / 8), kk = 1 + (Math.min(1.4, nl / 0.6) - 1) * nightW, kc = 1 + (Math.max(0.1, Math.min(1.25, nl / 0.6)) - 1) * nightW;
       hemi.intensity = m.hemiI * kk;
       U.uHorizon.value.multiplyScalar(kc); U.uZenith.value.multiplyScalar(kc); U.uFogColor.value.copy(U.uHorizon.value);
       U.uCloudLit.value.multiplyScalar(kc); U.uCloudShade.value.multiplyScalar(kc);
       // pilvisyys himmentää päivän auringon ja harmaannuttaa taivaan
       sunL.intensity *= 1 - 0.75 * Math.max(0, cl - 0.3) / 0.7;
+      // sumu (31.12.2026): aurinko paistaa 150 m paksun sumukerroksen läpi, joten suora valo ja varjot heikkenevät ja valo muuttuu hajavaloksi. Auringon kehä ja veden kimallus himmenevät samassa suhteessa.
+      var fsg = fogSigma(), sunT = 1;
+      if (fsg > 0) {
+        sunT = Math.exp(-fsg * 150 / Math.max(0.08, Math.sin(Math.max(e, 0) * RAD)));
+        var lost = sunL.intensity * (1 - sunT);
+        sunL.intensity *= sunT; hemi.intensity += lost * 0.55; U.uSunGlow.value *= sunT; U.uTwi.value *= 0.3 + 0.7 * sunT;
+      }
       var gr = smooth01((cl - 0.4) / 0.5) * day * 0.7;
       if (gr > 0) [U.uHorizon.value, U.uZenith.value].forEach(function (c) { var y = (c.r + c.g + c.b) / 3 * 0.88; c.lerp(new THREE.Color(y, y, y * 1.02), gr); });
+      // sumun väri: horisontin väri (pilvisyyden harmaannuttamana), tiheässä sumussa neutraalimpi harmaa
+      U.uFogColor.value.copy(U.uHorizon.value);
+      if (fsg > 0) { var fc = U.uFogColor.value, fy = (fc.r + fc.g + fc.b) / 3; fc.lerp(new THREE.Color(fy, fy, fy * 1.01), 0.6 * (1 - sunT)); }
       moonL.intensity = 0.16 * moonLight * nightW;
       if (mo.elevDeg > -2) {
         var ma = P.trueToGrid(mo.azDeg, 0, 0) * RAD, mce = Math.cos(mo.elevDeg * RAD);
@@ -14837,7 +14859,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       U.uMoonI.value = mo.elevDeg > -1 ? (0.25 + 0.75 * mo.illum) * mo.show * (0.35 + 0.65 * nightW) : 0;
       U.uStars.value = nightW * (1 - smooth01((cl - 0.25) / 0.6)) * (1 - 0.5 * Math.min(1, moonLight * 1.5));
       night = { nl: nl, moon: mo, cloud: cl };
-      scene.fog.color.copy(U.uHorizon.value);
+      scene.fog.color.copy(U.uFogColor.value);
       horColor.copy(U.uHorizon.value); if (!ov.on) renderer.setClearColor(horColor, 1);
     }
     // sää: 'selkea', 'puoli' tai 'pilvi' (pilvien peitto) ja kuu: 'auto', 'taysi' tai 'ei'
@@ -15590,14 +15612,62 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
  * havaitaan logaritmisesti etäisyyden mukaan (täysi 150 m:n päässä, kynnys katuvalolla 3,5 km ja ikkunalla 2 km, kiikarilla kaksinkertainen).
  * Taivaan hehku: nakyma.js:n taivasvarjostimen uGlowDir/uGlowI (suunta kaupungin keskustaan, voimakkuus etäisyyden mukaan).
  *
+ * 31.12.2026 (realismitesti):
+ *  - Katuvalot vain taajamassa (maastokuvion luokka taajama, MTK 40200) ja vain ajoteillä sekä kävely- ja pyöräteillä. Aiemmin jokainen metsäautotie ja polku
+ *    sai valojonon, jolloin Näsijärven pohjoisosan pimeät rannat olisivat näyttäneet kaupungilta. Taajaman ulkopuolella vain harvat ikkunavalot.
+ *  - Kantama fysiikan mukaan samalla kaavalla kuin loistoilla (Allardin laki, valot3d.js): katuvalon nimellinen kantama 4 M (noin 50 cd vaakasuuntaan),
+ *    ikkunan 2 M. Aiemmin kynnykset olivat 3,5 km ja 2 km, eli kaupunki sammui liian läheltä ja sumussa liian aikaisin.
+ *  - Kaukovalot: yli 4,5 km:n päässä olevat taajamat tehdään z11-ruuduista harvempina pisteinä (yksi piste noin 220 m tietä kohti, nimellinen kantama 6 M),
+ *    korkeus korkeusmallista. Tampere näkyy näin valonauhana 10-12 km:n päähän, kuten selkeänä yönä järveltä.
+ *  - Ruudun latauksen epäonnistuminen (verkkovirhe) ei enää jätä ruutua pysyvästi pimeäksi: lataus yritetään uudelleen.
+ *
  * Korkeus: maaston heightAt, kun maasto on rakennettu; muuten 0 ja korkeus tarkistetaan uudelleen myöhemmin. Ruudut luetaan vasta hämärässä. */
 (function (root) {
   'use strict';
-  var Z = 14, RADIUS_M = 4500, STEP_M = 45, MAX_PTS = 16000, RANGE_KATU = 3500, RANGE_IKKUNA = 2000, LAHI = 150;
+  var Z = 14, RADIUS_M = 4500, STEP_M = 45, MAX_PTS = 26000, LAHI = 150;
+  var ZF = 11, RADIUS_F = 15000, STEP_F = 220, MAX_FAR = 9000;          // kaukovalot
+  var KANT_KATU = 4.0, KANT_IKKUNA = 2.0, KANT_KAUKO = 6.0;              // nimelliset kantamat (M, 10 M:n näkyvyydellä)
+  var SIGMA10 = 3 / 18520, SIGMA_SELKEA = 0.000139, KIIKARI = 40;        // samat kuin valot3d.js:ssä
+  var VEDENPINTA = 95.5;                                                 // Näsijärven pinta (m N2000), maailman y = korkeus - 95,5
+  var VALAISTU_TIE = { 12111: 1, 12112: 1, 12121: 1, 12122: 1, 12131: 1, 12132: 1, 12141: 1, 12314: 1 };   // ajotiet sekä kävely- ja pyörätiet; polut, ajopolut ja talvitiet eivät
   var KESKUSTA = { lon: 23.7610, lat: 61.4978 };   // Tampereen keskusta (Keskustori): taivaan hehkun suunta
   var C_LED = [1.0, 0.93, 0.80], C_NA = [1.0, 0.70, 0.36], C_IKK = [1.0, 0.82, 0.56];
 
   function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; }
+
+  // Taajama-alueet ruudun koordinaateissa: [{ bb: [x0, y0, x1, y1], rings: [[x, y, ...], ...] }]
+  function taajamat(lyr) {
+    var out = []; if (!lyr || !lyr.features) return out;
+    lyr.features.forEach(function (f) {
+      if (f.type !== 3 || !f.props || f.props.luokka !== 'taajama') return;
+      var bb = [1e9, 1e9, -1e9, -1e9];
+      f.parts.forEach(function (r) { for (var i = 0; i + 1 < r.length; i += 2) { if (r[i] < bb[0]) bb[0] = r[i]; if (r[i] > bb[2]) bb[2] = r[i]; if (r[i + 1] < bb[1]) bb[1] = r[i + 1]; if (r[i + 1] > bb[3]) bb[3] = r[i + 1]; } });
+      out.push({ bb: bb, rings: f.parts });
+    });
+    return out;
+  }
+  // Piste taajamassa (parillinen-pariton-sääntö, jolloin reiät ja moniosaiset alueet toimivat)
+  function taajamassa(ps, x, y) {
+    for (var k = 0; k < ps.length; k++) {
+      var p = ps[k], bb = p.bb; if (x < bb[0] || x > bb[2] || y < bb[1] || y > bb[3]) continue;
+      var inside = false;
+      for (var r = 0; r < p.rings.length; r++) {
+        var g = p.rings[r], n = g.length >> 1;
+        for (var i = 0, j = n - 1; i < n; j = i++) {
+          var xi = g[2 * i], yi = g[2 * i + 1], xj = g[2 * j], yj = g[2 * j + 1];
+          if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+        }
+      }
+      if (inside) return true;
+    }
+    return false;
+  }
+  // Havaittu kirkkaus 0 ... 1 (logaritminen): nimellinen kantama kantamaM (M), etäisyys d (m), vaimennuskerroin sig (1/m), kiikari
+  function kirkkaus(kantamaM, d, sig, kiikari) {
+    var Rn = kantamaM * 1852, lnb = 2 * Math.log(Rn / Math.max(d, 1)) + SIGMA10 * Rn - sig * d + (kiikari ? Math.log(KIIKARI) : 0);
+    var lnb0 = Math.max(0.5, 2 * Math.log(Rn / LAHI) + SIGMA10 * Rn - SIGMA_SELKEA * LAHI);
+    return Math.max(0, Math.min(1, lnb / lnb0));
+  }
 
   function create(view, opts) {
     opts = opts || {};
@@ -15612,15 +15682,15 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       fragmentShader: 'varying vec3 vC; varying float vI; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0; if (r > 1.0) discard; float core = smoothstep(0.4, 0.0, r); float halo = pow(1.0 - r, 2.0) * 0.6; gl_FragColor = vec4(vC * (core * 1.9 + halo) * vI + vec3(core * 0.5 * vI), 1.0); }'
     });
     var pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 49; pts.visible = false; scene.add(pts);
-    var tiles = new Map(), pending = new Set(), items = [], dirty = false, last = { x: 1e9, y: 1e9 }, hT = 0, keskusta = null, nakyvyysM = 0;
+    var tiles = new Map(), farTiles = new Map(), virheet = new Map(), yrita = 0, haettu = false, pending = new Set(), items = [], dirty = false, last = { x: 1e9, y: 1e9 }, hT = 0, keskusta = null, nakyvyysM = 0;
     function asetaNakyvyys(m) { nakyvyysM = Number(m) > 0 ? Number(m) : 0; }
 
-    function tileList(cx, cy) {
-      var ll = P.worldToLonLat(cx, cy), t = P.lonlatToTile(ll.lon, ll.lat, Z);
-      var tw = 40075016.686 * Math.cos(ll.lat * Math.PI / 180) / Math.pow(2, Z), k = Math.ceil(RADIUS_M / tw) + 1, list = [];
+    function tileList(cx, cy, z, radius) {
+      var ll = P.worldToLonLat(cx, cy), t = P.lonlatToTile(ll.lon, ll.lat, z);
+      var tw = 40075016.686 * Math.cos(ll.lat * Math.PI / 180) / Math.pow(2, z), k = Math.ceil(radius / tw) + 1, list = [];
       for (var dy = -k; dy <= k; dy++) for (var dx = -k; dx <= k; dx++) {
-        var tx = Math.floor(t.x) + dx, ty = Math.floor(t.y) + dy, c = P.tileLonLat(Z, tx, ty, 0.5, 0.5), w = P.lonlatToWorld(c.lon, c.lat);
-        var d = Math.hypot(w.x - cx, w.y - cy); if (d <= RADIUS_M + tw * 0.75) list.push({ x: tx, y: ty, d: d });
+        var tx = Math.floor(t.x) + dx, ty = Math.floor(t.y) + dy, c = P.tileLonLat(z, tx, ty, 0.5, 0.5), w = P.lonlatToWorld(c.lon, c.lat);
+        var d = Math.hypot(w.x - cx, w.y - cy); if (d <= radius + tw * 0.75) list.push({ x: tx, y: ty, d: d });
       }
       list.sort(function (a, b) { return a.d - b.d; });
       return list;
@@ -15629,16 +15699,21 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     function buildTile(tx, ty, lyr) {
       var out = [], key = tx + '/' + ty;
       function toEN(q, ext) { var ll = P.tileLonLat(Z, tx, ty, q[0] / ext, q[1] / ext); return P.lonlatToEN(ll.lon, ll.lat); }
-      var tie = lyr.tie; if (tie) tie.features.forEach(function (f, fi) {
-        if (f.type !== 2) return;
-        var seed = hash(key + 't' + fi), na = seed < 0.3;
+      var mk = lyr.maastokuvio, taaj = taajamat(mk), mkExt = mk ? mk.extent : 4096;
+      var tie = lyr.tie; if (tie && taaj.length) tie.features.forEach(function (f, fi) {
+        if (f.type !== 2 || !VALAISTU_TIE[f.props && f.props.luokka]) return;
+        var seed = hash(key + 't' + fi), na = seed < 0.3, km = mkExt / tie.extent;
         f.parts.forEach(function (ln, pi) {
           var acc = STEP_M * (0.3 + 0.7 * hash(key + fi + '/' + pi)), prev = null;
           for (var i = 0; i + 1 < ln.length; i += 2) {
             var en = toEN([ln[i], ln[i + 1]], tie.extent);
             if (prev) {
               var dx = en.e - prev.e, dy = en.n - prev.n, L = Math.hypot(dx, dy), s = 0;
-              while (acc <= L) { var f2 = acc / L; out.push({ e: prev.e + dx * f2, n: prev.n + dy * f2, h: 8, c: na ? C_NA : C_LED, r: RANGE_KATU, g: null }); acc += STEP_M; }
+              while (acc <= L) {
+                var f2 = acc / L, qx = (ln[i - 2] + (ln[i] - ln[i - 2]) * f2) * km, qy = (ln[i - 1] + (ln[i + 1] - ln[i - 1]) * f2) * km;
+                if (taajamassa(taaj, qx, qy)) out.push({ e: prev.e + dx * f2, n: prev.n + dy * f2, h: 8, c: na ? C_NA : C_LED, r: KANT_KATU, g: null });
+                acc += STEP_M;
+              }
               acc -= L;
             }
             prev = en;
@@ -15650,11 +15725,43 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
         var seed = hash(key + 'r' + fi); if (seed > 0.65) return;
         var ring = f.parts[0], n = ring.length / 2, sx = 0, sy = 0;
         for (var i = 0; i < n; i++) { sx += ring[2 * i]; sy += ring[2 * i + 1]; }
-        var en = toEN([sx / n, sy / n], rak.extent), kpl = seed < 0.25 ? 2 : 1;
+        if (seed > 0.25 && !taajamassa(taaj, sx / n * mkExt / rak.extent, sy / n * mkExt / rak.extent)) return;   // taajaman ulkopuolella valo vain joka neljännessä rakennuksessa
+        var en = toEN([sx / n, sy / n], rak.extent), kpl = seed < 0.25 && taaj.length ? 2 : 1;
         for (var k = 0; k < kpl; k++) {
           var a = hash(key + fi + 'a' + k) * 6.28, rr = 4 + 5 * hash(key + fi + 'b' + k);
-          out.push({ e: en.e + Math.cos(a) * rr, n: en.n + Math.sin(a) * rr, h: 2.5 + 5 * hash(key + fi + 'h' + k), c: C_IKK, r: RANGE_IKKUNA, g: null });
+          out.push({ e: en.e + Math.cos(a) * rr, n: en.n + Math.sin(a) * rr, h: 2.5 + 5 * hash(key + fi + 'h' + k), c: C_IKK, r: KANT_IKKUNA, g: null });
         }
+      });
+      return out;
+    }
+    // Kaukoruutu (z11): taajaman teiltä yksi piste noin 220 m välein, korkeus korkeusmallista (dem: { w, h, v } tai null)
+    function buildFar(tx, ty, lyr, dem) {
+      var out = [], key = 'F' + tx + '/' + ty, tie = lyr.tie, mk = lyr.maastokuvio, taaj = taajamat(mk);
+      if (!tie || !taaj.length) return out;
+      var km = (mk ? mk.extent : 4096) / tie.extent;
+      tie.features.forEach(function (f, fi) {
+        if (f.type !== 2 || !VALAISTU_TIE[f.props && f.props.luokka]) return;
+        var na = hash(key + 't' + fi) < 0.3;
+        f.parts.forEach(function (ln, pi) {
+          var acc = STEP_F * hash(key + fi + '/' + pi), prev = null, pq = null;
+          for (var i = 0; i + 1 < ln.length; i += 2) {
+            var u = ln[i] / tie.extent, w = ln[i + 1] / tie.extent, ll = P.tileLonLat(ZF, tx, ty, u, w), en = P.lonlatToEN(ll.lon, ll.lat);
+            if (prev) {
+              var dx = en.e - prev.e, dy = en.n - prev.n, L = Math.hypot(dx, dy);
+              while (acc <= L) {
+                var f2 = acc / L, qu = pq[0] + (u - pq[0]) * f2, qw = pq[1] + (w - pq[1]) * f2;
+                if (taajamassa(taaj, qu * tie.extent * km, qw * tie.extent * km)) {
+                  var g = 0;
+                  if (dem && dem.v) { var ix = Math.max(0, Math.min(dem.w - 1, Math.floor(qu * dem.w))), iy = Math.max(0, Math.min(dem.h - 1, Math.floor(qw * dem.h))), hv = dem.v[iy * dem.w + ix]; if (isFinite(hv)) g = Math.max(0, hv - VEDENPINTA); }
+                  out.push({ e: prev.e + dx * f2, n: prev.n + dy * f2, h: 9, c: na ? C_NA : C_LED, r: KANT_KAUKO, g: g, far: true });
+                }
+                acc += STEP_F;
+              }
+              acc -= L;
+            }
+            prev = en; pq = [u, w];
+          }
+        });
       });
       return out;
     }
@@ -15663,7 +15770,12 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       var o0 = P.getOrigin(), cx = last.x + o0.e, cy = last.y + o0.n, order = [];
       tiles.forEach(function (t, k) { if (t.length) order.push({ t: t, d: Math.hypot(t[0].e - cx, t[0].n - cy) }); });
       order.sort(function (a, b) { return a.d - b.d; });
-      items = []; order.forEach(function (q) { for (var i = 0; i < q.t.length && items.length < MAX_PTS; i++) items.push(q.t[i]); });
+      items = []; order.forEach(function (q) { for (var i = 0; i < q.t.length && items.length < MAX_PTS - MAX_FAR; i++) items.push(q.t[i]); });
+      // kaukovalot lähialueen ulkopuolelta (lähialueella samat tiet ovat jo tarkempina pisteinä)
+      var nNear = items.length, far = [];
+      farTiles.forEach(function (t) { for (var i = 0; i < t.length; i++) { var d = Math.hypot(t[i].e - cx, t[i].n - cy); if (d > RADIUS_M && d < RADIUS_F) far.push({ it: t[i], d: d }); } });
+      if (far.length > MAX_PTS - nNear) { far.sort(function (a, b) { return a.d - b.d; }); far.length = MAX_PTS - nNear; }
+      far.forEach(function (q) { items.push(q.it); });
       var o = P.getOrigin();
       for (var i = 0; i < items.length; i++) { var it = items[i]; pos[i * 3] = it.e - o.e; pos[i * 3 + 1] = (it.g || 0) + it.h; pos[i * 3 + 2] = -(it.n - o.n); col[i * 3] = it.c[0]; col[i * 3 + 1] = it.c[1]; col[i * 3 + 2] = it.c[2]; }
       geo.attributes.position.needsUpdate = true; geo.attributes.aColor.needsUpdate = true; geo.setDrawRange(0, items.length); dirty = false;
@@ -15673,7 +15785,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       var T = view.terrain; if (!T || !T.heightAt) return;
       var o = P.getOrigin(), n = 0;
       for (var i = 0; i < items.length && n < budget; i++) {
-        var it = items[i]; if (it.g != null) continue;
+        var it = items[i]; if (it.g != null || it.far) continue;
         var h = T.heightAt(it.e - o.e, it.n - o.n); if (h == null) continue;
         it.g = Math.max(0, h); pos[i * 3 + 1] = it.g + it.h; n++;
       }
@@ -15681,16 +15793,27 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     }
     function sync(x, y) {
       if (!A || !A.layers) return;
-      if (Math.hypot(x - last.x, y - last.y) < 800 && tiles.size) return;
-      last = { x: x, y: y };
-      tileList(x, y).forEach(function (t) {
-        var k = t.x + '/' + t.y; if (tiles.has(k) || pending.has(k)) return;
+      var nyt = Date.now();
+      if (Math.hypot(x - last.x, y - last.y) < 800 && haettu && !(yrita && nyt > yrita)) return;
+      last = { x: x, y: y }; yrita = 0; dirty = true; haettu = true;   // kaukovalojen rajaus lähialueen ulkopuolelle lasketaan uudelleen
+      function epaonnistui(k) { var n = (virheet.get(k) || 0) + 1; virheet.set(k, n); pending.delete(k); if (n < 4) yrita = Date.now() + 5000; }
+      var near = tileList(x, y, Z, RADIUS_M), far = tileList(x, y, ZF, RADIUS_F);
+      near.forEach(function (t) {
+        var k = t.x + '/' + t.y; if (tiles.has(k) || pending.has(k) || (virheet.get(k) || 0) >= 4) return;
         pending.add(k);
-        A.layers(Z, t.x, t.y, ['tie', 'rakennus']).then(function (l) { tiles.set(k, l ? buildTile(t.x, t.y, l) : []); pending.delete(k); dirty = true; }, function () { tiles.set(k, []); pending.delete(k); });
+        A.layers(Z, t.x, t.y, ['tie', 'rakennus', 'maastokuvio']).then(function (l) { if (!l) return epaonnistui(k); tiles.set(k, buildTile(t.x, t.y, l)); pending.delete(k); dirty = true; }, function () { epaonnistui(k); });
+      });
+      far.forEach(function (t) {
+        var k = 'F' + t.x + '/' + t.y; if (farTiles.has(k) || pending.has(k) || (virheet.get(k) || 0) >= 4) return;
+        pending.add(k);
+        var demP = A.png && A.terrainHeights ? A.png('dem', ZF, t.x, t.y).then(function (img) { return img ? { w: img.w, h: img.h, v: A.terrainHeights(img) } : null; }, function () { return null; }) : Promise.resolve(null);
+        Promise.all([A.layers(ZF, t.x, t.y, ['tie', 'maastokuvio']), demP]).then(function (r) { if (!r[0]) return epaonnistui(k); farTiles.set(k, buildFar(t.x, t.y, r[0], r[1])); pending.delete(k); dirty = true; }, function () { epaonnistui(k); });
       });
       // kaukaiset ruudut pois muistista
-      var keep = new Set(tileList(x, y).map(function (t) { return t.x + '/' + t.y; }));
+      var keep = new Set(near.map(function (t) { return t.x + '/' + t.y; }));
       tiles.forEach(function (v, k) { if (!keep.has(k)) { tiles.delete(k); dirty = true; } });
+      var keepF = new Set(far.map(function (t) { return 'F' + t.x + '/' + t.y; }));
+      farTiles.forEach(function (v, k) { if (!keepF.has(k)) { farTiles.delete(k); dirty = true; } });
     }
     // Päivitys joka kuvalla: st = aluksen tila, pimeys 0 ... 1
     function paivita(st, pimeys, dt) {
@@ -15698,13 +15821,12 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       sync(st.x, st.y);
       if (dirty) rebuild();
       hT += dt || 0; if (hT > 1.5) { hT = 0; updateHeights(400); }
-      var cam = view.camera.getWorldPosition(tmp), kiik = !!(view.isBino && view.isBino()), kk = kiik ? 2 : 1;
+      var cam = view.camera.getWorldPosition(tmp), kiik = !!(view.isBino && view.isBino());
       mat.uniforms.uDpr.value = view.renderer.getPixelRatio(); mat.uniforms.uPx.value = kiik ? 11 : 8;
-      var lnLahi = Math.log(LAHI), sigX = nakyvyysM > 0 ? Math.max(0, 3.0 / nakyvyysM - 0.000139) : 0;   // sumun lisävaimennus (Allardin laki)
+      var sig = nakyvyysM > 0 ? Math.max(3.0 / nakyvyysM, SIGMA_SELKEA) : SIGMA_SELKEA;   // Allardin laki kuten loistoilla
       for (var i = 0; i < items.length; i++) {
-        var dx = cam.x - pos[i * 3], dz = cam.z - pos[i * 3 + 2], d = Math.hypot(dx, dz), R = items[i].r * kk;
-        var v = Math.max(0, Math.min(1, (2 * (Math.log(R) - Math.log(Math.max(d, 1))) - sigX * d) / (2 * (Math.log(R) - lnLahi))));
-        alf[i] = v * pimeys;
+        var dx = cam.x - pos[i * 3], dz = cam.z - pos[i * 3 + 2];
+        alf[i] = kirkkaus(items[i].r, Math.hypot(dx, dz), sig, kiik) * pimeys;
       }
       geo.attributes.aI.needsUpdate = true; pts.visible = items.length > 0;
       // taivaan hehku kaupungin suuntaan
@@ -15717,11 +15839,11 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     }
     var tmp = new THREE.Vector3();
     function rebase() { dirty = true; }
-    function tilasto() { return { ruutuja: tiles.size, pisteita: items.length, ladataan: pending.size }; }
+    function tilasto() { var kauko = 0; for (var i = 0; i < items.length; i++) if (items[i].far) kauko++; return { ruutuja: tiles.size, kaukoruutuja: farTiles.size, pisteita: items.length, kaukopisteita: kauko, ladataan: pending.size }; }
     return { paivita: paivita, rebase: rebase, tilasto: tilasto, asetaNakyvyys: asetaNakyvyys, points: pts };
   }
 
-  var api = { create: create, hash: hash };
+  var api = { create: create, hash: hash, taajamat: taajamat, taajamassa: taajamassa, kirkkaus: kirkkaus };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Kaupunginvalot3D = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -19802,7 +19924,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       var pn = e < -2; if (pn !== n.plotNight) { n.plotNight = pn; $('paneP').classList.toggle('yo', pn); }
       if (G.valot) G.valot.asetaNakyvyys(G.fogKm * 1000);   // sumu vaikuttaa valoihin ja heijastimiin molemmissa näkymissä (31.12.2026)
       if (G.kvalot && G.kvalot.asetaNakyvyys) G.kvalot.asetaNakyvyys(G.fogKm * 1000);
-      $('v3').style.setProperty('--g3dim', String(Math.round((1 - 0.88 * n.dark) * 100) / 100));
+      $('v3').style.setProperty('--g3dim', String(Math.round((1 - 0.88 * smooth01((1 - e) / 13)) * 100) / 100));   // Google-kuvan himmennys hämärän mukaan: täysi +1°:ssa, pimein -12°:ssa (31.12.2026, ennen pimein jo -6°:ssa)
       // tuuli ja sää aluksen tilasta näkymään (nykyinen sää päivittyy ajon aikana, miehistötilassa navigoija saa ne ruorimiehen tilasta)
       var vw = v.getWind(); if (vw.fromDeg !== S.windFrom || vw.speed !== S.windSpeed) v.setWind(S.windFrom, S.windSpeed);
       if (S.weather && v.weather().weather !== S.weather) v.setWeather(S.weather);

@@ -65,8 +65,12 @@
   function smooth01(x) { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }
   // Avainkehykset auringon korkeuden (aste) mukaan: taivaan ja sumun värit (näyttöavaruus), auringon väri, auringon ja hemisfäärivalon voimakkuus (lineaarinen) ja pilvien värit
   var SKY_KEYS = [
-    { e: -9, hor: '#161d30', zen: '#05070f', sun: '#ff9a4a', sunI: 0.00, hemiSky: '#2b3a5c', hemiGnd: '#1a1d22', hemiI: 0.10, cloudLit: '#2a3248', cloudShade: '#10141f' },
-    { e: -3, hor: '#4a4a66', zen: '#12203f', sun: '#ff8a3a', sunI: 0.03, hemiSky: '#47557a', hemiGnd: '#2b2724', hemiI: 0.20, cloudLit: '#7a6a7e', cloudShade: '#2a2c40' },
+    // Hämärä (31.12.2026): pimeys tuli aiemmin jo auringon ollessa 6-9° horisontin alla, eli puoli tuntia auringonlaskun jälkeen oli täysi yö ja kesäyö (aurinko alimmillaan
+    // noin -5°) piirtyi pimeänä. Todellisuudessa porvarillisen hämärän (0 ... -6°) aikana näkee vielä hyvin, nauttisen hämärän (-6 ... -12°) aikana horisontti ja rantojen
+    // ääriviivat erottuvat, ja vasta noin -12°:n jälkeen on pimeää. Avainkehykset on siksi venytetty: -3° kirkas hämärä, -6° sininen hetki, -12° yö.
+    { e: -12, hor: '#161d30', zen: '#05070f', sun: '#ff9a4a', sunI: 0.00, hemiSky: '#2b3a5c', hemiGnd: '#1a1d22', hemiI: 0.10, cloudLit: '#2a3248', cloudShade: '#10141f' },
+    { e: -6, hor: '#353d5e', zen: '#0c1730', sun: '#ff9248', sunI: 0.00, hemiSky: '#3a4970', hemiGnd: '#222126', hemiI: 0.16, cloudLit: '#4c4f6c', cloudShade: '#1b1f31' },
+    { e: -3, hor: '#666a8a', zen: '#1b2d55', sun: '#ff8a3a', sunI: 0.03, hemiSky: '#56658c', hemiGnd: '#2f2b28', hemiI: 0.25, cloudLit: '#8a7a8c', cloudShade: '#33354a' },
     // matala aurinko (30.12.2026): horisontin ja sumun sävy viileämpi ja vähemmän kylläinen, koska vesi heijastaa horisontin väriä ja kellanruskea usva teki
     // vedestä hiekan näköisen (talvella keskipäivän aurinko on 5°). Kullankeltainen jää vain auringon omaan väriin ja pilvien valaistuun puoleen.
     { e: 1.5, hor: '#dfc3a4', zen: '#3b5f9a', sun: '#ff9b4a', sunI: 0.34, hemiSky: '#8fa3c8', hemiGnd: '#5a4a3c', hemiI: 0.34, cloudLit: '#f8c69a', cloudShade: '#7a6878' },
@@ -116,7 +120,7 @@
     'uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform float uSunGlow;',
     'uniform sampler2D uCloudTex; uniform float uCloud; uniform float uTime; uniform vec3 uCloudLit; uniform vec3 uCloudShade;',
     'uniform vec3 uMoonDir; uniform float uMoonI; uniform float uStars;',
-    'uniform vec3 uGlowDir; uniform float uGlowI;',   // kaupungin valojen hehku taivaalla horisontin tuntumassa (kaupunginvalot3d.js, 30.12.2026)
+    'uniform vec3 uGlowDir; uniform float uGlowI; uniform float uTwi;',   // kaupungin valojen hehku taivaalla horisontin tuntumassa (kaupunginvalot3d.js, 30.12.2026)
     'float cloudCov(vec2 uv, float t){',
     '  float n1 = texture2D(uCloudTex, uv + vec2(t * 0.0042, t * 0.0016)).r;',
     '  float n2 = texture2D(uCloudTex, uv * 2.7 + vec2(0.37 - t * 0.0025, 0.11 + t * 0.0012)).r;',
@@ -136,6 +140,9 @@
     // kaupungin hehku: lämmin oranssinkeltainen kajo horisontissa kaupungin suunnassa, leviää noin ±60° ja sammuu 10° korkeudessa
     '  if (uGlowI > 0.0) { vec2 dh = d.xz / max(length(d.xz), 0.001); float gq = max(dot(dh, uGlowDir.xz), 0.0); gq = gq * gq;',
     '    c += vec3(1.0, 0.72, 0.45) * uGlowI * (0.35 + 0.65 * gq) * gq * exp(-max(d.y, 0.0) * 9.0); }',
+    // hämärän kajo (31.12.2026): auringonlaskun jälkeen ja ennen nousua horisontti hehkuu auringon suunnassa oranssina ja sen yllä vaaleansinisenä, kunnes aurinko on noin 12° horisontin alla
+    '  if (uTwi > 0.0) { vec2 dt = d.xz / max(length(d.xz), 0.001); vec2 st = uSunDir.xz / max(length(uSunDir.xz), 0.001); float tq = max(dot(dt, st), 0.0), t2 = tq * tq, ey = max(d.y, 0.0);',
+    '    c += (vec3(1.0, 0.52, 0.26) * (0.2 + 0.8 * t2 * t2) * exp(-ey * 8.0) + vec3(0.30, 0.40, 0.62) * 0.45 * exp(-ey * 2.6)) * tq * uTwi; }',
     '  return c;',
     '}',
     // Kevyt versio vesiheijastukseen: yksi pilvitekstuurihaku, ei auringon puoleista valaistusta (aaltoilevassa pinnassa yksityiskohta ei näy)
@@ -224,7 +231,7 @@
       uniforms: U, fog: false, toneMapped: false, defines: full ? { WATER_TEX: 1 } : {},
       vertexShader: 'varying vec3 vW; varying float vDepth; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vec4 mv = viewMatrix * w; vDepth = -mv.z; gl_Position = projectionMatrix * mv; }',
       fragmentShader: GLSL_SKY + [
-        'uniform vec3 uDeep; uniform vec3 uFogColor; uniform float uFogDensity; uniform float uDay;',
+        'uniform vec3 uDeep; uniform vec3 uFogColor; uniform float uFogDensity; uniform float uDay; uniform float uFogSig;',
         'uniform sampler2D uWaveTex; uniform vec2 uWindDir; uniform float uWaveAmp; uniform float uWaveLen; uniform float uSteep; uniform float uWindSpd;',
         // aaltomalli (aallot.js): aaltojen voimakkuus paikan mukaan tuulen suuntaisesta ruudukosta (pyyhkäisymatka), ruudukon ulkopuolella uWaveAmp
         'uniform sampler2D uSeaTex; uniform vec2 uSeaO; uniform vec2 uSeaU; uniform vec2 uSeaV; uniform float uSeaHalf; uniform float uSeaOn;',
@@ -325,6 +332,8 @@
         '  float fr = 0.02 + 0.98 * om2 * om2 * om;',
         '  vec3 r = reflect(-v, n); r.y = abs(r.y);',
         '  vec3 refl = skyColW(r);',
+        // sumussa vesi heijastaa sumua eikä sinistä taivasta (31.12.2026): sama 150 m paksu sumukerros kuin taivaan sumukuvussa
+        '  if (uFogSig > 0.0) refl = mix(refl, uFogColor, 1.0 - exp(-min(14000.0, 150.0 / max(r.y, 0.0107)) * uFogSig));',
         // järviveden oma väri (tumma, humuksen ruskehtavanvihreä) valaistuksen mukaan: pilvisellä harmaampi ja tummempi, taivaan heijastus Fresnelin mukaan
         '  vec3 body = uDeep * (0.25 + 0.75 * uDay) * (1.0 - 0.35 * uCloud) + mix(uZenith, uHorizon, 0.5) * 0.05 * uDay;',
         '  vec3 c = mix(body, refl, clamp(fr, 0.0, 1.0));',
@@ -450,7 +459,7 @@
       // valonheitin (vaihe 4, valot3d.js): paikka ja suunta maailmassa, keilan kosini ja päällä (1) tai pois (0)
       uMoonDir: { value: new THREE.Vector3(0, -1, 0) }, uMoonI: { value: 0 }, uStars: { value: 0 },
       uNotch: { value: new THREE.Vector4(0, 0, 0, 0) }, uNotchPx: { value: 1 },
-      uGlowDir: { value: new THREE.Vector3(0, 0, 1) }, uGlowI: { value: 0 },
+      uGlowDir: { value: new THREE.Vector3(0, 0, 1) }, uGlowI: { value: 0 }, uTwi: { value: 0 }, uFogSig: { value: 0 },
       uBoat: { value: new THREE.Vector4(0, 0, 0, 1) }, uBoatSpd: { value: 0 }, uWake: { value: (function () { var a = []; for (var i = 0; i < 32; i++) a.push(new THREE.Vector4(0, 0, 0, 0)); return a; })() }, uWakeN: { value: 0 },
       uSpotPos: { value: new THREE.Vector3() }, uSpotDir: { value: new THREE.Vector3(1, 0, 0) }, uSpotCos: { value: 0.995 }, uSpotI: { value: 0 }, uSpotPos2: { value: new THREE.Vector3() }, uSpotDir2: { value: new THREE.Vector3(1, 0, 0) }, uSpotI2: { value: 0 }
     };
@@ -669,6 +678,8 @@
       ov.mat.colorWrite = ov.on && sig > 0;
       ov.dome.material.uniforms.uSigma.value = sig;
       ov.dome.visible = sig > 0;
+      U.uFogSig.value = sig;
+      if (typeof setSimTime === 'function' && simMs != null && sunL) setSimTime(simMs);   // sumun vaikutus valaistukseen heti
     }
     function layerSet(o, l) { if (o && o.layers) o.layers.set(l); }
     // kerrostilassa piirrettävät ja piilotettavat: maastoverkko ja rakennukset ovat tasolla 2 (syvyys- ja sumukierros), latvusto ja puut tasolla 3 (ei piirretä)
@@ -833,20 +844,31 @@
       var m = skyModel(e);
       U.uHorizon.value.copy(m.hor); U.uZenith.value.copy(m.zen); U.uFogColor.value.copy(m.hor);
       U.uDay.value = day; U.uSunGlow.value = smooth01((e + 1.5) / 6);
+      U.uTwi.value = 0.5 * smooth01((e + 12) / 7) * (1 - smooth01((e + 1) / 5));   // hämärän kajo: suurimmillaan -1 ... -5°, sammuu -12°:ssa
       U.uSunColor.value.copy(m.sun); U.uCloudLit.value.copy(m.cloudLit); U.uCloudShade.value.copy(m.cloudShade);
       sunL.color.copy(lin('#' + m.sun.getHexString()));
       sunL.intensity = m.sunI * smooth01((e + 2) / 6);
       hemi.color.copy(m.hemiSky); hemi.groundColor.copy(m.hemiGnd); hemi.intensity = m.hemiI;
       // yön pimeys (vaihe 4): kuun vaihe ja korkeus, tähdet ja kaupungin hehku pilvien mukaan. Valoisuus nl suhteessa aiempaan oletusyöhön (0,6 = ennallaan)
       var ne = nightEnv(ms, S.cloudCover, S.moonMode), cl = ne.cloud, mo = ne.moon, moonLight = ne.moonLight, nl = ne.nl;
-      var nightW = smooth01((-e - 1) / 8), kk = 1 + (Math.min(1.4, nl / 0.6) - 1) * nightW, kc = 1 + (Math.max(0.1, Math.min(1.25, nl / 0.6)) - 1) * nightW;
+      var nightW = smooth01((-e - 4) / 8), kk = 1 + (Math.min(1.4, nl / 0.6) - 1) * nightW, kc = 1 + (Math.max(0.1, Math.min(1.25, nl / 0.6)) - 1) * nightW;
       hemi.intensity = m.hemiI * kk;
       U.uHorizon.value.multiplyScalar(kc); U.uZenith.value.multiplyScalar(kc); U.uFogColor.value.copy(U.uHorizon.value);
       U.uCloudLit.value.multiplyScalar(kc); U.uCloudShade.value.multiplyScalar(kc);
       // pilvisyys himmentää päivän auringon ja harmaannuttaa taivaan
       sunL.intensity *= 1 - 0.75 * Math.max(0, cl - 0.3) / 0.7;
+      // sumu (31.12.2026): aurinko paistaa 150 m paksun sumukerroksen läpi, joten suora valo ja varjot heikkenevät ja valo muuttuu hajavaloksi. Auringon kehä ja veden kimallus himmenevät samassa suhteessa.
+      var fsg = fogSigma(), sunT = 1;
+      if (fsg > 0) {
+        sunT = Math.exp(-fsg * 150 / Math.max(0.08, Math.sin(Math.max(e, 0) * RAD)));
+        var lost = sunL.intensity * (1 - sunT);
+        sunL.intensity *= sunT; hemi.intensity += lost * 0.55; U.uSunGlow.value *= sunT; U.uTwi.value *= 0.3 + 0.7 * sunT;
+      }
       var gr = smooth01((cl - 0.4) / 0.5) * day * 0.7;
       if (gr > 0) [U.uHorizon.value, U.uZenith.value].forEach(function (c) { var y = (c.r + c.g + c.b) / 3 * 0.88; c.lerp(new THREE.Color(y, y, y * 1.02), gr); });
+      // sumun väri: horisontin väri (pilvisyyden harmaannuttamana), tiheässä sumussa neutraalimpi harmaa
+      U.uFogColor.value.copy(U.uHorizon.value);
+      if (fsg > 0) { var fc = U.uFogColor.value, fy = (fc.r + fc.g + fc.b) / 3; fc.lerp(new THREE.Color(fy, fy, fy * 1.01), 0.6 * (1 - sunT)); }
       moonL.intensity = 0.16 * moonLight * nightW;
       if (mo.elevDeg > -2) {
         var ma = P.trueToGrid(mo.azDeg, 0, 0) * RAD, mce = Math.cos(mo.elevDeg * RAD);
@@ -856,7 +878,7 @@
       U.uMoonI.value = mo.elevDeg > -1 ? (0.25 + 0.75 * mo.illum) * mo.show * (0.35 + 0.65 * nightW) : 0;
       U.uStars.value = nightW * (1 - smooth01((cl - 0.25) / 0.6)) * (1 - 0.5 * Math.min(1, moonLight * 1.5));
       night = { nl: nl, moon: mo, cloud: cl };
-      scene.fog.color.copy(U.uHorizon.value);
+      scene.fog.color.copy(U.uFogColor.value);
       horColor.copy(U.uHorizon.value); if (!ov.on) renderer.setClearColor(horColor, 1);
     }
     // sää: 'selkea', 'puoli' tai 'pilvi' (pilvien peitto) ja kuu: 'auto', 'taysi' tai 'ei'
