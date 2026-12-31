@@ -252,6 +252,7 @@
     if (a.tyyppi === 'Viitta' && a.nl >= 1 && a.nl <= 9) return ['m' + a.nl, function () { return S.mark(a.nl, true); }];
     if (a.tyyppi === 'Kummeli') return ['k', S.cairn];
     if (/loisto/i.test(a.tyyppi)) return ['l', S.lightStructure];
+    if (/linjamerkki|linjataulu/i.test(a.tyyppi) && S.leadingMark) return ['lm', S.leadingMark];   // linjamerkki omalla karttamerkillään (31.12.2026, ennen yleinen ympyrä)
     if (a.tyyppi === 'Viitta') return ['m0', function () { return S.mark(0, true); }];
     return ['g', S.generic];
   }
@@ -695,14 +696,59 @@
         if (hasDec) haloText(String(dec), x0 + wi + 0.5, s[1] + 3.5, small, '#222', 'left');
       }
     }
+    // Valot kartalla kuten Reittikartassa (chart.js renderLights, S-52 LIGHTS05), lisätty 31.12.2026: sektoriloiston sektorikaaret (20 mm) ja rajaviivat (25 mm),
+    // ympäri näkyvän valon kehä, valon pisara jokaista väriä kohden ja valotunnus tekstinä. Sektorin kulmat ovat suuntimia mereltä valoa kohti, joten kaari
+    // piirretään loistosta vastakkaiseen suuntaan (+180°). Aiemmin plotterissa ei näkynyt, mitkä turvalaitteet ovat valaistuja eikä sektoreita.
+    function valoTeksti(a) {
+      var t = String(a.tun || '').trim(); if (!t) return '';
+      var m = /^(.*?)(\d+(?:[.,]\d+)?)\s*s$/.exec(t), ryt = (m ? m[1] : t).replace(/\s+/g, ''), jak = m ? m[2].replace('.', ',') + 's' : '';
+      var KIRJ = { v: 'W', p: 'R', vi: 'G', k: 'Y', si: 'Bu' }, cols = [];
+      (a.sek || []).forEach(function (sc) { var c = KIRJ[String(sc.vari || '').toLowerCase()]; if (c && cols.indexOf(c) < 0) cols.push(c); });
+      return ryt + (cols.length ? ' ' + cols.join('') : '') + (jak ? ' ' + jak : '') + (a.kant > 0 ? ' ' + String(a.kant).replace('.', ',') + 'M' : '');
+    }
+    function drawLights() {
+      var CS = root.ChartSymbols; if (!CS || !CS.flare) return;
+      var MMPX = 96 / 25.4, sc0 = (rangeNm <= 3 ? 1 : 0.65) * (w < 500 ? 0.8 : 1), R = Math.round(20 * MMPX * sc0), RLEG = Math.round(25 * MMPX * sc0);
+      var rot = headUp ? S.hdgTrue : 0, i;
+      function ang(b) { return (b - rot - 90) * RAD; }
+      for (i = 0; i < aidList.length; i++) {
+        var a = aidList[i]; if (!a.lit) continue;
+        var p = toScreen(a.X, a.Y);
+        if (p[0] < -R - 20 || p[0] > w + R + 20 || p[1] < -R - 20 || p[1] > h + R + 20) continue;
+        var secs = (a.sek || []).filter(function (q) { return isFinite(q.alku) && isFinite(q.loppu); }), cols = [];
+        secs.forEach(function (q) {
+          var col = CS.lightColour(q.vari), c = String(q.vari || '').toLowerCase(); if (cols.indexOf(c) < 0) cols.push(c);
+          ctx.save(); ctx.lineCap = 'butt';
+          if (((q.loppu - q.alku) % 360 + 360) % 360 === 0) {
+            var rr = Math.round(R * 0.3);
+            ctx.beginPath(); ctx.arc(p[0], p[1], rr, 0, 2 * Math.PI); ctx.strokeStyle = 'rgba(58,58,58,0.5)'; ctx.lineWidth = 6; ctx.stroke();
+            ctx.beginPath(); ctx.arc(p[0], p[1], rr, 0, 2 * Math.PI); ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.stroke();
+          } else {
+            var s0 = q.alku + 180, s1 = q.loppu + 180; if (s1 <= s0) s1 += 360;
+            ctx.beginPath(); ctx.arc(p[0], p[1], R, ang(s0), ang(s1)); ctx.strokeStyle = 'rgba(58,58,58,0.5)'; ctx.lineWidth = 7; ctx.stroke();
+            ctx.beginPath(); ctx.arc(p[0], p[1], R, ang(s0), ang(s1)); ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.stroke();
+            ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(51,51,51,0.85)'; ctx.lineWidth = 1;
+            [s0, s1].forEach(function (bb) { ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0] + Math.cos(ang(bb)) * RLEG, p[1] + Math.sin(ang(bb)) * RLEG); ctx.stroke(); });
+          }
+          ctx.restore();
+        });
+        if (!cols.length) cols = ['v'];
+        cols.forEach(function (c, k) {
+          var fa = Math.round(135 + (k - (cols.length - 1) / 2) * 34), f = symImage('fl' + c + fa, CS.flare(c, fa));
+          if (f.ok) ctx.drawImage(f.img, p[0] - f.ax, p[1] - f.ay, f.w, f.h);
+        });
+      }
+    }
     function drawAids() {
-      var showNames = rangeNm <= 0.5, i;
+      var showNames = rangeNm <= 0.5, showLight = rangeNm <= 2, i;
+      drawLights();
       for (i = 0; i < aidList.length; i++) {
         var a = aidList[i], p = toScreen(a.X, a.Y);
         if (p[0] < -40 || p[0] > w + 40 || p[1] < -40 || p[1] > h + 40) continue;
         var s = symImage(a.key, a.make());
         if (s.ok) ctx.drawImage(s.img, p[0] - s.ax, p[1] - s.ay, s.w, s.h);
         if (showNames && a.nimi) haloText(a.nimi, p[0] + (s.w - s.ax) + 3, p[1], '600 11px ' + FONT, '#10294a', 'left');
+        if (showLight && a.lit) { var vt = valoTeksti(a); if (vt) haloText(vt, p[0] + (s.w - s.ax) + 3, p[1] + (showNames && a.nimi ? 13 : 0), '500 10px ' + FONT, '#7a1b70', 'left'); }
       }
     }
     // EBL, VRM ja niiden leikkauspiste
@@ -863,7 +909,7 @@
         M.load(cx, cy, Math.min(rad, 3500)).then(function () { if (!destroyed) syncAids(x, y, true); }, function () {});
       }
       var list = M.near(cx, cy, rad);
-      aidList = list.map(function (a) { var q = worldToPlot(a.x, a.y), sk = symbolFor(a); return { X: q[0], Y: q[1], key: sk[0], make: sk[1], nimi: a.nimi || '' }; });
+      aidList = list.map(function (a) { var q = worldToPlot(a.x, a.y), sk = symbolFor(a); return { X: q[0], Y: q[1], key: sk[0], make: sk[1], nimi: a.nimi || '', lit: !!a.valaistu, sek: a.sektorit || null, tun: a.valotunnus || '', kant: a.valon_nakyvyys }; });
     }
     function setRasterVisible(on) {
       on = !!on; if (on === rasterMode) return;
