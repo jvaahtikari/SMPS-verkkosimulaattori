@@ -26,7 +26,7 @@
   var VEDENPINTA = 95.5;                                                 // Näsijärven pinta (m N2000), maailman y = korkeus - 95,5
   var VALAISTU_TIE = { 12111: 1, 12112: 1, 12121: 1, 12122: 1, 12131: 1, 12132: 1, 12141: 1, 12314: 1 };   // ajotiet sekä kävely- ja pyörätiet; polut, ajopolut ja talvitiet eivät
   var KESKUSTA = { lon: 23.7610, lat: 61.4978 };   // Tampereen keskusta (Keskustori): taivaan hehkun suunta
-  var C_LED = [1.0, 0.93, 0.80], C_NA = [1.0, 0.70, 0.36], C_IKK = [1.0, 0.82, 0.56];
+  var C_LED = [1.0, 0.93, 0.80], C_NA = [1.0, 0.70, 0.36], C_IKK = [1.0, 0.82, 0.56], C_ESTE = [1.0, 0.10, 0.06];
 
   function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; }
 
@@ -171,6 +171,13 @@
       farTiles.forEach(function (t) { for (var i = 0; i < t.length; i++) { var d = Math.hypot(t[i].e - cx, t[i].n - cy); if (d > RADIUS_M && d < RADIUS_F) far.push({ it: t[i], d: d }); } });
       if (far.length > MAX_PTS - nNear) { far.sort(function (a, b) { return a.d - b.d; }); far.length = MAX_PTS - nNear; }
       far.forEach(function (q) { items.push(q.it); });
+      // maamerkkien lentoestevalot (kiinteä punainen huipussa) ja Näsinneulan valaistu näköalatasanne: yöllä tärkeimmät tunnistettavat kohteet kaupungin valojen joukossa
+      var tp = view.landmarks && view.landmarks.tops ? view.landmarks.tops() : null;
+      if (tp) Object.keys(tp).forEach(function (k) {
+        var t = tp[k]; if (!t || !(t.y > 40)) return;
+        if (items.length < MAX_PTS) items.push({ e: t.e, n: t.n, h: 0, g: t.y - 0.5, c: C_ESTE, r: k === 'nasinneula' ? 8 : 5, far: true });
+        if (k === 'nasinneula') for (var q = 0; q < 10 && items.length < MAX_PTS; q++) { var a = q / 10 * 6.2832; items.push({ e: t.e + Math.cos(a) * 13.5, n: t.n + Math.sin(a) * 13.5, h: 0, g: t.y - 168 + 126.5, c: C_IKK, r: 4, far: true }); }
+      });
       var o = P.getOrigin();
       for (var i = 0; i < items.length; i++) { var it = items[i]; pos[i * 3] = it.e - o.e; pos[i * 3 + 1] = (it.g || 0) + it.h; pos[i * 3 + 2] = -(it.n - o.n); col[i * 3] = it.c[0]; col[i * 3 + 1] = it.c[1]; col[i * 3 + 2] = it.c[2]; }
       geo.attributes.position.needsUpdate = true; geo.attributes.aColor.needsUpdate = true; geo.setDrawRange(0, items.length); dirty = false;

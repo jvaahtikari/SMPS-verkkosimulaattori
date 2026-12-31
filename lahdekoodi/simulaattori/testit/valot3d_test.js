@@ -37,5 +37,15 @@ ok(V.sektori([{ alku: 136, loppu: 223, vari: 'vi' }], 180).vari === 'vi', 'sekto
 ok(V.sektori([{ alku: 136, loppu: 223, vari: 'vi' }], 100) === false, 'sektori 136-223 ei sisällä 100');
 ok(V.sektori([{ alku: 350, loppu: 20, vari: 'p' }], 5).vari === 'p', 'pohjoisen yli menevä sektori 350-20 sisältää 5');
 ok(V.sektori([{ alku: 0, loppu: 360, vari: 'v' }], 271).vari === 'v', 'ympärinäkyvä');
+// tarkka valotunnus (Väylävirasto): Siilinkari VQ (5) 6 s = 5 x (0,20 + 0,25) + 3,75 s ja Rypynniemi VQ (2) 3 s = 2 x (0,2 + 0,3) + 2,0 s, Solkiankari Q = 0,15 + 0,85 s
+(function () {
+  function laske(tun, P) { var out = [], on = false, t0 = 0; for (var i = 0, N = Math.round(P / 0.01); i < N; i++) { var tt = i * 0.01, v = V.rytmi(tun, tt + 1e-6) > 0.5; if (v && !on) { on = true; t0 = tt; } if (!v && on) { on = false; out.push([+t0.toFixed(2), +(tt - t0).toFixed(2)]); } } if (on) out.push([+t0.toFixed(2), +(P - t0).toFixed(2)]); return out; }
+  var a = V.tulkitse('VQ (5) 6 s'); a.tarkka = [5, 0.20, 0.25, 3.75]; var fa = laske(a, 6);
+  ok(fa.length === 5 && Math.abs(fa[1][0] - 0.45) < 0.02 && Math.abs(fa[4][0] - 1.80) < 0.02 && Math.abs(fa[0][1] - 0.20) < 0.02, 'tarkka VQ (5) 6 s: ' + JSON.stringify(fa));
+  var b = V.tulkitse('VQ (2) 3 s'); b.tarkka = [2, 0.2, 0.3, 2.0]; var fb = laske(b, 6);
+  ok(fb.length === 4 && Math.abs(fb[2][0] - 3.0) < 0.02 && Math.abs(fb[1][0] - 0.5) < 0.02, 'tarkka VQ (2) 3 s kahdessa jaksossa: ' + JSON.stringify(fb));
+  var c = V.tulkitse('Q'); c.tarkka = [1, 0.15, 0.85, 0]; var fc = laske(c, 5);
+  ok(fc.length === 5 && Math.abs(fc[0][1] - 0.15) < 0.02, 'tarkka Q: ' + JSON.stringify(fc));
+})();
 console.log(virheita ? virheita + ' virhettä' : 'valot3d_test: kaikki läpi');
 process.exit(virheita ? 1 : 0);

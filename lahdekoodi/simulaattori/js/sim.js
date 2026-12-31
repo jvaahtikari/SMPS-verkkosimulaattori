@@ -1336,10 +1336,7 @@
       G.lastMerkitLoad = { x: S.x, y: S.y };
       loadAids(G.view.aids.radius() + 500);
     }
-    // yöllä loistot luetaan kauempaa (merkit3d lightRadius), jotta kaukaiset valot näkyvät; ladataan 2 km:n välein
-    if (G.night && G.night.dark > 0.01 && G.view.aids.settings.lightRadius) {
-      if (!G.lastValoLoad || Math.hypot(S.x - G.lastValoLoad.x, S.y - G.lastValoLoad.y) > 2000) { G.lastValoLoad = { x: S.x, y: S.y }; loadAids(G.view.aids.settings.lightRadius + 500); }
-    }
+    // Kaukaiset loistot tulevat Väyläviraston taulukosta (loistot.js, 31.12.2026), joten turvalaiteruutuja ei enää lueta yöllä 11 km:n säteeltä.
   }
   function maybeRebase() {
     var S = G.S;

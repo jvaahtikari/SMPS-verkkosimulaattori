@@ -8692,6 +8692,38 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 </script>
 <script>
+/* Simulaattori – valaistut turvalaitteet (loistot ja valoviitat) koko alueelta.
+ * Tiedosto on tuotettu skriptillä lahdekoodi/tyokalut/loistot_vaylavirasto.py, älä muokkaa käsin.
+ * Lähde: Väylävirasto, vesiväylätiedot (turvalaitteet, loistot, valosektorit), CC BY 4.0, haettu 31.12.2026.
+ * tarkka = [välähdysten määrä, välähdys (s), tauko (s), jakson lopun pimeä (s)], kantama = optinen kantama (M), h = valon korkeus vedestä (m),
+ * sektorit = [alkukulma, loppukulma, väri] suuntimina mereltä valoa kohti. */
+(function (root) {
+  'use strict';
+  var LISTA = [
+    {"numero":"29183","nimi":"Mustalahti","tyyppi":"Apuloisto","nl":99,"lon":23.750366,"lat":61.506053,"h":11.5,"kantama":2.0,"tunnus":"F","tarkka":null,"sektorit":[[0.0,360.0,"p"]]},
+    {"numero":"28125","nimi":"Santalahti","tyyppi":"Apuloisto","nl":99,"lon":23.707024,"lat":61.508851,"h":6.2,"kantama":2.0,"tunnus":"F","tarkka":null,"sektorit":[[0.0,360.0,"p"]]},
+    {"numero":"28127","nimi":"Naistenlahti läntinen","tyyppi":"Apuloisto","nl":99,"lon":23.768553,"lat":61.509397,"h":4.1,"kantama":2.0,"tunnus":"F","tarkka":null,"sektorit":[[136.0,223.0,"vi"]]},
+    {"numero":"28126","nimi":"Naistenlahti itäinen","tyyppi":"Apuloisto","nl":99,"lon":23.768277,"lat":61.509861,"h":3.7,"kantama":2.0,"tunnus":"F","tarkka":null,"sektorit":[[0.0,360.0,"p"]]},
+    {"numero":"28843","nimi":"Siilinkari","tyyppi":"Apuloisto","nl":99,"lon":23.753916,"lat":61.517582,"h":6.5,"kantama":6.0,"tunnus":"VQ (5) 6 s","tarkka":[5,0.2,0.25,3.75],"sektorit":[[0.0,360.0,"k"]]},
+    {"numero":"26636","nimi":"Siilinkari","tyyppi":"Viitta","nl":6,"lon":23.759904,"lat":61.519065,"h":2.2,"kantama":2.3,"tunnus":"VQ (3) 5 s","tarkka":[3,0.15,0.45,3.2],"sektorit":[[0.0,360.0,"v"]]},
+    {"numero":"26759","nimi":"Toikonkari","tyyppi":"Viitta","nl":6,"lon":23.789453,"lat":61.800533,"h":3.0,"kantama":1.6,"tunnus":"VQ (3) 5 s","tarkka":[3,0.15,0.45,3.2],"sektorit":[[0.0,360.0,"v"]]},
+    {"numero":"26760","nimi":"Pääskynkari","tyyppi":"Viitta","nl":5,"lon":23.803727,"lat":61.809449,"h":3.0,"kantama":4.5,"tunnus":"VQ (9) 10 s","tarkka":[9,0.15,0.45,4.6],"sektorit":[[0.0,360.0,"v"]]},
+    {"numero":"28129","nimi":"Rypynniemi","tyyppi":"Sektoriloisto","nl":99,"lon":23.880381,"lat":61.822999,"h":7.9,"kantama":5.0,"tunnus":"VQ (2) 3 s","tarkka":[2,0.2,0.3,2.0],"sektorit":[[128.0,142.0,"vi"],[142.0,149.0,"v"],[149.0,195.0,"p"],[195.0,215.0,"v"]]},
+    {"numero":"28128","nimi":"Solkiankari","tyyppi":"Apuloisto","nl":99,"lon":23.887864,"lat":61.830535,"h":3.0,"kantama":3.6,"tunnus":"Q","tarkka":[1,0.15,0.85,0],"sektorit":[[92.0,215.0,"v"]]},
+    {"numero":"28844","nimi":"Rasukari","tyyppi":"Apuloisto","nl":99,"lon":24.126128,"lat":61.965751,"h":5.8,"kantama":1.8,"tunnus":"VQ (5) 6 s","tarkka":[5,0.15,0.15,4.5],"sektorit":[[0.0,360.0,"k"]]},
+    {"numero":"28074","nimi":"Mustasaari","tyyppi":"Sektoriloisto","nl":99,"lon":24.074015,"lat":62.097383,"h":5.2,"kantama":5.0,"tunnus":"VQ (2) 3 s","tarkka":[2,0.2,0.3,2.0],"sektorit":[[52.0,141.0,"vi"],[141.0,145.0,"v"],[145.0,158.0,"p"],[158.0,183.0,"vi"],[183.0,187.5,"v"],[187.5,192.0,"p"],[333.0,338.0,"vi"],[338.0,357.0,"v"],[357.0,52.0,"p"]]},
+    {"numero":"28845","nimi":"Kilvensalmi","tyyppi":"Sektoriloisto","nl":99,"lon":23.976617,"lat":62.124193,"h":5.0,"kantama":4.0,"tunnus":"VQ (2) 3 s","tarkka":[2,0.2,0.3,2.0],"sektorit":[[79.0,86.0,"vi"],[86.0,89.0,"v"],[89.0,172.0,"p"],[172.0,223.0,"vi"],[223.0,229.0,"v"],[229.0,254.0,"p"]]},
+    {"numero":"28846","nimi":"Pentinsaari","tyyppi":"Apuloisto","nl":99,"lon":23.894808,"lat":62.125793,"h":5.2,"kantama":2.0,"tunnus":"VQ (5) 6 s","tarkka":[5,0.15,0.15,4.5],"sektorit":[[0.0,360.0,"k"]]},
+    {"numero":"28847","nimi":"Näntönsalmi","tyyppi":"Sektoriloisto","nl":99,"lon":23.755135,"lat":62.148944,"h":4.9,"kantama":2.8,"tunnus":"VQ (2) 3 s","tarkka":[2,0.2,0.3,2.0],"sektorit":[[50.0,103.0,"vi"],[103.0,127.0,"v"],[127.0,270.0,"p"],[270.0,325.0,"vi"],[325.0,329.5,"v"],[329.5,50.0,"p"]]},
+    {"numero":"28848","nimi":"Savisaari","tyyppi":"Sektoriloisto","nl":99,"lon":23.711777,"lat":62.162404,"h":4.9,"kantama":2.8,"tunnus":"VQ (2) 3 s","tarkka":[2,0.2,0.3,2.0],"sektorit":[[151.0,312.0,"k"],[312.0,352.0,"vi"],[352.0,357.0,"v"],[357.0,82.0,"p"]]},
+    {"numero":"28849","nimi":"Koronranta","tyyppi":"Apuloisto","nl":99,"lon":23.652549,"lat":62.214947,"h":4.1,"kantama":3.8,"tunnus":"VQ (5) 6 s","tarkka":[5,0.2,0.25,3.75],"sektorit":[[214.0,352.0,"k"]]}
+  ];
+  var api = { lahde: 'Väylävirasto, vesiväylätiedot, CC BY 4.0, haettu 31.12.2026', lista: LISTA, numerolla: function (n) { for (var i = 0; i < LISTA.length; i++) if (LISTA[i].numero === String(n)) return LISTA[i]; return null; } };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Loistot = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
 /* Simulaattori – turvalaitteiden ja merkkien tietovarasto.
  *
  * Aineiston turvalaitepisteet on harvennettu pienillä zoomeilla (z14: 62 ja z16: 98 laitetta Tampereen alueella),
@@ -8780,8 +8812,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         while (active < MAX_PAR && i < list.length) {
           (function (t) {
             var k = t.x + '/' + t.y; pending.add(k); active++;
-            root.Aineisto.layers(Z, t.x, t.y, ['turvalaite', 'taululinja', 'vesiliikennemerkki']).then(function (l) { if (l) { ingest(Z, t.x, t.y, l.turvalaite); ingestBoards(Z, t.x, t.y, l.taululinja); ingestSigns(Z, t.x, t.y, l.vesiliikennemerkki); } }, function () {}).then(function () {
-              pending.delete(k); loaded.add(k); active--;
+            // Verkkovirhe (31.12.2026): Aineisto palauttaa virheestä null kuten puuttuvasta ruudusta. Jos virhelaskuri kasvoi latauksen aikana eikä ruutua saatu,
+            // ruutua ei merkitä luetuksi, jolloin se yritetään uudelleen seuraavalla latauskerralla. Aiemmin ruudun viitat jäivät puuttumaan koko ajon ajaksi.
+            var st = root.Aineisto.stats, f0 = st ? st.fail : 0, saatu = false;
+            root.Aineisto.layers(Z, t.x, t.y, ['turvalaite', 'taululinja', 'vesiliikennemerkki']).then(function (l) { if (l) { saatu = true; ingest(Z, t.x, t.y, l.turvalaite); ingestBoards(Z, t.x, t.y, l.taululinja); ingestSigns(Z, t.x, t.y, l.vesiliikennemerkki); } }, function () {}).then(function () {
+              pending.delete(k); if (saatu || !st || st.fail === f0) loaded.add(k); active--;
               if (i >= list.length && active === 0) resolve(aids.size); else next();
             });
           })(list[i++]);
@@ -9634,7 +9669,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   'use strict';
   var THREE = root.THREE, MM = root.Merimerkit3D;
   var EC = { r: [0.886, 0.129, 0.110], g: [0.075, 0.627, 0.290], y: [0.949, 0.765, 0.067], b: [0.07, 0.07, 0.07], w: [0.95, 0.95, 0.95], k: [0.9, 0.9, 0.88] };
-  var SETTINGS = { loadRadius: 7000, showRadius: 6500, binoRadius: 9000, lightRadius: 11000, resync: 400, minPx: 1.0, maanpintaRaja: 0.25, kummeliLahi: 150, kummeliHyst: 20 };   // lightRadius (30.12.2026): loistot listataan yötä varten tähän asti (nimellinen kantama jopa 6 M = 11 km), vain valopisteinä   // showRadius kattaa loistojen 6 000 m:n rajan, binoRadius kiikarin 8,4 km:n viittarajan
+  var SETTINGS = { loadRadius: 7000, showRadius: 6500, binoRadius: 9000, lightRadius: 20000, resync: 400, minPx: 1.0, maanpintaRaja: 0.25, kummeliLahi: 150, kummeliHyst: 20 };   // lightRadius (30.12.2026): loistot listataan yötä varten tähän asti (nimellinen kantama jopa 6 M = 11 km), vain valopisteinä   // showRadius kattaa loistojen 6 000 m:n rajan, binoRadius kiikarin 8,4 km:n viittarajan
 
   function Builder() { this.pos = []; this.nor = []; this.col = []; this.wid = []; this.wide = false; }
   // sylinteri tai katkaistu kartio: (x, z) keskipiste, säteet r0 (alhaalla) ja r1 (ylhäällä), y0..y1, väri [r,g,b]
@@ -9750,19 +9785,21 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         items.push(it);
         if (a.valaistu || a.valotunnus) {
           var p = MM._normalisoi(t, MM.ASETUKSET);
-          lights.push({ numero: a.numero, nimi: a.nimi, tyyppi: a.tyyppi, x: a.x, y: a.y, maanpinta: gz, valoKorkeus: a.valoKorkeus, valotunnus: a.valotunnus, nakyvyys: p.nakyvyys, valaistu: a.valaistu,
+          var tl = root.Loistot ? root.Loistot.numerolla(a.numero) : null;   // tarkka valotunnus Väyläviraston taulukosta (31.12.2026)
+          lights.push({ numero: a.numero, nimi: a.nimi, tyyppi: a.tyyppi, x: a.x, y: a.y, maanpinta: gz, valoKorkeus: a.valoKorkeus, valotunnus: a.valotunnus, nakyvyys: p.nakyvyys, valaistu: a.valaistu, tarkka: tl ? tl.tarkka : null,
             sektorit: (a.sektorit || []).map(function (s) { return { alku: s.alku, loppu: s.loppu, vari: s.vari, rgb: MM.VALO_RGB[String(s.vari).toLowerCase()] || MM.VALO_RGB.v }; }) });
         }
       });
-      // kaukaiset loistot (30.12.2026): pelkät valopisteet valot3d.js:lle lightRadius-säteeltä, 3D-mallia ei tehdä; maanpinta tuntematon -> 0
-      if (S.lightRadius > radius()) {
+      // Kaukaiset loistot: pelkät valopisteet valot3d.js:lle lightRadius-säteeltä, 3D-mallia ei tehdä. 31.12.2026: valot luetaan Väyläviraston taulukosta (loistot.js),
+      // ei enää z16-turvalaiteruuduista, joita piti yöllä ladata tuhansia 11 km:n säteeltä. Valon korkeus on taulukossa vedenpinnasta, joten maanpinta = 0.
+      if (S.lightRadius > radius() && root.Loistot && root.Paikka) {
         var seen = {}; lights.forEach(function (l) { seen[String(l.numero)] = 1; });
-        var rIn = radius();
-        M.near(x, y, S.lightRadius).forEach(function (a) {
-          if (!(a.valaistu || a.valotunnus) || seen[String(a.numero)] || Math.hypot(a.x - x, a.y - y) <= rIn) return;
-          var gz2 = Math.max(0, groundAt(a.x, a.y) || 0), p2 = MM._normalisoi(a, MM.ASETUKSET);
-          lights.push({ numero: a.numero, nimi: a.nimi, tyyppi: a.tyyppi, x: a.x, y: a.y, maanpinta: gz2, valoKorkeus: a.valoKorkeus, valotunnus: a.valotunnus, nakyvyys: p2.nakyvyys, valaistu: a.valaistu, kaukana: true,
-            sektorit: (a.sektorit || []).map(function (s2) { return { alku: s2.alku, loppu: s2.loppu, vari: s2.vari, rgb: MM.VALO_RGB[String(s2.vari).toLowerCase()] || MM.VALO_RGB.v }; }) });
+        root.Loistot.lista.forEach(function (a) {
+          if (seen[a.numero]) return;
+          var w = root.Paikka.lonlatToWorld(a.lon, a.lat), d = Math.hypot(w.x - x, w.y - y);
+          if (d > S.lightRadius) return;   // myös lähellä oleva valo, jonka turvalaiteruutua ei ole vielä luettu, näkyy heti taulukosta
+          lights.push({ numero: a.numero, nimi: a.nimi, tyyppi: a.tyyppi, x: w.x, y: w.y, maanpinta: 0, valoKorkeus: a.h, valotunnus: a.tunnus, nakyvyys: a.kantama, valaistu: true, kaukana: true, tarkka: a.tarkka,
+            sektorit: (a.sektorit || []).map(function (s2) { return { alku: s2[0], loppu: s2[1], vari: s2[2], rgb: MM.VALO_RGB[String(s2[2]).toLowerCase()] || MM.VALO_RGB.v }; }) });
         });
       }
       last.unknown = unknown;
@@ -15382,6 +15419,11 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
   // Valon tila hetkellä t (s): 0 ... 1, reunat pehmennetty hieman
   function rytmi(tun, t) {
     var L = tun.laji, n = tun.ryhma, P = tun.jakso, ph;
+    // Tarkka valotunnus (Väylävirasto): n välähdystä (välähdys + tauko), sitten pimeää jakson loppuun, esim. 5 x (0,20 + 0,25) + 3,75 = 6,00 s
+    if (tun.tarkka) {
+      var k = tun.tarkka, jv = k[1] + k[2], Pt = k[0] * jv + k[3];
+      if (Pt > 0) { var pt = ((t % Pt) + Pt) % Pt; return pt < k[0] * jv && (pt % jv) < k[1] ? 1 : 0; }
+    }
     // n välähdystä (kesto, väli) jakson alussa, loppu pimeää. Yhdistetyssä ryhmässä (ryhmat) osaryhmien välissä on pidempi tauko (ryhmaVali).
     // pitka: ryhmän jälkeen kestovilkku (2 s).
     function pulssit(kesto, vali, ryhmaVali) {
@@ -15512,7 +15554,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       lista.forEach(function (l, i) {
         var h = l.valoKorkeus != null ? Number(l.valoKorkeus) : 3;
         pos[i * 3] = l.x; pos[i * 3 + 1] = (l.maanpinta || 0) + (h > 0 ? h : 3); pos[i * 3 + 2] = -l.y;
-        l._tun = tulkitse(l.valotunnus);
+        l._tun = tulkitse(l.valotunnus); if (l.tarkka && l.tarkka.length === 4) l._tun.tarkka = l.tarkka;
         var s = String(l.numero || l.nimi || i); var hsh = 0; for (var c = 0; c < s.length; c++) hsh = (hsh * 31 + s.charCodeAt(c)) % 9973;
         vaihe[i] = (hsh / 9973) * 30;     // toistettava vaihe, etteivät kaikki valot vilku samaan tahtiin
       });
@@ -15631,7 +15673,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
   var VEDENPINTA = 95.5;                                                 // Näsijärven pinta (m N2000), maailman y = korkeus - 95,5
   var VALAISTU_TIE = { 12111: 1, 12112: 1, 12121: 1, 12122: 1, 12131: 1, 12132: 1, 12141: 1, 12314: 1 };   // ajotiet sekä kävely- ja pyörätiet; polut, ajopolut ja talvitiet eivät
   var KESKUSTA = { lon: 23.7610, lat: 61.4978 };   // Tampereen keskusta (Keskustori): taivaan hehkun suunta
-  var C_LED = [1.0, 0.93, 0.80], C_NA = [1.0, 0.70, 0.36], C_IKK = [1.0, 0.82, 0.56];
+  var C_LED = [1.0, 0.93, 0.80], C_NA = [1.0, 0.70, 0.36], C_IKK = [1.0, 0.82, 0.56], C_ESTE = [1.0, 0.10, 0.06];
 
   function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; }
 
@@ -15776,6 +15818,13 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       farTiles.forEach(function (t) { for (var i = 0; i < t.length; i++) { var d = Math.hypot(t[i].e - cx, t[i].n - cy); if (d > RADIUS_M && d < RADIUS_F) far.push({ it: t[i], d: d }); } });
       if (far.length > MAX_PTS - nNear) { far.sort(function (a, b) { return a.d - b.d; }); far.length = MAX_PTS - nNear; }
       far.forEach(function (q) { items.push(q.it); });
+      // maamerkkien lentoestevalot (kiinteä punainen huipussa) ja Näsinneulan valaistu näköalatasanne: yöllä tärkeimmät tunnistettavat kohteet kaupungin valojen joukossa
+      var tp = view.landmarks && view.landmarks.tops ? view.landmarks.tops() : null;
+      if (tp) Object.keys(tp).forEach(function (k) {
+        var t = tp[k]; if (!t || !(t.y > 40)) return;
+        if (items.length < MAX_PTS) items.push({ e: t.e, n: t.n, h: 0, g: t.y - 0.5, c: C_ESTE, r: k === 'nasinneula' ? 8 : 5, far: true });
+        if (k === 'nasinneula') for (var q = 0; q < 10 && items.length < MAX_PTS; q++) { var a = q / 10 * 6.2832; items.push({ e: t.e + Math.cos(a) * 13.5, n: t.n + Math.sin(a) * 13.5, h: 0, g: t.y - 168 + 126.5, c: C_IKK, r: 4, far: true }); }
+      });
       var o = P.getOrigin();
       for (var i = 0; i < items.length; i++) { var it = items[i]; pos[i * 3] = it.e - o.e; pos[i * 3 + 1] = (it.g || 0) + it.h; pos[i * 3 + 2] = -(it.n - o.n); col[i * 3] = it.c[0]; col[i * 3 + 1] = it.c[1]; col[i * 3 + 2] = it.c[2]; }
       geo.attributes.position.needsUpdate = true; geo.attributes.aColor.needsUpdate = true; geo.setDrawRange(0, items.length); dirty = false;
@@ -19814,10 +19863,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       G.lastMerkitLoad = { x: S.x, y: S.y };
       loadAids(G.view.aids.radius() + 500);
     }
-    // yöllä loistot luetaan kauempaa (merkit3d lightRadius), jotta kaukaiset valot näkyvät; ladataan 2 km:n välein
-    if (G.night && G.night.dark > 0.01 && G.view.aids.settings.lightRadius) {
-      if (!G.lastValoLoad || Math.hypot(S.x - G.lastValoLoad.x, S.y - G.lastValoLoad.y) > 2000) { G.lastValoLoad = { x: S.x, y: S.y }; loadAids(G.view.aids.settings.lightRadius + 500); }
-    }
+    // Kaukaiset loistot tulevat Väyläviraston taulukosta (loistot.js, 31.12.2026), joten turvalaiteruutuja ei enää lueta yöllä 11 km:n säteeltä.
   }
   function maybeRebase() {
     var S = G.S;

@@ -31,6 +31,11 @@
   // Valon tila hetkellä t (s): 0 ... 1, reunat pehmennetty hieman
   function rytmi(tun, t) {
     var L = tun.laji, n = tun.ryhma, P = tun.jakso, ph;
+    // Tarkka valotunnus (Väylävirasto): n välähdystä (välähdys + tauko), sitten pimeää jakson loppuun, esim. 5 x (0,20 + 0,25) + 3,75 = 6,00 s
+    if (tun.tarkka) {
+      var k = tun.tarkka, jv = k[1] + k[2], Pt = k[0] * jv + k[3];
+      if (Pt > 0) { var pt = ((t % Pt) + Pt) % Pt; return pt < k[0] * jv && (pt % jv) < k[1] ? 1 : 0; }
+    }
     // n välähdystä (kesto, väli) jakson alussa, loppu pimeää. Yhdistetyssä ryhmässä (ryhmat) osaryhmien välissä on pidempi tauko (ryhmaVali).
     // pitka: ryhmän jälkeen kestovilkku (2 s).
     function pulssit(kesto, vali, ryhmaVali) {
@@ -161,7 +166,7 @@
       lista.forEach(function (l, i) {
         var h = l.valoKorkeus != null ? Number(l.valoKorkeus) : 3;
         pos[i * 3] = l.x; pos[i * 3 + 1] = (l.maanpinta || 0) + (h > 0 ? h : 3); pos[i * 3 + 2] = -l.y;
-        l._tun = tulkitse(l.valotunnus);
+        l._tun = tulkitse(l.valotunnus); if (l.tarkka && l.tarkka.length === 4) l._tun.tarkka = l.tarkka;
         var s = String(l.numero || l.nimi || i); var hsh = 0; for (var c = 0; c < s.length; c++) hsh = (hsh * 31 + s.charCodeAt(c)) % 9973;
         vaihe[i] = (hsh / 9973) * 30;     // toistettava vaihe, etteivät kaikki valot vilku samaan tahtiin
       });

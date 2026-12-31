@@ -86,8 +86,11 @@
         while (active < MAX_PAR && i < list.length) {
           (function (t) {
             var k = t.x + '/' + t.y; pending.add(k); active++;
-            root.Aineisto.layers(Z, t.x, t.y, ['turvalaite', 'taululinja', 'vesiliikennemerkki']).then(function (l) { if (l) { ingest(Z, t.x, t.y, l.turvalaite); ingestBoards(Z, t.x, t.y, l.taululinja); ingestSigns(Z, t.x, t.y, l.vesiliikennemerkki); } }, function () {}).then(function () {
-              pending.delete(k); loaded.add(k); active--;
+            // Verkkovirhe (31.12.2026): Aineisto palauttaa virheestä null kuten puuttuvasta ruudusta. Jos virhelaskuri kasvoi latauksen aikana eikä ruutua saatu,
+            // ruutua ei merkitä luetuksi, jolloin se yritetään uudelleen seuraavalla latauskerralla. Aiemmin ruudun viitat jäivät puuttumaan koko ajon ajaksi.
+            var st = root.Aineisto.stats, f0 = st ? st.fail : 0, saatu = false;
+            root.Aineisto.layers(Z, t.x, t.y, ['turvalaite', 'taululinja', 'vesiliikennemerkki']).then(function (l) { if (l) { saatu = true; ingest(Z, t.x, t.y, l.turvalaite); ingestBoards(Z, t.x, t.y, l.taululinja); ingestSigns(Z, t.x, t.y, l.vesiliikennemerkki); } }, function () {}).then(function () {
+              pending.delete(k); if (saatu || !st || st.fail === f0) loaded.add(k); active--;
               if (i >= list.length && active === 0) resolve(aids.size); else next();
             });
           })(list[i++]);
