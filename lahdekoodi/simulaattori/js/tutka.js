@@ -222,11 +222,14 @@
     function Source(url) { this.url = url; }
     Source.prototype.getKey = function () { return this.url; };
     Source.prototype.getBytes = function (offset, length, signal) {
+      // Tyhjä ruutu (pituus 0, aineiston reunoilla): ei haeta, koska virheellinen Range-pyyntö palauttaisi koko paketin (ks. aineisto.js, 31.12.2026)
+      if (!(length > 0)) return Promise.resolve({ data: new ArrayBuffer(0) });
       stats.requests++;
       return fetch(this.url, { signal: signal, headers: { range: 'bytes=' + offset + '-' + (offset + length - 1) } }).then(function (r) {
         if (r.status >= 300 && r.status !== 416) throw new Error('HTTP ' + r.status);
         return r.arrayBuffer().then(function (buf) {
           stats.bytes += buf.byteLength;
+          if (r.status === 200 && buf.byteLength > length) buf = buf.slice(offset, offset + length);
           return { data: buf, etag: (r.headers.get('Etag') || '').replace(/^W\//, '') || undefined, cacheControl: r.headers.get('Cache-Control') || undefined, expires: r.headers.get('Expires') || undefined };
         });
       });
@@ -245,7 +248,7 @@
       var p;
       try { p = pm(kind).getZxy(z, x, y); } catch (e) { return Promise.reject(e); }
       p = p.then(function (r) {
-        var out = r ? new Uint8Array(r.data) : null;
+        var out = r && r.data && r.data.byteLength ? new Uint8Array(r.data) : null;
         if (out) stats.tiles++;
         rawCache.set(key, out);
         if (rawCache.size > RAW_MAX) rawCache.delete(rawCache.keys().next().value);

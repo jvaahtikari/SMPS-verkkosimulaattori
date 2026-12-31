@@ -165,7 +165,10 @@
       listaSrc = v; lista = (v || []).slice(0, maxN); vaihe = [];
       lista.forEach(function (l, i) {
         var h = l.valoKorkeus != null ? Number(l.valoKorkeus) : 3;
-        pos[i * 3] = l.x; pos[i * 3 + 1] = (l.maanpinta || 0) + (h > 0 ? h : 3); pos[i * 3 + 2] = -l.y;
+        // Valon korkeus on aineistossa vedenpinnasta (31.12.2026): aiemmin siihen lisättiin maanpinnan korkeus, jolloin kiinteän loiston valopiste oli
+        // maanpinnan verran lyhdyn yläpuolella (Rypynniemi 2,7 m, Mustalahti 1,6 m). Sama sääntö kuin 3D-mallissa: vähintään 2,5 m maanpinnasta.
+        var mp = l.maanpinta > 0 ? l.maanpinta : 0;
+        pos[i * 3] = l.x; pos[i * 3 + 1] = h > 0 ? Math.max(h, mp > 0 ? mp + 2.5 : 2.15) : mp + 3; pos[i * 3 + 2] = -l.y;
         l._tun = tulkitse(l.valotunnus); if (l.tarkka && l.tarkka.length === 4) l._tun.tarkka = l.tarkka;
         var s = String(l.numero || l.nimi || i); var hsh = 0; for (var c = 0; c < s.length; c++) hsh = (hsh * 31 + s.charCodeAt(c)) % 9973;
         vaihe[i] = (hsh / 9973) * 30;     // toistettava vaihe, etteivät kaikki valot vilku samaan tahtiin

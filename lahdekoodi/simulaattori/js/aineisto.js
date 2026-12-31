@@ -27,11 +27,15 @@
   function CountingSource(url) { this.url = url; }
   CountingSource.prototype.getKey = function () { return this.url; };
   CountingSource.prototype.getBytes = function (offset, length, signal, etag) {
+    // Tyhjä ruutu (31.12.2026): aineiston reunoilla korkeusmalli- ja puustopaketeissa on ruutuja, joiden pituus on 0. Pyyntö "bytes=N-(N-1)" on virheellinen,
+    // jolloin palvelin ohittaa Range-otsakkeen ja lähettää koko paketin (maasto 21 Mt, puusto 40 Mt) yhden ruudun sijasta. Tyhjää ruutua ei siksi haeta lainkaan.
+    if (!(length > 0)) return Promise.resolve({ data: new ArrayBuffer(0) });
     stats.requests++;
     return fetch(this.url, { signal: signal, headers: { range: 'bytes=' + offset + '-' + (offset + length - 1) } }).then(function (r) {
       if (r.status >= 300 && r.status !== 416) throw new Error('HTTP ' + r.status);
       return r.arrayBuffer().then(function (buf) {
         stats.bytes += buf.byteLength;
+        if (r.status === 200 && buf.byteLength > length) buf = buf.slice(offset, offset + length);   // palvelin ei noudattanut Range-otsaketta: poimitaan pyydetty osa
         return { data: buf, etag: (r.headers.get('Etag') || '').replace(/^W\//, '') || undefined, cacheControl: r.headers.get('Cache-Control') || undefined, expires: r.headers.get('Expires') || undefined };
       });
     });
@@ -46,7 +50,7 @@
     if (rawCache.has(key)) { var v = rawCache.get(key); rawCache.delete(key); rawCache.set(key, v); return Promise.resolve(v); }
     if (inflight.has(key)) return inflight.get(key);
     var p = pm(kind).getZxy(z, x, y).then(function (r) {
-      var out = r ? new Uint8Array(r.data) : null;
+      var out = r && r.data && r.data.byteLength ? new Uint8Array(r.data) : null;   // tyhjä ruutu = ei ruutua
       if (out) stats.tiles++;
       rawCache.set(key, out);
       if (rawCache.size > RAW_MAX) rawCache.delete(rawCache.keys().next().value);

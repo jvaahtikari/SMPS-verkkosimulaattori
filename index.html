@@ -5813,11 +5813,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function CountingSource(url) { this.url = url; }
   CountingSource.prototype.getKey = function () { return this.url; };
   CountingSource.prototype.getBytes = function (offset, length, signal, etag) {
+    // Tyhjä ruutu (31.12.2026): aineiston reunoilla korkeusmalli- ja puustopaketeissa on ruutuja, joiden pituus on 0. Pyyntö "bytes=N-(N-1)" on virheellinen,
+    // jolloin palvelin ohittaa Range-otsakkeen ja lähettää koko paketin (maasto 21 Mt, puusto 40 Mt) yhden ruudun sijasta. Tyhjää ruutua ei siksi haeta lainkaan.
+    if (!(length > 0)) return Promise.resolve({ data: new ArrayBuffer(0) });
     stats.requests++;
     return fetch(this.url, { signal: signal, headers: { range: 'bytes=' + offset + '-' + (offset + length - 1) } }).then(function (r) {
       if (r.status >= 300 && r.status !== 416) throw new Error('HTTP ' + r.status);
       return r.arrayBuffer().then(function (buf) {
         stats.bytes += buf.byteLength;
+        if (r.status === 200 && buf.byteLength > length) buf = buf.slice(offset, offset + length);   // palvelin ei noudattanut Range-otsaketta: poimitaan pyydetty osa
         return { data: buf, etag: (r.headers.get('Etag') || '').replace(/^W\//, '') || undefined, cacheControl: r.headers.get('Cache-Control') || undefined, expires: r.headers.get('Expires') || undefined };
       });
     });
@@ -5832,7 +5836,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (rawCache.has(key)) { var v = rawCache.get(key); rawCache.delete(key); rawCache.set(key, v); return Promise.resolve(v); }
     if (inflight.has(key)) return inflight.get(key);
     var p = pm(kind).getZxy(z, x, y).then(function (r) {
-      var out = r ? new Uint8Array(r.data) : null;
+      var out = r && r.data && r.data.byteLength ? new Uint8Array(r.data) : null;   // tyhjä ruutu = ei ruutua
       if (out) stats.tiles++;
       rawCache.set(key, out);
       if (rawCache.size > RAW_MAX) rawCache.delete(rawCache.keys().next().value);
@@ -6142,11 +6146,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     function Source(url) { this.url = url; }
     Source.prototype.getKey = function () { return this.url; };
     Source.prototype.getBytes = function (offset, length, signal) {
+      // Tyhjä ruutu (pituus 0, aineiston reunoilla): ei haeta, koska virheellinen Range-pyyntö palauttaisi koko paketin (ks. aineisto.js, 31.12.2026)
+      if (!(length > 0)) return Promise.resolve({ data: new ArrayBuffer(0) });
       stats.requests++;
       return fetch(this.url, { signal: signal, headers: { range: 'bytes=' + offset + '-' + (offset + length - 1) } }).then(function (r) {
         if (r.status >= 300 && r.status !== 416) throw new Error('HTTP ' + r.status);
         return r.arrayBuffer().then(function (buf) {
           stats.bytes += buf.byteLength;
+          if (r.status === 200 && buf.byteLength > length) buf = buf.slice(offset, offset + length);
           return { data: buf, etag: (r.headers.get('Etag') || '').replace(/^W\//, '') || undefined, cacheControl: r.headers.get('Cache-Control') || undefined, expires: r.headers.get('Expires') || undefined };
         });
       });
@@ -6165,7 +6172,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       var p;
       try { p = pm(kind).getZxy(z, x, y); } catch (e) { return Promise.reject(e); }
       p = p.then(function (r) {
-        var out = r ? new Uint8Array(r.data) : null;
+        var out = r && r.data && r.data.byteLength ? new Uint8Array(r.data) : null;
         if (out) stats.tiles++;
         rawCache.set(key, out);
         if (rawCache.size > RAW_MAX) rawCache.delete(rawCache.keys().next().value);
@@ -15553,7 +15560,10 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       listaSrc = v; lista = (v || []).slice(0, maxN); vaihe = [];
       lista.forEach(function (l, i) {
         var h = l.valoKorkeus != null ? Number(l.valoKorkeus) : 3;
-        pos[i * 3] = l.x; pos[i * 3 + 1] = (l.maanpinta || 0) + (h > 0 ? h : 3); pos[i * 3 + 2] = -l.y;
+        // Valon korkeus on aineistossa vedenpinnasta (31.12.2026): aiemmin siihen lisättiin maanpinnan korkeus, jolloin kiinteän loiston valopiste oli
+        // maanpinnan verran lyhdyn yläpuolella (Rypynniemi 2,7 m, Mustalahti 1,6 m). Sama sääntö kuin 3D-mallissa: vähintään 2,5 m maanpinnasta.
+        var mp = l.maanpinta > 0 ? l.maanpinta : 0;
+        pos[i * 3] = l.x; pos[i * 3 + 1] = h > 0 ? Math.max(h, mp > 0 ? mp + 2.5 : 2.15) : mp + 3; pos[i * 3 + 2] = -l.y;
         l._tun = tulkitse(l.valotunnus); if (l.tarkka && l.tarkka.length === 4) l._tun.tarkka = l.tarkka;
         var s = String(l.numero || l.nimi || i); var hsh = 0; for (var c = 0; c < s.length; c++) hsh = (hsh * 31 + s.charCodeAt(c)) % 9973;
         vaihe[i] = (hsh / 9973) * 30;     // toistettava vaihe, etteivät kaikki valot vilku samaan tahtiin
