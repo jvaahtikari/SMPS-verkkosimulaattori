@@ -1351,7 +1351,7 @@
   function loop(now) {
     if (G.mode === 'start' || G.mode === 'debrief' && $('game').hidden) { return; }
     requestAnimationFrame(loop);
-    var dtReal = Math.min(0.25, (now - G.lastT) / 1000); G.lastT = now; frameN++; G.frames = frameN;
+    var dtReal = Math.max(0, Math.min(0.25, (now - G.lastT) / 1000)); G.lastT = now; frameN++; G.frames = frameN;   // ei negatiivista askelta (kuvan aikaleima voi olla hieman aiempi kuin kuittauksessa asetettu lastT)
     var S = G.S, v = G.view;
     if (G.mode === 'loading') {
       v.terrain.tick(14);

@@ -816,6 +816,10 @@
     function setBinoPitch(d) { bino.pitch = Math.max(S.kiikariPitchMin, Math.min(S.kiikariPitchMax, d)); }
     // satunnainen kaksiakselinen tärinä: vaimennettu värähtelijä (noin 1,5 Hz), jonka keskihajonta on amp astetta
     function shakeStep(dt, amp) {
+      // Suojaus (31.12.2026): jos kuvan aika-askel on negatiivinen (selaimen kuvan aikaleima voi olla hieman aiempi kuin juuri asetettu vertailuaika, esim.
+      // törmäysilmoituksen kuittauksen jälkeen) tai tärinän tila on jo epäluku, neliöjuuri antoi NaN:n ja kiikarinäkymä jäi pysyvästi tyhjäksi.
+      if (!(dt > 0) || !isFinite(amp)) return;
+      if (!isFinite(bino.sh.p[0] + bino.sh.p[1] + bino.sh.v[0] + bino.sh.v[1])) { bino.sh.p = [0, 0]; bino.sh.v = [0, 0]; }
       var w0 = 2 * Math.PI * 1.5, z = 0.35, q = amp * amp * 4 * z * w0 * w0 * w0, sh = bino.sh, n = Math.max(1, Math.ceil(dt / 0.016)), h2 = dt / n;
       for (var k = 0; k < n; k++) for (var i = 0; i < 2; i++) {
         var r = Math.sqrt(-2 * Math.log(Math.max(1e-9, Math.random()))) * Math.cos(2 * Math.PI * Math.random());
@@ -905,7 +909,7 @@
 
     function render(st, dtReal) {
       var t0 = performance.now();
-      var dt = Math.min(0.2, dtReal || 0.016);
+      var dt = Math.max(0, Math.min(0.2, dtReal || 0.016));
       bobT += dt;
       // aluksen asento
       var spd = st.v / 0.514444 / 35, sp = Math.min(1, spd);
