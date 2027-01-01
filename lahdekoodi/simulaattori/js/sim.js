@@ -307,7 +307,7 @@
     var o = null;
     try { o = JSON.parse(sessionStorage.getItem(JATKO) || 'null'); sessionStorage.removeItem(JATKO); } catch (e) {}
     if (!o || !ROLE_NAMES[o.role] || !o.code || !(Date.now() - o.t < 60000)) return;
-    G.areaSwitchT = Date.now();   // jos alue ei tämänkään jälkeen täsmää ruorimiehen alueeseen, sivua ei ladata uudelleen toista kertaa (crewAreaOk)
+    G.areaSwitch = { id: o.alue, t: Date.now() };   // jos laite ei tämänkään jälkeen ole tällä alueella, sivua ei ladata samasta syystä uudelleen (crewAreaOk)
     $('crewVoice').checked = o.voice !== false;
     Array.prototype.forEach.call($('segCrew').children, function (c) { c.classList.toggle('on', c.getAttribute('data-v') === o.role); });
     setCrewRole(o.role, o.code);
@@ -1665,7 +1665,7 @@
     var id = d && d.alue ? String(d.alue) : AL.OLETUS;
     if (id === ALUE.id) return true;
     if (!AL.kelpaa(id)) { crewStatus('Ruorimiehen alue (' + id + ') puuttuu tästä versiosta. Lataa sivu uudelleen ja liity uudelleen.'); return false; }
-    if (G.areaSwitchT && Date.now() - G.areaSwitchT < 20000) { crewStatus('Alueen vaihto ruorimiehen alueeksi (' + AL.ALUEET[id].nimi + ') ei onnistunut. Valitse alue aloitusnäytöltä yksin-tilassa ja liity sitten uudelleen.'); return false; }
+    if (G.areaSwitch && G.areaSwitch.id === id && Date.now() - G.areaSwitch.t < 20000) { crewStatus('Alueen vaihto ruorimiehen alueeksi (' + AL.ALUEET[id].nimi + ') ei onnistunut. Valitse alue aloitusnäytöltä yksin-tilassa ja liity sitten uudelleen.'); return false; }
     crewStatus('Ruorimiehen alue on ' + AL.ALUEET[id].nimi + '. Vaihdetaan alue ja liitytään uudelleen…');
     switchArea(id);
     return false;

@@ -1,6 +1,6 @@
 # SMPS-verkkosimulaattori
 
-Selaimessa toimiva navigointisimulaattori meripelastajien koulutukseen. Harjoitusalus on Meripelastusseuran Pv417 Repa ja alue Näsijärvi. Navigoija antaa käskyt SARNavin näköisen plotterin ja tutkan avulla, ja simuloitu ruorimies toteuttaa ne. Mukana on Reittikartta, jolla reitti luonnostellaan ja tuodaan simulaattoriin.
+Selaimessa toimiva navigointisimulaattori meripelastajien koulutukseen. Harjoitusalus on Meripelastusseuran Pv417 Repa. Alueita on kaksi: Näsijärvi Tampereelta Muroleen kanavalle ja Pyhäjärvi Ratinan suvannosta Lempäälän kanavalle. Navigoija antaa käskyt SARNavin näköisen plotterin ja tutkan avulla, ja simuloitu ruorimies toteuttaa ne. Mukana on Reittikartta, jolla reitti luonnostellaan ja tuodaan simulaattoriin.
 
 Simulaattori toimii tietokoneella, tabletilla ja puhelimella ilman asennusta ja tunnuksia.
 
@@ -29,9 +29,16 @@ Simulaattori toimii tietokoneella, tabletilla ja puhelimella ilman asennusta ja 
 
 ## Mitä simulaattorissa voi tehdä
 
+**Alueet**
+
+- Aloitusnäytöllä valitaan alue: Näsijärvi (Tampereelta Muroleen kanavalle) tai Pyhäjärvi (Ratinan suvannosta Lempäälän kanavalle ja lännessä Nokialle). Valinta muistetaan, ja alueen vaihto lataa sivun uudelleen. Miehistötilassa alue tulee ruorimiehen laitteelta.
+- Näsijärvellä vapaa ajo lähtee Mustalahdesta ja Pyhäjärvellä Laukontorilta Ratinan suvannosta. Demoreitti on vain Näsijärvellä. Omat reitit näkyvät sillä alueella, jonka järvellä ne alkavat.
+- Pyhäjärven vene on Pv135 Turva. Kunnes sen malli ja liikemalli on liitetty, Pyhäjärvelläkin ajetaan Repalla.
+- Sillat: silta, jonka alikulkukorkeus on pienempi kuin veneen korkeus vesiviivasta, pysäyttää veneen. Korkeus on Väyläviraston tiedoista, jos silta on niissä, ja muuten Pyhäjärvellä arvio sillan päiden maanpinnasta. Näsijärvellä arvioitu silta ei pysäytä venettä.
+
 **Harjoitus ja reitit**
 
-- Demoreitti, vapaa ajo Mustalahdesta tai oma reitti Reittikartasta tai GPX-tiedostosta. Reittikartan sivuutukset, suuntanuotit ja käännökset näkyvät plotterissa.
+- Demoreitti (Näsijärvi), vapaa ajo alueen lähtöpaikasta tai oma reitti Reittikartasta tai GPX-tiedostosta. Reittikartan sivuutukset, suuntanuotit ja käännökset näkyvät plotterissa.
 - Lähtö reitin alusta tai lopusta, alus lähtee levosta.
 - Ajon jälkeen purku: ajettu reitti kartalla, aika, matka ja keskinopeus, väyläalueen sisällä ajettu osuus, käskyloki, pohjakosketukset, törmäykset ja kosketukset esteisiin, aallokko ja aaltoiskut sekä tuuli.
 
@@ -156,7 +163,9 @@ Simulaattorin moduulit:
 | `google3d.js`, `vesimaski3d.js`, `kalibrointi.js` | Google 3D -maisema, oma vesi sen päällä ja kalibrointityökalu (`?kalibrointi=1`) |
 | `miehisto.js` | Miehistötilan yhteys (Supabase Realtime, paikallisesti BroadcastChannel) |
 | `puhe.js` | Miehistötilan puheyhteys (WebRTC) |
+| `alue.js` | Alueet (Näsijärvi ja Pyhäjärvi) ja veneet: aineistopaketin osoite, vedenpinnan korkeus, lähtöpaikka, siltojen asetukset, veneiden mitat ja kytkin, jolla Pyhäjärven vene vaihtuu Repasta Turvaan |
 | `aineisto.js`, `mvt.js`, `paikka.js` | Aineistopaketin luku (PMTiles, MVT, Terrain-RGB) ja koordinaatit |
+| `loistot.js`, `paivatunnukset.js`, `sillat.js` | Väyläviraston taulukot: valot, päivätunnukset ja siltojen alikulkukorkeudet. Tuotetaan hakemiston `lahdekoodi/tyokalut/` skripteillä, ei muokata käsin |
 | `runko.js` | Repan runkomalli mittataulukosta: rungon kuori, kansikorkeudet ja mitat törmäykseen, pohjakosketukseen ja valoihin; näkyvä vene on GLB-malli `mallit/Pv417_Repa.glb` (Repa vaihe 3g, valokuvien ja piirustusten mukaan), jonka `nakyma.js` lataa ajon alussa, ja runko.js:n malli on varalla, jos lataus epäonnistuu |
 
 ## Julkaisu
@@ -176,7 +185,7 @@ Sovellus julkaistaan Verceliin sellaisenaan: Vercel tarjoilee repon juuren tiedo
 
 Ilman avaimia simulaattori toimii omalla maisemallaan yksin ajaen.
 
-Maasto-, tutka- ja veneaineisto luetaan erillisestä aineistopaketista [reittikartta-aineisto](https://github.com/jvaahtikari/reittikartta-aineisto) (GitHub Pages, PMTiles). Osoitteen voi vaihtaa parametrilla `?aineisto=`.
+Maasto-, tutka- ja veneaineisto luetaan erillisestä aineistopaketista [reittikartta-aineisto](https://github.com/jvaahtikari/reittikartta-aineisto) (GitHub Pages, PMTiles). Näsijärven paketti on osoitteen juuressa (`nasijarvi.pmtiles`) ja Pyhäjärven paketti alihakemistossa `pyhajarvi/` (`pyhajarvi.pmtiles`), muut tiedostot ovat samannimiset. Osoitteen voi vaihtaa parametrilla `?aineisto=` ja alueen parametrilla `?alue=nasijarvi` tai `?alue=pyhajarvi`.
 
 ## Kulut
 
@@ -214,7 +223,11 @@ Yksikkötestit (Node, ei riippuvuuksia):
 for t in lahdekoodi/simulaattori/testit/*_test.js; do node "$t"; done
 ```
 
-Liike-, tuuli-, aalto-, peruutus-, harjoitus- ja Google-kameran testit toimivat ilman verkkoa. `mvt`, `sillat3d`, `tormays` ja `veneet3o` lukevat aineistopakettia verkosta.
+Liike-, tuuli-, aalto-, peruutus-, harjoitus- ja Google-kameran testit sekä alueiden (`alue_test.js`) ja siltojen alikulkusäännön (`sillat_alikulku_test.js`) testit toimivat ilman verkkoa. `mvt`, `sillat3d`, `tormays` ja `veneet3o` lukevat aineistopakettia verkosta.
+
+Alueen valinnan ja siltojen alikulun selaintestit `testit/alue_pw.py` ja `testit/silta_pw.py` (Playwright) eivät tarvitse aineistopakettia: ne käyttävät paikallista palvelinta portissa 8154, ja `silta_pw.py` rakentaa Ratinan suvannon sillat keksitystä aineistosta.
+
+Ajon aikana selaimen konsolissa `__sim.sillat()` luettelee lähellä olevat sillat, niiden alikulkukorkeuden vedenpinnasta, korkeuden lähteen ja sen, pysäyttääkö silta veneen. `__sim.vedenpintaTarkistus` kertoo, vastaako alueen vedenpinta paketin korkeusmallia lähtöpaikassa.
 
 Kokeiltavat muutokset voi viedä haaraan `testi`, joka julkaistaan Vercelin haaraosoitteeseen (`<projekti>-git-testi-<tili>.vercel.app`): `vercel.json` rakentaa haarat `main` ja `testi`. Haaraosoitteessa aloitusnäytöllä näkyy merkintä Testiversio.
 
@@ -227,7 +240,7 @@ Kun muutat Reittikartan lähdekoodia, sama muutos kannattaa viedä myös erillis
 | Aineisto | Lähde | Lisenssi |
 |---|---|---|
 | Maasto, rakennukset, puusto, laiturit ja korkeusmalli | Maanmittauslaitos (aineistopaketti) | CC BY 4.0 |
-| Turvalaitteet, väylät, valot ja sektorit, vesiliikennemerkit, sillat | Väylävirasto | CC BY 4.0 |
+| Turvalaitteet, väylät, valot ja sektorit, vesiliikennemerkit, sillat ja siltojen alikulkukorkeudet (taitorakennerekisteri) | Väylävirasto | CC BY 4.0 |
 | Syvyysalueet ja merikartat | Traficom | Ei-kaupallisesti ja muuhun kuin navigointiin |
 | Kiinnitettyjen veneiden paikat | Tunnistettu MML:n ortokuvasta 2023 | CC BY 4.0 (lähdeaineisto) |
 | AIS (Reittikartta) | Fintraffic, Digitraffic | CC BY 4.0 |

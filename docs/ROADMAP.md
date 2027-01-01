@@ -23,9 +23,11 @@ Suunnitellut, mutta vielä toteuttamattomat asiat. Valmiit ominaisuudet on kuvat
 
 ## Aineisto ja alue
 
-- **Siltojen alikulkukorkeudet:** nyt sillan alapinta on arvio (4 ... 5,7 m). Väyläviraston siltarekisteristä todelliset korkeudet aineistopakettiin ja alikulkuharjoitus.
+- **Siltojen alikulkukorkeudet:** Väyläviraston taitorakennerekisterin ja vesiliikennemerkkien korkeudet ovat käytössä (2.1.2027, `sillat.js`), ja liian matala silta pysäyttää veneen. Rekisterissä korkeus on vain väylien silloilla. Muiden siltojen korkeus on arvio päiden maanpinnasta: Ratinan suvannon kolmannen sillan todellinen korkeus puuttuu, ja se lisätään alueen asetuksiin (`alue.js`, `sillat.omat`), kun se tiedetään. Näsijärvellä arvioitu silta ei vielä pysäytä venettä. Este koskee koko runkoa, vaikka korkein kohta on masto.
+- **Pv135 Turva Pyhäjärvelle:** veneen mitat ja ajo-ominaisuuksien lähtöarvot ovat taulukossa (`alue.js`, `VENEET.turva`), mutta 3D-malli, silmäpiste, törmäysrunko, liikemalli ja valonheittimet ovat vielä Repan. Kun ne on liitetty, kytkin `malliValmis` käännetään.
+- **Pyhäjärven vedenpinta ja lähtöpaikka:** vedenpinta 77,2 m on arvio, ja se tarkistetaan paketin korkeusmallista (`__sim.vedenpintaTarkistus`). Lähtöpaikka Laukontorilla tarkistetaan oikealla aineistolla.
 - **Tampereen uusin rakennuskanta:** pintamallin keilaus on vuodelta 2008. Korjataan aineistopaketissa.
-- **Muut alueet:** aineistopaketti kattaa vain Näsijärven. Uuden alueen paketti tehdään samalla tietoputkella (reittikartta-aineisto).
+- **Muut alueet:** alueita on kaksi, Näsijärvi ja Pyhäjärvi (2.1.2027). Uusi alue lisätään tiedostoon `alue.js`, ja sen paketti tehdään samalla tietoputkella (reittikartta-aineisto). Jos alueita tulee enemmän, järven tunnistus (nyt yksi vedenjakajaviiva) pitää yleistää.
 
 ## Käyttöönotto
 
