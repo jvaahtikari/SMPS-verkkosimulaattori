@@ -28,7 +28,7 @@
     boats: null, boatsOn: true, boatGen: 0, boatBusy: 0, boatInit: true, boatStats: null, lastBoatLoad: { x: 1e9, y: 1e9 },
     lastRadarT: 0, radarSec: 0, radarMainSec: 0, northUp: false, raster: false, radarTune: 'hyva', vecIdx: 1, fovDeg: 100, evOn: true, lastTapT: 0, gfx: null,
     satama: 'oma', boatFileP: null, boatFile: null,   // vaihe 3o: satamat Google-tilassa (oma tai google), veneet.json-tiedoston lataus ja tiedot
-    ext: 'own', g3: null, fogKm: 0    // ulkonäkymä (vaihe 3m): 'own' = oma three.js-näkymä, 'google' = Google 3D (testi), vaihe 3n: oma kerros Googlen päällä, fogKm = sumukerroksen näkyvyys (0 = pois)
+    ext: 'own', g3: null, fogKm: 0, fogOma: 0, fogT: 0    // fogOma = oma valinta (tallennetaan asetuksiin), fogT = oman muutoksen aika (miehistötila) // ulkonäkymä (vaihe 3m): 'own' = oma three.js-näkymä, 'google' = Google 3D (testi), vaihe 3n: oma kerros Googlen päällä, fogKm = sumukerroksen näkyvyys (0 = pois)
   };
   root.__sim = G;
 
@@ -44,13 +44,13 @@
       if (o.saa === 'selkea' || o.saa === 'puoli' || o.saa === 'pilvi') G.weather = o.saa; if (o.kuu === 'auto' || o.kuu === 'taysi' || o.kuu === 'ei') G.moon = o.kuu;
       if (o.saaLive != null) G.wxLive = !!o.saaLive;
       if (o.tuuliSuunta != null && isFinite(o.tuuliSuunta)) G.windFrom = Number(o.tuuliSuunta); if (o.tuuliNopeus != null && isFinite(o.tuuliNopeus)) G.windSpeed = Number(o.tuuliNopeus);
-      if (o.googleSumu != null && root.Google3D.SETTINGS.fogLevelsKm.indexOf(Number(o.googleSumu)) >= 0) G.fogKm = Number(o.googleSumu);
+      if (o.googleSumu != null && root.Google3D.SETTINGS.fogLevelsKm.indexOf(Number(o.googleSumu)) >= 0) { G.fogKm = Number(o.googleSumu); G.fogOma = G.fogKm; }
       // Satamatila (28.10.2026 oletus 'google'): tallennettu arvo luetaan vain, jos käyttäjä on valinnut sen itse valikosta. Aiemmin arvo tallentui aina, joten vanha 'oma' ohittaisi uuden oletuksen.
       if (o.googleSatamaValittu && (o.googleSatama === 'oma' || o.googleSatama === 'google')) { G.satama = o.googleSatama; G.satamaValittu = true; }
     } catch (e) {}
   }
   function savePrefs() {
-    try { localStorage.setItem('sim.asetukset', JSON.stringify({ northUp: G.northUp, raster: G.raster, vecIdx: G.vecIdx, fovDeg: G.fovDeg, evOn: G.evOn, radarTune: G.radarTune, gfx: G.gfx, saa: G.weather, kuu: G.moon, tuuliSuunta: G.windFrom, tuuliNopeus: G.windSpeed, saaLive: G.wxLive, googleSumu: G.fogKm, googleSatama: G.satama, googleSatamaValittu: !!G.satamaValittu })); } catch (e) {}
+    try { localStorage.setItem('sim.asetukset', JSON.stringify({ northUp: G.northUp, raster: G.raster, vecIdx: G.vecIdx, fovDeg: G.fovDeg, evOn: G.evOn, radarTune: G.radarTune, gfx: G.gfx, saa: G.weather, kuu: G.moon, tuuliSuunta: G.windFrom, tuuliNopeus: G.windSpeed, saaLive: G.wxLive, googleSumu: G.fogOma, googleSatama: G.satama, googleSatamaValittu: !!G.satamaValittu })); } catch (e) {}
   }
   G.satama = root.Google3D.SETTINGS.googleSatama === 'google' ? 'google' : 'oma';
   loadPrefs();
@@ -909,8 +909,8 @@
     $('mTune').addEventListener('click', function () { setRadarTune(G.radarTune === 'huono' ? 'hyva' : 'huono'); });
     $('mView').addEventListener('click', function () { $('menu').hidden = true; var ok = setExtView(G.ext !== 'google'); if (ok && G.ext === 'google' && G.night.dusk) G.nightG3 = true; if (ok) { G.scene = G.ext === 'google' ? 'google' : 'own'; try { localStorage.setItem('sim.maisema', G.scene); } catch (e) {} } });
     $('mVis').addEventListener('click', function () {
-      var lv = root.Google3D.SETTINGS.fogLevelsKm, i = lv.indexOf(G.fogKm); G.fogKm = lv[(i + 1) % lv.length]; if (G.view) G.view.setFogKm(G.fogKm); updateMenuLabels(); savePrefs();
-      if (G.S && G.mode === 'run') logCustom('nakyvyys', G.fogKm);
+      var lv = root.Google3D.SETTINGS.fogLevelsKm, i = lv.indexOf(G.fogKm);
+      userFog(lv[(i + 1) % lv.length]);
     });
     $('mPort').addEventListener('click', function () {
       G.satama = G.satama === 'google' ? 'oma' : 'google'; G.satamaValittu = true; applyBoatMode(); updateMenuLabels(); savePrefs();
@@ -1576,14 +1576,14 @@
     if (!isHelm() || !G.crew.link || !G.S) return;
     var rex = G.ex !== 'h1' && G.ex !== 'free' ? G.stored.filter(function (x) { return x.id === G.ex; })[0] || null : null;
     G.crew.logSent = 0;
-    G.crew.link.send('aloita', { id: G.crew.runId, ex: G.ex, rex: rex, dir: G.dir, targetKn: G.targetKn, clockMs: G.S.clockMs, wx: G.weather, moon: G.moon, wf: G.windFrom, ws: G.windSpeed });
+    G.crew.link.send('aloita', { id: G.crew.runId, ex: G.ex, rex: rex, dir: G.dir, targetKn: G.targetKn, clockMs: G.S.clockMs, wx: G.weather, moon: G.moon, wf: G.windFrom, ws: G.windSpeed, fog: G.fogKm });
   }
   function crewSnap() { var S = G.S, o = {}; for (var k in S) { var v = S[k]; if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string') o[k] = v; } return o; }
   function crewSendState(now) {
     var c = G.crew; if (!c.link || !c.link.isReady() || now - c.lastStateT < 200) return; c.lastStateT = now;
     var S = G.S, log = S.cmdLog.length > c.logSent ? S.cmdLog.slice(c.logSent) : null; c.logSent = S.cmdLog.length;
     var gb = $('groundBanner').hidden ? null : [$('groundTitle').textContent, $('groundText').textContent];
-    c.link.send('tila', { id: c.runId, s: crewSnap(), o: [G.origin.e, G.origin.n], fr: !!G.frozen, p: !!G.paused, gb: gb, log: log, sp: ownSpotMsg(), hz: G.hairio });
+    c.link.send('tila', { id: c.runId, s: crewSnap(), o: [G.origin.e, G.origin.n], fr: !!G.frozen, p: !!G.paused, gb: gb, log: log, sp: ownSpotMsg(), hz: G.hairio, fg: G.fogKm });
   }
   // Navigoija: mittarien säädöt ruorimiehelle muuttuessaan (ja vähintään 3 s välein, josta ruorimies näkee yhteyden olevan auki)
   function crewSendInstr(now) {
@@ -1608,6 +1608,7 @@
       else if (m.t === 'pois') { c.peer = false; c.lastRx = 0; crewStatus('Navigoija poistui istunnosta.'); }
       else if (m.t === 'mittarit') { c.peer = true; onCrewInstr(m.d); }
       else if (m.t === 'tutkapurku') mergeDebrief(m.d, null, m.d.r);
+      else if (m.t === 'nakyvyys') onFogMsg(m.d);
     } else if (isFollower()) {
       if (m.r === 'nav') { if (isKoul() && m.t === 'mittarit') { c.navRx = now; onCrewInstr(m.d, 'nav'); } else if (isKoul() && m.t === 'tutkapurku') mergeDebrief(m.d, null, m.d.r); return; }   // kouluttaja peilaa navigoijan mittarit
       if (m.r === 'koul') { if (isNav() && m.t === 'hairio') onFaultMsg(m.d); return; }
@@ -1645,6 +1646,7 @@
     if (!d || (d.id === c.runId && (G.mode === 'run' || G.mode === 'loading'))) return;
     c.started = true; clearTimeout(c.helloT); c.runId = d.id;
     G.remoteEx = d.rex || null; G.ex = d.ex || 'h1'; G.dir = d.dir === 'rev' ? 'rev' : 'fwd'; if (d.targetKn) G.targetKn = Number(d.targetKn); G.crewClock = d.clockMs; if (d.wx) G.weather = d.wx; if (d.moon) G.moon = d.moon; if (d.ws != null) { G.windFrom = Number(d.wf) || 0; G.windSpeed = Number(d.ws) || 0; }
+    if (fogOk(d.fog)) applyFog(Number(d.fog));   // sama näkyvyys kuin ruorimiehellä (1.1.2027)
     startRun();
   }
   function onCrewState(d) {
@@ -1654,9 +1656,25 @@
     if (d.log && G.S) d.log.forEach(function (e) { G.S.cmdLog.push(e); });
     var wasP = G.paused; G.frozen = !!d.fr; G.paused = !!d.p; if (wasP !== G.paused && G.mode === 'run') toast(G.paused ? 'Tauko' : 'Jatkuu', 1200);   // navigoijalle ja kouluttajalle näkyvä merkki tauosta
     if (d.sp) applyPeerSpot(d.sp, isKoul() ? 'helm' : null);
+    if (fogOk(d.fg) && Number(d.fg) !== G.fogKm && now - G.fogT > 1500) applyFog(Number(d.fg));   // ruorimiehen näkyvyys on yhteinen; oma tuore muutos saa ensin ehtiä ruorimiehelle
     if (d.hz && now - G.hairioT > 1500 && JSON.stringify(d.hz) !== JSON.stringify(G.hairio)) { G.hairio = d.hz; applyFaults(); koulPanelUi(); }   // ruorimiehen tila on ratkaiseva (myös kesken ajon liityttäessä)
     if (d.gb) { setText($('groundTitle'), d.gb[0]); setText($('groundText'), d.gb[1]); $('groundBanner').hidden = false; }
     else if (!$('groundBanner').hidden) $('groundBanner').hidden = true;
+  }
+  // Näkyvyys (sumu) miehistötilassa, 1.1.2027: aiemmin jokaisella laitteella oli oma arvonsa, joten ruorimies saattoi ajaa sumussa ja navigoija
+  // nähdä selkeän sään. Nyt ruorimiehen arvo on yhteinen: se kulkee ajon alkutiedoissa ('aloita') ja tilaviestissä ('tila'). Navigoijan tai kouluttajan
+  // valikosta tekemä muutos lähetetään ruorimiehelle ('nakyvyys'), joka ottaa sen käyttöön, kirjaa sen lokiin ja välittää kaikille.
+  function fogOk(v) { return v != null && root.Google3D.SETTINGS.fogLevelsKm.indexOf(Number(v)) >= 0; }
+  function applyFog(km) { G.fogKm = km; if (G.view) G.view.setFogKm(km); updateMenuLabels(); }
+  function userFog(km) {
+    applyFog(km); G.fogOma = km; G.fogT = performance.now(); savePrefs();
+    if (isFollower()) { if (G.crew.link) G.crew.link.send('nakyvyys', { km: km }); return; }   // loki kirjataan ruorimiehen laitteella
+    if (G.S && G.mode === 'run') logCustom('nakyvyys', km);
+  }
+  function onFogMsg(d) {   // ruorimies: navigoija tai kouluttaja muutti näkyvyyttä
+    if (!d || !fogOk(d.km) || Number(d.km) === G.fogKm) return;
+    applyFog(Number(d.km));
+    if (G.S && G.mode === 'run') logCustom('nakyvyys', G.fogKm);
   }
   function crewRebase(o) {   // ruorimiehen vapaassa ajossa siirtämä maailman origo (maybeRebase)
     var dx = o[0] - G.origin.e, dy = o[1] - G.origin.n;
@@ -1698,6 +1716,7 @@
     if (m.t === 'hairio') onFaultMsg(m.d);
     else if (m.t === 'merkinta' && G.S && G.mode === 'run' && MARKS[m.d.v]) logCustom('merkinta', m.d.v);
     else if (m.t === 'tauko' && G.mode === 'run' && !!m.d.p !== !!G.paused) togglePause();
+    else if (m.t === 'nakyvyys') onFogMsg(m.d);
   }
   function koulSend(t, d) { if (G.crew.link) G.crew.link.send(t, d); }
   function koulSetFault(k, v, quiet) {

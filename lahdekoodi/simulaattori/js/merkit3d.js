@@ -90,7 +90,7 @@
         var c = kum[i], d = Math.hypot(c.x - x, c.y - y), near = c.near ? d < S.kummeliLahi + S.kummeliHyst : d < S.kummeliLahi;
         if (near === c.near) continue;
         c.near = near;
-        c.mNear.setMatrixAt(c.i, near ? c.A : ZERO); c.mFar.setMatrixAt(c.i, near ? ZERO : c.A);
+        c.mNear.setMatrixAt(c.iN, near ? c.A : ZERO); c.mFar.setMatrixAt(c.iF, near ? ZERO : c.A);
         c.mNear.instanceMatrix.needsUpdate = true; c.mFar.instanceMatrix.needsUpdate = true;
       }
     }
@@ -118,12 +118,17 @@
           var mp = Math.round(gz / S.maanpintaRaja) * S.maanpintaRaja;
           if (a.valoKorkeus && mp > a.valoKorkeus - 2.5) mp = Math.max(0, a.valoKorkeus - 2.5);
           t = Object.create(a); t.maanpinta = mp;
+          t.paivatunnus = root.Paivatunnukset ? root.Paivatunnukset.numerolla(a.numero) : null;   // rakenteen muoto, värit ja mitat Väyläviraston päivätunnuksesta (1.1.2027)
         }
         var it = { turvalaite: t, x: a.x, y: a.y, z: gz };
         var hj = heijastin(t, gz); if (hj) refl.push(hj);
         if (a.tyyppi === 'Linjamerkki') { var f = boardFacing(a, boards); if (f != null) it.suunta = f; }
         else if (a.tyyppi === 'Kummeli') {
-          it.suunta = (Number(a.numero) * 37) % 360;   // toistettava kääntö, jotta kummelit eivät ole identtisiä
+          // Kummelin laji päivätunnuksesta (1.1.2027): kivikasa (kartiomainen tai ei tietoa), lieriö, pylväs tai levy. Levyn etupinta käännetään väylälle
+          // (taulukon suunta = suuntima lähimmälle navigointilinjalle), muut saavat toistettavan käännön, jotta ne eivät ole identtisiä.
+          var km = MM.kummeliMitat(MM._normalisoi(t, MM.ASETUKSET)), ptS = t.paivatunnus ? t.paivatunnus.suunta : null;
+          it.suunta = km.laji === 'levy' && ptS != null ? ptS : (Number(a.numero) * 37) % 360;
+          if (km.laji !== 'kasa') { items.push(it); return; }   // kevyt malli, ei tarkkuustasoja
           var tf = Object.create(t); tf.kaukana = true;
           kumItems.push({ x: a.x, y: a.y, it: it, itFar: { turvalaite: tf, x: a.x, y: a.y, z: gz, suunta: it.suunta } });
           return;
@@ -163,11 +168,14 @@
       var g = MM.luoInstanssit(items, { ylos: 'y', minPx: S.minPx, tulostaLoki: false });
       clearOld();
       kum = [];
-      if (kumItems.length) {
-        var mN = null, mF = null;
-        g.traverse(function (o) { if (o.isInstancedMesh) { if (/^kummeli_kaukana/.test(o.name)) mF = o; else if (/^kummeli/.test(o.name)) mN = o; } });
-        if (mN && mF) kumItems.forEach(function (c, i) { var A = new THREE.Matrix4(); mN.getMatrixAt(i, A); kum.push({ x: c.x, y: c.y, i: i, A: A, mNear: mN, mFar: mF, near: null }); });
-      }
+      // Kivikasakummelin lähi- ja kaukomalli: luoInstanssit merkitsee jokaiseen kohteeseen sen instanssiverkon ja indeksin (_verkko, _indeksi).
+      // Aiemmin verkot haettiin nimellä ja indeksinä käytettiin luettelon järjestystä, mikä toimi vain yhdellä kummeliryhmällä.
+      kumItems.forEach(function (c) {
+        var mN = c.it._verkko, mF = c.itFar._verkko;
+        if (!mN || !mF) return;
+        var A = new THREE.Matrix4(); mN.getMatrixAt(c.it._indeksi, A);
+        kum.push({ x: c.x, y: c.y, iN: c.it._indeksi, iF: c.itFar._indeksi, A: A, mNear: mN, mFar: mF, near: null });
+      });
       holder.add(g);
       stats = g.userData.tilasto;
       if (kum.length) stats.kohteita -= kum.length;   // kummelit on listattu kahdesti (lähi- ja kaukomalli), mutta piirtyy kummastakin vain toinen
@@ -183,7 +191,7 @@
       if (k === 'viitta') h = (p.valaistu ? Math.max(p.valoKorkeus || 2.5, (p.jaaviitta ? 3.6 : 2.0) + 0.15) - 0.15 : (p.jaaviitta ? 3.6 : 2.0)) - 0.25;
       else if (k === 'poiju') h = (p.valaistu ? Math.max(p.valoKorkeus || 3.2, 2.4) - 0.15 : 3.0) - 0.25;
       else if (k === 'reunamerkki') h = Math.max((p.valaistu ? (p.valoKorkeus || 4.5) - p.maanpinta + 0.9 : 4.0), 3.0) - 0.25 + (p.maanpinta || 0);
-      else if (k === 'kummeli') { if (t.kaukana) return null; h = 1.95 + (p.maanpinta || 0); }
+      else if (k === 'kummeli') { if (t.kaukana) return null; h = MM.kummeliMitat(p).heijZ + (p.maanpinta || 0); }   // heijastinlevyjen korkeus mallin mukaan (kivikasa 1,95 m x korkeuden skaala, muut huippu + 0,34 m)
       else return null;
       return { x: t.x, y: t.y, z: (k === 'viitta' || k === 'poiju' ? 0 : gz - (p.maanpinta || 0)) + h, rgb: k === 'kummeli' ? HEIJ_RGB.w : HEIJ_RGB[HEIJ_NL[p.nl] || 'w'], tyyppi: k };
     }

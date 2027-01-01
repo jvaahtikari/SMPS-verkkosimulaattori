@@ -17,6 +17,11 @@
  * piirtokutsu ja luoInstanssit piirtää kaikki samanlaiset merkit yhdellä kutsulla. Viitoissa ja poijuissa ei ole
  * huippumerkkejä (tilaajan kanta). Huippumerkit ovat vain reunamerkeissä.
  *
+ * Vaihe 1.1.2027: kummelin ja loiston rakenne tulee Väyläviraston päivätunnuksesta (turvalaitteen kenttä paivatunnus, taulukko paivatunnukset.js):
+ * kummeli on muodon mukaan kivikasa (kartiomainen), lieriö, pylväs tai valkoinen levy jaloilla (suorakaide, neliö, kolmio), ja korkeus ja leveys ovat aineistosta.
+ * Loisto on loistokoju, kartio tai pylväs. Mustalahdella (Särkänniemen kärki, punavalkoruutuinen kartio ja masto) ja Siilinkarilla on oma mallinsa.
+ * Ilman päivätunnusta mallit ovat entiset.
+ *
  * Lähteet, mitat ja oletukset on kirjattu tiedostoon MERKIT.md. */
 (function (root) {
   'use strict';
@@ -24,7 +29,7 @@
   if (!THREE && typeof require === 'function') { try { THREE = require('./lib/three.min.js'); } catch (e) { THREE = null; } }
   if (!THREE) throw new Error('Merimerkit3D tarvitsee three.js r128:n (THREE).');
 
-  var VERSIO = '1.0 (25.10.2026)';
+  var VERSIO = '1.1 (1.1.2027)';
 
   // ---------- värit (samat kuin Reittikartan symbols.js, EC-taulukko) ----------
   var VARI_HEX = { r: '#e2211c', g: '#13a04a', y: '#f2c311', b: '#111111', w: '#ffffff', sini: '#1f5fbf' };
@@ -169,6 +174,23 @@
           img.src = 'data:image/svg+xml;base64,' + root.btoa(unescape(encodeURIComponent(svg)));
         } catch (e) { /* oma kuvio jää voimaan */ }
       }
+    }
+    return i;
+  }
+
+  // Kummelin tunnuskirjain (esim. J) mustana valkoisella pohjalla omassa atlasruudussaan
+  function kirjainSlotti(ch) {
+    var avain = 'kirjain|' + ch;
+    if (atlas.slotit[avain] !== undefined) return atlas.slotit[avain];
+    atlasAlusta();
+    var i = atlas.seuraava < SOLUJA * SOLUJA ? atlas.seuraava++ : SOLUJA * SOLUJA - 1;
+    atlas.slotit[avain] = i;
+    if (atlas.ctx) {
+      var s = slotUV(i), g = atlas.ctx;
+      g.save(); g.fillStyle = '#ffffff'; g.fillRect(s.x, s.y, SOLU, SOLU);
+      g.fillStyle = '#111111'; g.font = 'bold ' + (ch.length > 1 ? 34 : 52) + 'px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(ch, s.x + SOLU / 2, s.y + SOLU / 2 + 3); g.restore();
+      atlas.tex.needsUpdate = true;
     }
     return i;
   }
@@ -349,6 +371,18 @@
     });
     var bc = o.takaVari || V_.harmaa;
     this.nelio(V(-s0, z0, -off, nb, bc), V(s0, z0, -off, nb, bc), V(s0, z1, -off, nb, bc), V(-s0, z1, -off, nb, bc));
+    this.fw = fw0;
+  };
+
+  // Litteä monikulmiolevy pystytasossa y = 0 (etupinnan normaali +y): kärjet [[x, z], ...] kuperana monikulmiona, molemmat puolet, paksuus t.
+  Rak.prototype.levy = function (pts, t, col) {
+    var s0 = 0, self = this, fw0 = this.fw; pts.forEach(function (q) { s0 = Math.max(s0, Math.abs(q[0])); }); s0 = s0 || 1; this.fw = s0;
+    function K(q, y, n) { return { p: [q[0], y, q[1]], n: n, c: col, lx: q[0] / s0, ly: 0, r0: s0 }; }
+    function kolmio(a, b, c, y, n) {
+      var cr = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]);   // ristitulon (b - a) x (c - a) y-komponentti
+      if ((cr > 0) === (n[1] > 0)) self.tri(K(a, y, n), K(b, y, n), K(c, y, n)); else self.tri(K(a, y, n), K(c, y, n), K(b, y, n));
+    }
+    for (var i = 1; i < pts.length - 1; i++) { kolmio(pts[0], pts[i], pts[i + 1], t / 2, [0, 1, 0]); kolmio(pts[0], pts[i], pts[i + 1], -t / 2, [0, -1, 0]); }
     this.fw = fw0;
   };
 
@@ -626,16 +660,222 @@
     return { malli: 'varamalli', korkeus: 3.0, halkaisija: 0.36, huippumerkki: false, valoZ: null, osat: ['neutraali harmaa pylväs'] };
   }
 
+  // ---------- päivätunnus (Väyläviraston taulukko paivatunnukset.js, turvalaitteen kenttä paivatunnus) ----------
+  // p.pt = { muoto, varit, kuvio, korkeus, leveys, maasta, vedesta, tunnus } tai null. Muodot: kartio, lierio, pyorea, pylvas, sukkula, koju, muu
+  // sekä litteät levyt suorakaide, nelio, kolmio, salmiakki ja suunnikas. Aineiston muotoluettelossa on sekä kappaleita (kartiomainen, lieriömäinen)
+  // että tasokuvioita (suorakaide, neliömäinen, kolmiomainen): tasokuviot on tulkittu levyiksi, kuten linjatauluissa.
+  var PT_LEVY = { suorakaide: 1, nelio: 1, kolmio: 1, salmiakki: 1, suunnikas: 1 };
+  function ptVari(k, kivi) { return k === 'harmaa' ? V.harmaa : (k === 'w' && kivi ? V.kiviValk : (V[k] || V.w)); }
+  function pyor(v, d) { var k = Math.pow(10, d === undefined ? 2 : d); return Math.round(v * k) / k; }
+  function ptNormalisoi(pt) {
+    if (!pt || typeof pt !== 'object' || !pt.muoto) return null;
+    var n = function (x) { var v = numero(x); return v !== null && v > 0 ? v : null; };
+    return { muoto: String(pt.muoto), varit: Array.isArray(pt.varit) && pt.varit.length ? pt.varit.map(String) : ['w'], kuvio: pt.kuvio || 'yksi',
+      korkeus: n(pt.korkeus), leveys: n(pt.leveys), maasta: n(pt.maasta), vedesta: n(pt.vedesta), tunnus: pt.tunnus ? String(pt.tunnus).slice(0, 2) : null };
+  }
+  // Kummelin mitat päivätunnuksesta: { laji: 'kasa' | 'lierio' | 'pylvas' | 'levy', H = huipun korkeus maasta, w = leveys, h = levyn korkeus,
+  // skaala = [vaaka, pysty] kivikasan perusmallille tai null, heijZ = heijastinlevyjen keskikohdan korkeus maasta }.
+  // H: aineiston huipun korkeus maasta. Jos sitä ei ole: huipun korkeus vedestä miinus maanpinta, sitten päivätunnuksen oma korkeus, viimeiseksi oletus.
+  // Kivikasan leveys pysyy perusmallin 2,9 metrissä, ellei aineistossa ole leveyttä. Lieriön leveys on oletus (0,6 x korkeus, 1,0-1,8 m), koska
+  // aineistossa sitä ei ole. Levyn oletusleveys 1,5 m on aineiston yleisin arvo.
+  var KASA_H = 1.75, KASA_W = 2.9;
+  function kummeliMitat(p) {
+    var pt = p.pt;
+    if (!pt) return { laji: 'kasa', H: KASA_H, w: KASA_W, h: null, skaala: null, heijZ: 1.95 };
+    var m = pt.muoto, laji = PT_LEVY[m] ? 'levy' : (m === 'lierio' || m === 'pyorea' ? 'lierio' : (m === 'pylvas' || m === 'sukkula' ? 'pylvas' : 'kasa'));
+    var H = pt.maasta;
+    if (!H && pt.vedesta) { H = pt.vedesta - (p.maanpinta || 0); if (!(H >= 1.0)) H = null; }
+    if (!H && pt.korkeus) H = pt.korkeus + (laji === 'levy' ? 0.5 : 0);
+    if (laji === 'kasa') {
+      var sz = pyor((H || KASA_H) / KASA_H), sxy = pt.leveys ? pyor(pt.leveys / KASA_W) : 1;
+      return { laji: 'kasa', H: sz * KASA_H, w: sxy * KASA_W, h: null, skaala: (sz === 1 && sxy === 1) ? null : [sxy, sz], heijZ: 1.95 * sz };
+    }
+    H = pyor(H || 2.5);   // 2,5 m = aineiston mediaani
+    var w, h = null;
+    if (laji === 'lierio') w = pt.leveys || Math.max(1.0, Math.min(1.8, 0.6 * H));
+    else if (laji === 'pylvas') w = pt.leveys || (m === 'sukkula' ? 0.8 : 0.4);
+    else {
+      var nelio = m === 'nelio' || m === 'salmiakki';
+      h = pt.korkeus; w = pt.leveys;
+      if (h && h > H) H = h;
+      if (!w) w = nelio ? (h || Math.max(1.0, Math.min(1.5, H - 0.3))) : 1.5;
+      if (!h) h = nelio ? Math.min(w, H) : Math.max(1.0, H - 0.5);
+      h = pyor(Math.min(h, H));
+    }
+    return { laji: laji, H: H, w: pyor(w), h: h, skaala: null, heijZ: H + 0.34 };
+  }
+  // heijastinlevyt: kaksi ristikkäistä levyä lyhyellä tolpalla, tolpan juuri korkeudella z (samat mitat kuin kivikasan päällä)
+  function heijastinLevyt(B, z) {
+    B.laatikko(0, 0, z, 0.05, 0.05, 0.3, 0, V.tummaHarmaa);
+    B.heij = 1;
+    B.laatikko(0, 0, z + 0.22, 0.42, 0.03, 0.34, 0, V.heijastinHopea);
+    B.laatikko(0, 0, z + 0.22, 0.03, 0.42, 0.34, 0, V.heijastinHopea);
+    B.heij = 0;
+  }
+  // Pyörähdysrunko päivätunnuksen värityksellä: yksi väri, vaakavyöt ylhäältä lukien (vaaka, ylaala), pystyraidat (pysty) tai ruudut.
+  function kuvioRunko(B, z0, z1, r0, r1, seg, pt, kivi, kannet) {
+    var vr = pt.varit.map(function (k) { return ptVari(k, kivi); }), n = vr.length, ku = pt.kuvio, rivit = 1;
+    if (n > 1 && (ku === 'vaaka' || ku === 'ylaala' || ku === 'suorakaide_kolmio')) rivit = n;
+    else if (n > 1 && ku === 'ruudut') rivit = Math.max(2, Math.round((z1 - z0) / Math.max(0.6, Math.PI * (r0 + r1) / seg * 2)));
+    for (var j = 0; j < rivit; j++) {
+      var a0 = j / rivit, a1 = (j + 1) / rivit, yl = rivit - 1 - j, vari;   // yl = vyön järjestysnumero ylhäältä
+      if (rivit === 1) vari = n > 1 && ku === 'pysty' ? function (i) { return vr[Math.floor(i * n * 2 / seg) % n]; } : vr[0];
+      else if (ku === 'ruudut') vari = (function (jj) { return function (i) { return vr[(Math.floor(i * 2 * n / seg) + jj) % n]; }; })(j);
+      else vari = vr[yl % n];
+      B.rengas({ z0: z0 + (z1 - z0) * a0, z1: z0 + (z1 - z0) * a1, r0: r0 + (r1 - r0) * a0, r1: r0 + (r1 - r0) * a1, seg: seg, vari: vari, alakansi: !!kannet && j === 0, ylakansi: !!kannet && j === rivit - 1 });
+    }
+  }
+  // Kummeli lieriönä (aineiston muodot lieriömäinen ja pyöreä): valkoinen, hieman ylöspäin kapeneva lieriö ja heijastinlevyt
+  function malliKummeliLierio(B, p, a, km) {
+    var H = km.H, r = km.w / 2;
+    B.minPx = a.minPx;
+    kuvioRunko(B, 0, H, r, r * 0.94, 14, p.pt, true, true);
+    heijastinLevyt(B, H - 0.05);
+    B.minPx = 0;
+    return { malli: 'kummeli_lierio', korkeus: H + 0.51, halkaisija: 2 * r, huippumerkki: false, valoZ: null, osat: ['valkoinen lieriö ' + fmtLuku(2 * r) + ' x ' + fmtLuku(H) + ' m', 'heijastinlevyt'] };
+  }
+  // Kummeli pylväänä (pylväsmäinen) tai sukkulana (keskeltä paksuin)
+  function malliKummeliPylvas(B, p, a, km) {
+    var H = km.H, r = km.w / 2, suk = p.pt.muoto === 'sukkula', c = ptVari(p.pt.varit[0], false);
+    B.minPx = a.minPx;
+    if (suk) {
+      B.rengas({ z0: 0, z1: H / 2, r0: r * 0.45, r1: r, seg: 10, vari: c, alakansi: true });
+      B.rengas({ z0: H / 2, z1: H, r0: r, r1: r * 0.45, seg: 10, vari: c, ylakansi: true });
+    } else kuvioRunko(B, 0, H, r, r, 10, p.pt, false, true);
+    heijastinLevyt(B, H - 0.05);
+    B.minPx = 0;
+    return { malli: 'kummeli_' + (suk ? 'sukkula' : 'pylvas'), korkeus: H + 0.51, halkaisija: 2 * r, huippumerkki: false, valoZ: null, osat: [(suk ? 'sukkula ' : 'pylväs ') + fmtLuku(2 * r) + ' x ' + fmtLuku(H) + ' m', 'heijastinlevyt'] };
+  }
+  // Kummeli levynä (suorakaide, neliö, suunnikas, kolmio, neliö kärjellään): maalattu levy jaloilla, etupinta +y (instanssin suunta kääntää sen väylälle).
+  // Tunnuskirjain (esim. J) on etupinnan yläosassa.
+  function malliKummeliLevy(B, p, a, km) {
+    var pt = p.pt, w = km.w, h = km.h, H = km.H, z0 = H - h, m = pt.muoto, t = 0.04;
+    var vr = pt.varit.map(function (k) { return ptVari(k, false); }), n = vr.length, ku = pt.kuvio;
+    var kulma = m === 'kolmio' || m === 'salmiakki';
+    B.minPx = a.minPx;
+    var jx = kulma ? [0] : [-Math.max(0.15, w / 2 - 0.2), Math.max(0.15, w / 2 - 0.2)];
+    jx.forEach(function (x) { B.laatikko(x, -0.11, 0, 0.1, 0.1, Math.max(0.3, H - 0.25), 0, V.harmaa); });
+    function kaksipuolinen(zA, hh, pal) {
+      B.taulu({ cx: 0, cy: 0, z0: zA, w: w, h: hh, suunta: 0, vari: pal, takaVari: pal[0][1], paksuus: t });
+      if (pal.length > 1) B.taulu({ cx: 0, cy: -2 * t, z0: zA, w: w, h: hh, suunta: 180, vari: pal.slice().reverse(), takaVari: pal[0][1], paksuus: t });
+    }
+    if (m === 'kolmio') B.levy([[-w / 2, z0], [w / 2, z0], [0, H]], 2 * t, vr[0]);
+    else if (m === 'salmiakki') B.levy([[0, z0], [w / 2, z0 + h / 2], [0, H], [-w / 2, z0 + h / 2]], 2 * t, vr[0]);
+    else if (n > 1 && ku === 'pysty') kaksipuolinen(z0, h, vr.map(function (c) { return [1 / n, c]; }));
+    else if (n > 1 && (ku === 'ylaala' || ku === 'vaaka' || ku === 'suorakaide_kolmio')) { for (var j = 0; j < n; j++) kaksipuolinen(H - (j + 1) * h / n, h / n, [[1, vr[j]]]); }
+    else kaksipuolinen(z0, h, [[1, vr[0]]]);
+    if (pt.tunnus && !kulma) {
+      var wl = Math.min(w * 0.8, h * 0.45);
+      B.taulu({ cx: 0, cy: t, z0: z0 + h * 0.62 - wl / 2, w: wl, h: wl, suunta: 0, vari: [[1, V.w]], uv: slotUV(kirjainSlotti(pt.tunnus)), takaVari: vr[0], paksuus: 0.012 });
+    }
+    heijastinLevyt(B, H - 0.05);
+    B.minPx = 0;
+    return { malli: 'kummeli_levy_' + m, korkeus: H + 0.51, halkaisija: w, huippumerkki: false, valoZ: null,
+      osat: ['levy ' + fmtLuku(w) + ' x ' + fmtLuku(h) + ' m, yläreuna ' + fmtLuku(H) + ' m maasta', 'jalat', 'heijastinlevyt'].concat(pt.tunnus ? ['tunnus ' + pt.tunnus] : []) };
+  }
+  function malliKummeliValinta(B, p, a) {
+    var km = kummeliMitat(p);
+    if (km.laji === 'lierio') return malliKummeliLierio(B, p, a, km);
+    if (km.laji === 'pylvas') return malliKummeliPylvas(B, p, a, km);
+    if (km.laji === 'levy') return malliKummeliLevy(B, p, a, km);
+    return malliKummeli(B, p, a);   // kivikasa: korkeus ja leveys tulevat instanssin skaalasta (km.skaala), geometria on yhteinen
+  }
+
+  // ---------- loistojen rakenteet päivätunnuksen mukaan ----------
+  function valonKorkeus(p, oletus, min) { return Math.max((p.valoKorkeus || oletus) - p.maanpinta, min); }   // valon korkeus mallin juuresta
+  function loistoLyhty(B, z, r) {
+    B.valo = 1; B.rengas({ z0: z - 0.3, z1: z + 0.3, r0: r, r1: r, seg: 10, vari: V.lasi }); B.valo = 0;
+    B.rengas({ z0: z + 0.3, z1: z + 0.3 + Math.max(0.2, r * 0.9), r0: r + 0.05, r1: 0, seg: 10, vari: V.tummaHarmaa, alakansi: true });
+  }
+  // Mustalahti (Särkänniemen kärki, turvalaite 29183): punavalkoruutuinen kartio maassa ja sen huipulla ohut punavalkoinen masto, jonka päässä valo.
+  // Lähteet: Väyläviraston päivätunnus (kartiomainen, punainen/valkoinen, ruudut, korkeus 5,3 m, leveys 2,0 m, huippu 9,2 m maasta ja 11,5 m vedestä)
+  // ja tilaajan osoittama Google Street View -kuva Näsinpuistosta (lokakuu 2012). Kuvassa kartiossa on kaksi ruuturiviä ja punainen kärkiosa, ja ruudut
+  // vaihtuvat kartion itä- ja länsipuoliskon välillä: idässä alarivi on punainen ja ylärivi valkoinen, lännessä päinvastoin. Sama näkyy Googlen
+  // 3D-ilmakuvassa idästä katsottuna. Kuva on vuodelta 2012, joten maalaus on voinut muuttua.
+  function malliMustalahti(B, p, a) {
+    var pt = p.pt || {}, Ht = valonKorkeus(p, 11.5, 5.0), hk = Math.min(pt.korkeus || 5.3, Ht - 1.0), r0 = (pt.leveys || 2.0) / 2;
+    var zA = 0.39 * hk, zB = 0.81 * hk, rA = r0 * (1 - 0.38 * 0.39 / 0.81), rB = r0 * 0.62, rM = 0.07, seg = 16, kierto = 12 * Math.PI / 180;
+    function ita(i) { return Math.cos((i + 0.5) / seg * Math.PI * 2 - kierto) > 0; }   // segmentti kartion itäpuoliskolla (jakotaso noin suunnassa 348-168 astetta)
+    B.minPx = a.minPx;
+    B.rengas({ z0: 0, z1: zA, r0: r0, r1: rA, seg: seg, vari: function (i) { return ita(i) ? V.r : V.w; }, alakansi: true });
+    B.rengas({ z0: zA, z1: zB, r0: rA, r1: rB, seg: seg, vari: function (i) { return ita(i) ? V.w : V.r; } });
+    B.rengas({ z0: zB, z1: hk, r0: rB, r1: rM, seg: seg, vari: V.r });
+    // masto kartion huipulta valoon, punavalkoiset vyöt noin puolen metrin välein
+    var zM = Ht - 0.2, n = Math.max(2, Math.round((zM - hk) / 0.5));
+    for (var j = 0; j < n; j++) B.rengas({ z0: hk + (zM - hk) * j / n, z1: hk + (zM - hk) * (j + 1) / n, r0: rM, r1: rM, seg: 8, vari: j % 2 ? V.w : V.r });
+    B.valo = 1; B.rengas({ z0: zM, z1: Ht + 0.2, r0: 0.13, r1: 0.13, seg: 8, vari: V.lasi, alakansi: true, ylakansi: true }); B.valo = 0;
+    B.minPx = 0;
+    return { malli: 'apuloisto_mustalahti', korkeus: Ht + 0.2, halkaisija: 2 * r0, huippumerkki: false, valoZ: Ht,
+      osat: ['punavalkoruutuinen kartio ' + fmtLuku(2 * r0) + ' x ' + fmtLuku(hk) + ' m (kaksi ruuturiviä, punainen kärki)', 'punavalkoinen masto ' + fmtLuku(zM - hk) + ' m', 'valolaite (valon korkeus ' + Ht.toFixed(1) + ' m mallin juuresta)'] };
+  }
+  // Loistokoju: pieni koppi, jonka seinissä on valoaukko valon korkeudella. Kopin korkeus päivätunnuksesta (huippu maasta), muuten 3,0 m.
+  // Jos valo on kopin omaa korkeutta ylempänä, koppi seisoo jalustalla.
+  function malliLoistokoju(B, p, a, laji) {
+    var pt = p.pt, Ht = valonKorkeus(p, 5.0, 2.5), Hk = pt.maasta || 3.0, w = pt.leveys || Math.max(1.6, Math.min(2.4, 0.62 * Hk));
+    var zTop = Math.max(Hk, Ht + 0.45), zAla = zTop - Hk, vr = pt.varit.map(function (k) { return ptVari(k, false); });
+    var kaksi = vr.length > 1 && (pt.kuvio === 'ylaala' || pt.kuvio === 'vaaka');
+    B.minPx = a.minPx;
+    if (zAla > 0.05) B.prisma(0, 0, 0, zAla, w * 0.8, w * 0.8, 0, V.harmaa);
+    if (kaksi) { var zm = zAla + Hk / 2; B.prisma(0, 0, zAla, zm, w, w, 0, vr[1]); B.prisma(0, 0, zm, zTop, w, w, 0, vr[0]); }
+    else B.prisma(0, 0, zAla, zTop, w, w, 0, vr[0]);
+    B.pyramidi(0, 0, zTop, w * 1.12, 0.3 * w, 0, V.tummaHarmaa);
+    B.valo = 1;
+    [0, 90, 180, 270].forEach(function (s) {
+      var th = s * Math.PI / 180;
+      B.taulu({ cx: Math.sin(th) * w / 2, cy: Math.cos(th) * w / 2, z0: Ht - 0.25, w: w * 0.5, h: 0.5, suunta: s, vari: [[1, V.lasi]], takaVari: V.lasi, paksuus: 0.02 });
+    });
+    B.valo = 0; B.minPx = 0;
+    return { malli: laji + '_koju', korkeus: zTop + 0.3 * w, halkaisija: w, huippumerkki: false, valoZ: Ht,
+      osat: [(kaksi ? 'kaksivärinen' : 'valkoinen') + ' loistokoju ' + fmtLuku(w) + ' x ' + fmtLuku(Hk) + ' m', 'valoaukot (valon korkeus ' + Ht.toFixed(1) + ' m mallin juuresta)', 'katto'].concat(zAla > 0.05 ? ['jalusta ' + fmtLuku(zAla) + ' m'] : []) };
+  }
+  // Kartiomainen loisto: kartio seisoo maassa (aineiston korkeus ja leveys, muuten koko korkeus) ja valo on huipulla. Jos kartio on valoa matalampi,
+  // sen huipulta nousee ohut masto valoon asti, kuten Mustalahden loistossa.
+  function malliLoistoKartio(B, p, a, laji) {
+    var pt = p.pt, Ht = valonKorkeus(p, 5.0, 2.5), zT = Ht - 0.3, hk = pt.korkeus ? Math.min(pt.korkeus, zT) : zT;
+    var w = pt.leveys || Math.max(1.2, Math.min(3.0, 0.45 * hk)), masto = zT - hk > 0.05;
+    B.minPx = a.minPx;
+    kuvioRunko(B, 0, hk, w / 2, masto ? 0.07 : 0.16, 12, pt, true, true);
+    if (masto) B.rengas({ z0: hk, z1: zT, r0: 0.07, r1: 0.07, seg: 8, vari: V.harmaa });
+    loistoLyhty(B, Ht, 0.16);
+    B.minPx = 0;
+    return { malli: laji + '_kartio', korkeus: Ht + 0.6, halkaisija: w, huippumerkki: false, valoZ: Ht, osat: ['kartio ' + fmtLuku(w) + ' x ' + fmtLuku(hk) + ' m', 'lyhty huipulla'].concat(masto ? ['masto ' + fmtLuku(zT - hk) + ' m'] : []) };
+  }
+  // Pylväsmäinen loisto (satamien apuloistot): ohut pylväs ja valolaite huipulla
+  function malliLoistoPylvas(B, p, a, laji) {
+    var Ht = valonKorkeus(p, 4.0, 2.5), c = ptVari(p.pt.varit[0], false);
+    B.minPx = a.minPx;
+    B.rengas({ z0: 0, z1: Ht - 0.2, r0: 0.09, r1: 0.09, seg: 8, vari: c, alakansi: true });
+    B.valo = 1; B.rengas({ z0: Ht - 0.2, z1: Ht + 0.2, r0: 0.13, r1: 0.13, seg: 8, vari: V.lasi, alakansi: true, ylakansi: true }); B.valo = 0;
+    B.minPx = 0;
+    return { malli: laji + '_pylvas', korkeus: Ht + 0.2, halkaisija: 0.26, huippumerkki: false, valoZ: Ht, osat: ['pylväs', 'valolaite (valon korkeus ' + Ht.toFixed(1) + ' m mallin juuresta)'] };
+  }
+  function onMustalahti(p) { return p.tyyppiAvain === 'apuloisto' && (p.numero === '29183' || p.nimiAvain === 'mustalahti'); }
+  function loistoMalli(p) {   // mallin tunnus geometriavälimuistin avaimeen
+    if (p.tyyppiAvain === 'apuloisto' && p.nimiAvain === 'siilinkari') return 'siilinkari';
+    if (onMustalahti(p)) return 'mustalahti';
+    var m = p.pt ? p.pt.muoto : null;
+    return m === 'koju' || m === 'kartio' || m === 'pylvas' ? m : 'torni';
+  }
+  function malliLoistoValinta(B, p, a, laji) {
+    var m = loistoMalli(p);
+    if (m === 'siilinkari') return malliSiilinkari(B, p, a);
+    if (m === 'mustalahti') return malliMustalahti(B, p, a);
+    if (m === 'koju') return malliLoistokoju(B, p, a, laji);
+    if (m === 'kartio') return malliLoistoKartio(B, p, a, laji);
+    if (m === 'pylvas') return malliLoistoPylvas(B, p, a, laji);
+    return malliLoisto(B, p, a, laji);
+  }
+
   // ---------- tyyppirekisteri ----------
   var LAJIT = {
     viitta: { nl: [1, 2, 3, 4, 5, 6, 7, 8, 9], rak: malliViitta, px: true },
     poiju: { nl: [1, 2, 3, 4, 5, 6, 7, 8, 9], rak: malliPoiju },
     reunamerkki: { nl: [1, 2, 3, 4, 5, 6, 7, 8, 9], rak: malliReunamerkki },
-    kummeli: { rak: malliKummeli },
+    kummeli: { rak: malliKummeliValinta },
     linjamerkki: { rak: malliLinjamerkki },
-    apuloisto: { rak: function (B, p, a) { return p.nimiAvain === 'siilinkari' ? malliSiilinkari(B, p, a) : malliLoisto(B, p, a, 'apuloisto'); } },
-    sektoriloisto: { rak: function (B, p, a) { return malliLoisto(B, p, a, 'sektoriloisto'); } },
-    suuntaloisto: { rak: function (B, p, a) { return malliLoisto(B, p, a, 'suuntaloisto'); } },
+    apuloisto: { rak: function (B, p, a) { return malliLoistoValinta(B, p, a, 'apuloisto'); } },
+    sektoriloisto: { rak: function (B, p, a) { return malliLoistoValinta(B, p, a, 'sektoriloisto'); } },
+    suuntaloisto: { rak: function (B, p, a) { return malliLoistoValinta(B, p, a, 'suuntaloisto'); } },
     majakka: { rak: malliMajakka },
     tunnusmajakka: { rak: malliTunnusmajakka },
     vesiliikennemerkki: { rak: malliKilpi }
@@ -660,7 +900,8 @@
       valon_laji: t.valon_laji || null, nakyvyys: numero(t.valon_nakyvyys), sektorit: Array.isArray(sek) ? sek : null, suunta: suunta, nimi: t.nimi || '', numero: t.numero != null ? String(t.numero) : null,
       maanpinta: numero(t.maanpinta) !== null ? numero(t.maanpinta) : (numero(a.maanpinta) || 0),
       kaukana: t.kaukana === true || a.kummeliKaukana === true,
-      jaaviitta: /jää|jaa/i.test(String(t.alityyppi || '')) || t.jaaviitta === true || a.jaaviitta === true
+      jaaviitta: /jää|jaa/i.test(String(t.alityyppi || '')) || t.jaaviitta === true || a.jaaviitta === true,
+      pt: onKilpi ? null : ptNormalisoi(t.paivatunnus)
     };
     p.nimiAvain = String(p.nimi).trim().toLowerCase();
     if (onKilpi) {
@@ -684,13 +925,21 @@
     if (v.vara) return 'vara';
     var A = v.avain, k = [A];
     if (lajiAvain(A) === 'vesiliikennemerkki') { k.push(p.kilpi.laji, p.kilpi.arvo, p.kilpi.teksti, a.kilpiKoko, a.kilpikuvat); }
-    else {
+    else if (A === 'kummeli') {
+      // kummelin geometria ei riipu maanpinnasta: kivikasa on yksi yhteinen malli (mitat instanssin skaalasta), muut lajit mittojensa mukaan
+      var km = kummeliMitat(p);
+      k.push(km.laji, a.minPx, a.kummeliTunnus);
+      if (km.laji === 'kasa') k.push(p.kaukana ? 'kaukana' : 'lahi');
+      else k.push(km.H, km.w, km.h, p.pt.muoto, p.pt.varit.join(''), p.pt.kuvio, p.pt.tunnus || '');
+    } else {
       if (LAJIT[A].nl) k.push(p.nl);
       k.push(p.valaistu ? 'v' : 'e', p.valoKorkeus, p.maanpinta, a.minPx);
       if (A === 'viitta') k.push(p.jaaviitta ? 'jaa' : '');
-      if (A === 'apuloisto' && p.nimiAvain === 'siilinkari') k.push('siilinkari');
+      if (A === 'apuloisto' || A === 'sektoriloisto' || A === 'suuntaloisto') {
+        var lm = loistoMalli(p); k.push(lm);
+        if (lm === 'koju' || lm === 'kartio' || lm === 'pylvas') k.push(p.pt.varit.join(''), p.pt.kuvio, p.pt.korkeus, p.pt.leveys, p.pt.maasta);
+      }
       if (A === 'linjamerkki') k.push(/ylemp|taka|ylä/i.test(p.nimi) ? 'taka' : 'etu', p.valaistu ? 'valo' : '', a.linjatauluVari);
-      if (A === 'kummeli') k.push(a.kummeliTunnus, p.kaukana ? 'kaukana' : 'lahi');
     }
     return k.join('|');
   }
@@ -722,6 +971,8 @@
     var mesh = new THREE.Mesh(m.geom, annaMateriaali());
     mesh.name = m.meta.malli; mesh.matrixAutoUpdate = true;
     if (p.suunta !== null) mesh.rotation.z = -p.suunta * Math.PI / 180;   // suunta: etupinnan suunta asteina pohjoisesta myötäpäivään
+    var kmS = p.tyyppiAvain === 'kummeli' && !m.v.vara ? kummeliMitat(p).skaala : null;
+    if (kmS) mesh.scale.set(kmS[0], kmS[0], kmS[1]);   // kivikasakummelin korkeus ja leveys aineistosta
     var k = kehys(a); k.add(mesh);
     var root_ = new THREE.Group(); root_.name = 'merkki:' + m.meta.malli; root_.add(k);
     var u = root_.userData;
@@ -736,7 +987,7 @@
   function luoInstanssit(lista, as) {
     var a = asetukset(as), ryhmat = {}, ryhma = new THREE.Group(); ryhma.name = 'merkit_instanssit';
     var k = kehys(a); ryhma.add(k);
-    var mat4 = new THREE.Matrix4(), rot = new THREE.Matrix4(), pos = new THREE.Matrix4();
+    var mat4 = new THREE.Matrix4(), rot = new THREE.Matrix4(), pos = new THREE.Matrix4(), scl = new THREE.Matrix4();
     var tilasto = { kohteita: 0, piirtokutsuja: 0, kolmioita: 0, varamalleja: 0 };
     lista.forEach(function (it) {
       var t = it.turvalaite || it;
@@ -751,7 +1002,10 @@
         pos.makeTranslation(c.it.x || 0, c.it.y || 0, c.it.z || 0);
         mat4.copy(pos);
         if (s !== null) { rot.makeRotationZ(-s * Math.PI / 180); mat4.multiply(rot); }
+        var ks = c.p.tyyppiAvain === 'kummeli' && !r.m.v.vara ? kummeliMitat(c.p).skaala : null;   // kivikasakummelin korkeus ja leveys aineistosta
+        if (ks) { scl.makeScale(ks[0], ks[0], ks[1]); mat4.multiply(scl); }
         im.setMatrixAt(i, mat4);
+        c.it._verkko = im; c.it._indeksi = i;   // kutsuja löytää instanssin (esim. kummelin tarkkuustason vaihto)
       });
       im.instanceMatrix.needsUpdate = true;
       im.userData = { malli: r.m.meta.malli, lukumaara: n, kolmiot: r.m.meta.kolmiot };
@@ -776,10 +1030,16 @@
     [1, 2, 3, 8].forEach(function (nl) { l.push({ id: 'poiju_' + nl, ryhma: 'poijut', nimi: 'Poiju, ' + NL_NIMI[nl], syote: { tyyppi: 'Poiju', alityyppi: 'KELLUVA', navigointilaji: nl, valaistu: 'E' } }); });
     for (var nl = 1; nl <= 9; nl++) l.push({ id: 'reunamerkki_' + nl, ryhma: 'reunamerkit', nimi: 'Reunamerkki, ' + NL_NIMI[nl], syote: { tyyppi: 'Reunamerkki', alityyppi: 'KIINTEÄ', navigointilaji: nl, valaistu: 'E' } });
     l.push({ id: 'kummeli', ryhma: 'maa', nimi: 'Kummeli', syote: { tyyppi: 'Kummeli', alityyppi: 'KIINTEÄ', navigointilaji: 99, valaistu: 'E', maanpinta: 0 } });
+    l.push({ id: 'kummeli_kartio', ryhma: 'maa', nimi: 'Kummeli, kartiomainen 2,3 x 1,5 m (Turri)', syote: { tyyppi: 'Kummeli', navigointilaji: 99, valaistu: 'E', maanpinta: 0, paivatunnus: { muoto: 'kartio', varit: ['w'], kuvio: 'yksi', korkeus: 2.3, leveys: 1.5, maasta: 2.3 } } });
+    l.push({ id: 'kummeli_lierio', ryhma: 'maa', nimi: 'Kummeli, lieriömäinen 2,0 m (Tuulikallio)', syote: { tyyppi: 'Kummeli', navigointilaji: 99, valaistu: 'E', maanpinta: 0, paivatunnus: { muoto: 'lierio', varit: ['w'], kuvio: 'yksi', maasta: 2.0 } } });
+    l.push({ id: 'kummeli_levy', ryhma: 'maa', nimi: 'Kummeli, suorakaide 3,0 x 1,5 m, tunnus J (Jänislahti)', syote: { tyyppi: 'Kummeli', navigointilaji: 99, valaistu: 'E', maanpinta: 0, paivatunnus: { muoto: 'suorakaide', varit: ['w'], kuvio: 'yksi', korkeus: 3.0, leveys: 1.5, maasta: 3.5, tunnus: 'J' } } });
+    l.push({ id: 'kummeli_kolmio', ryhma: 'maa', nimi: 'Kummeli, kolmiomainen 2,0 x 2,0 m (Iso-Lehtinen)', syote: { tyyppi: 'Kummeli', navigointilaji: 99, valaistu: 'E', maanpinta: 0, paivatunnus: { muoto: 'kolmio', varit: ['w'], kuvio: 'yksi', korkeus: 2.0, leveys: 2.0, maasta: 2.8 } } });
+    l.push({ id: 'loistokoju', ryhma: 'maa', nimi: 'Sektoriloisto, loistokoju (Mustasaari)', syote: { tyyppi: 'Sektoriloisto', navigointilaji: 99, valaistu: 'K', nimi: 'Mustasaari', valon_korkeus_vedesta: 5.2, maanpinta: 2.7, valotunnus: 'VQ (2) 3 s', paivatunnus: { muoto: 'koju', varit: ['w'], kuvio: 'yksi', maasta: 3.4, vedesta: 7.0 } } });
+    l.push({ id: 'loisto_pylvas', ryhma: 'maa', nimi: 'Apuloisto, harmaa pylväs (Santalahti)', syote: { tyyppi: 'Apuloisto', navigointilaji: 99, valaistu: 'K', nimi: 'Santalahti', valon_korkeus_vedesta: 6.2, maanpinta: 1.5, valotunnus: 'F', paivatunnus: { muoto: 'pylvas', varit: ['harmaa'], kuvio: 'yksi', maasta: 4.65, vedesta: 6.18 } } });
     l.push({ id: 'linjamerkki_etu', ryhma: 'maa', nimi: 'Linjataulu, alempi (etu)', syote: { tyyppi: 'Linjamerkki', navigointilaji: 99, valaistu: 'E', nimi: 'Säynätsaari alempi' } });
     l.push({ id: 'linjamerkki_taka', ryhma: 'maa', nimi: 'Linjataulu, ylempi (taka)', syote: { tyyppi: 'Linjamerkki', navigointilaji: 99, valaistu: 'E', nimi: 'Säynätsaari ylempi' } });
     l.push({ id: 'apuloisto_3', ryhma: 'maa', nimi: 'Apuloisto 3 m (Solkiankari)', syote: { tyyppi: 'Apuloisto', navigointilaji: 99, valaistu: 'K', nimi: 'Solkiankari', valon_korkeus_vedesta: 3, valotunnus: 'Q', sektorit: '[{"alku":92,"loppu":215,"vari":"v"}]' } });
-    l.push({ id: 'apuloisto_11', ryhma: 'maa', nimi: 'Apuloisto 11,5 m (Mustalahti)', syote: { tyyppi: 'Apuloisto', navigointilaji: 99, valaistu: 'K', nimi: 'Mustalahti', valon_korkeus_vedesta: 11.5, valotunnus: 'F', sektorit: '[{"alku":0,"loppu":360,"vari":"p"}]' } });
+    l.push({ id: 'apuloisto_11', ryhma: 'maa', nimi: 'Apuloisto 11,5 m (Mustalahti, Särkänniemen kärki)', syote: { tyyppi: 'Apuloisto', navigointilaji: 99, valaistu: 'K', nimi: 'Mustalahti', numero: '29183', maanpinta: 2.25, valon_korkeus_vedesta: 11.5, valotunnus: 'F', sektorit: '[{"alku":0,"loppu":360,"vari":"p"}]' } });
     l.push({ id: 'siilinkari', ryhma: 'maa', nimi: 'Siilinkari (apuloisto)', syote: { tyyppi: 'Apuloisto', navigointilaji: 99, valaistu: 'K', nimi: 'Siilinkari', numero: '28843', valon_korkeus_vedesta: 6.5, valotunnus: 'VQ (5) 6 s', sektorit: '[{"alku":0,"loppu":360,"vari":"k"}]' } });
     l.push({ id: 'sektoriloisto', ryhma: 'maa', nimi: 'Sektoriloisto (Rypynniemi)', syote: { tyyppi: 'Sektoriloisto', navigointilaji: 99, valaistu: 'K', nimi: 'Rypynniemi', valon_korkeus_vedesta: 7.9, valotunnus: 'VQ (2) 3 s', sektorit: '[{"alku":128,"loppu":142,"vari":"vi"},{"alku":142,"loppu":149,"vari":"v"},{"alku":149,"loppu":195,"vari":"p"},{"alku":195,"loppu":215,"vari":"v"}]' } });
     l.push({ id: 'suuntaloisto', ryhma: 'maa', nimi: 'Suuntaloisto', syote: { tyyppi: 'Suuntaloisto', navigointilaji: 99, valaistu: 'K', valon_korkeus_vedesta: 9, valotunnus: 'Iso 4 s', sektorit: '[{"alku":0,"loppu":10,"vari":"v"}]' } });
@@ -798,7 +1058,7 @@
     loki: loki, tyhjennaLoki: function () { loki.length = 0; lokiAvaimet = {}; },
     materiaali: annaMateriaali, atlas: function () { return atlas; }, KILPI: KILPI,
     mallitaulu: function () { return Object.keys(mallit).map(function (k) { return mallit[k].meta; }); },
-    _normalisoi: normalisoi
+    _normalisoi: normalisoi, kummeliMitat: kummeliMitat, loistoMalli: loistoMalli
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Merimerkit3D = api;
 })(typeof window !== 'undefined' ? window : globalThis);
