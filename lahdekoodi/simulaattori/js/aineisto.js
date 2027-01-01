@@ -1,13 +1,16 @@
 /* Simulaattori – aineistopaketin luku (PMTiles, MVT ja Terrain-RGB).
  *
- * Paketin osoite on asetus. Tuotanto-oletus on GitHub Pages, työtilassa paketti tarjoillaan paikallisesti
- * (python3 palvele.py 8140) ja osoite annetaan sivun parametrilla ?aineisto=http://127.0.0.1:8140/.
+ * Paketin osoite ja vektoriruutujen tiedosto tulevat valitun alueen asetuksista (alue.js): Näsijärven paketti on osoitteen juuressa
+ * (nasijarvi.pmtiles) ja Pyhäjärven paketti alihakemistossa pyhajarvi/ (pyhajarvi.pmtiles), muut tiedostot ovat samannimiset. Tuotanto-oletus on
+ * GitHub Pages, työtilassa paketti tarjoillaan paikallisesti (python3 palvele.py 8140) ja osoite annetaan sivun parametrilla ?aineisto=http://127.0.0.1:8140/.
+ * Alue ei vaihdu sivun eliniän aikana (vaihto lataa sivun uudelleen), joten välimuisteissa on aina vain yhden alueen ruutuja.
  * PMTiles-tiedostoja luetaan HTTP Range -pyynnöillä, joten vain tarvittavat ruudut siirtyvät.
  * Kaikki ruudut kulkevat tämän moduulin välimuistin kautta (myös plotterin vektorikerrokset). */
 (function (root) {
   'use strict';
-  var DEFAULT_URL = 'https://jvaahtikari.github.io/reittikartta-aineisto/';
-  var FILES = { vec: 'nasijarvi.pmtiles', dem: 'maasto.pmtiles', tree: 'puusto.pmtiles', surf: 'pinta.pmtiles' };
+  var AL = root.Alue || (typeof require !== 'undefined' ? require('./alue.js') : null), ALUE = AL ? AL.nyt() : null;
+  var DEFAULT_URL = ALUE ? ALUE.aineistoUrl : 'https://jvaahtikari.github.io/reittikartta-aineisto/';   // valitun alueen paketti
+  var FILES = { vec: ALUE ? ALUE.vektoritiedosto : 'nasijarvi.pmtiles', dem: 'maasto.pmtiles', tree: 'puusto.pmtiles', surf: 'pinta.pmtiles' };
   var base = DEFAULT_URL, pms = {}, metaP = null, maamerkitP = null;
   var stats = { requests: 0, bytes: 0, tiles: 0, fail: 0 };
   var rawCache = new Map(), RAW_MAX = 400;

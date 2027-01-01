@@ -4,18 +4,22 @@
  * asetaEBL(aste), asetaVRM(mpk), asetaSade(voimakkuus) ja asetaHairio(kuvaus). Kuvaus, kaikumallin oletukset ja liittäminen
  * simulaattoriin ovat tiedostossa docs/TUTKA.md.
  *
- * Tutka lukee aineistopaketin (PMTiles) itse: maastokuviot, rakennukset ja turvalaitteet vektoriruuduista (nasijarvi.pmtiles),
+ * Tutka lukee aineistopaketin (PMTiles) itse: maastokuviot, rakennukset ja turvalaitteet vektoriruuduista (alueen vektoritiedosto, esim. nasijarvi.pmtiles),
  * maanpinnan korkeuden maasto.pmtiles-tiedostosta ja puuston puusto.pmtiles-tiedostosta. Niistä rakennetaan EPSG:3067-koordinaatistoon
  * kiinnitetty ruudukko (maa- ja vesimaski sekä esteen korkeus järven pinnasta), jota säteet marssitaan. Ruudukon rakennuslogiikka
  * (koordinaattimuunnos, MVT-purku, PMTiles-luku) on kopioitu simulaattorin moduuleista paikka.js, mvt.js ja aineisto.js, jotta
  * tiedosto toimii yksinään. Jos asetuksissa annetaan simulaattorin Aineisto-olio (asetukset.aineisto), ruudut luetaan sen välimuistin kautta.
+ * Paketin osoite, vektoritiedoston nimi ja järven pinnan korkeus tulevat valitun alueen asetuksista (alue.js), kun aluemoduuli on ladattu.
+ * Ilman sitä (tiedosto yksinään) käytetään Näsijärven arvoja.
  *
  * Moduuli toimii selaimessa (window.Tutka) ja Nodessa (module.exports, vain apufunktiot). */
 (function (root) {
   'use strict';
   var RAD = Math.PI / 180, NM = 1852;
-  var DEFAULT_URL = 'https://jvaahtikari.github.io/reittikartta-aineisto/';
-  var LAKE_Z = 95.5;                         // järven pinta, m N2000 (sama kuin simulaattorissa)
+  var ALUE = root.Alue ? root.Alue.nyt() : null;   // valittu alue (alue.js), null kun tutkaa käytetään yksinään
+  var DEFAULT_URL = ALUE ? ALUE.aineistoUrl : 'https://jvaahtikari.github.io/reittikartta-aineisto/';
+  var VEKTORI = ALUE ? ALUE.vektoritiedosto : 'nasijarvi.pmtiles';
+  var LAKE_Z = ALUE ? ALUE.vedenpinta : 95.5;   // järven pinta, m N2000 (sama kuin simulaattorissa, Paikka.LAKE_Z)
   var ALUEET = [0.125, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 6];   // mpk
   var JALJET = [0, 15, 30, 60, 180];         // jäljen kesto, s (0 = pois)
   var OFFSET_K = 1.7, OFFSET_OSUUS = 0.7;    // offset (siirretty keskipiste): oma alus 70 % säteestä keskipisteen alapuolella, eteenpäin näkyy 1,7 × alue
@@ -216,7 +220,7 @@
       };
     }
     base = String(base || DEFAULT_URL); if (!/\/$/.test(base)) base += '/';
-    var FILES = { vec: 'nasijarvi.pmtiles', dem: 'maasto.pmtiles', tree: 'puusto.pmtiles' };
+    var FILES = { vec: VEKTORI, dem: 'maasto.pmtiles', tree: 'puusto.pmtiles' };
     var pms = {}, stats = { requests: 0, bytes: 0, tiles: 0, fail: 0 };
     var rawCache = new Map(), layerCache = new Map(), inflight = new Map(), RAW_MAX = 300, LAYER_MAX = 400, pngCanvas = null;
     function Source(url) { this.url = url; }
@@ -1686,7 +1690,7 @@
       var ci = ((e - ti * TSm) * invC) | 0, cj = ((n - tj * TSm) * invC) | 0, id = cj * TS + ci;
       return { f: t.f[id], h: t.h[id] * 0.1 };
     }
-    // Riippumaton vertailuaineisto: rantaviivan viivageometria (nasijarvi.pmtiles, kerros rantaviiva, z16) EPSG:3067-segmentteinä
+    // Riippumaton vertailuaineisto: rantaviivan viivageometria (alueen vektoritiedosto, kerros rantaviiva, z16) EPSG:3067-segmentteinä
     // pisteen (S.e, S.n) ympäriltä. Ei käytä maskia, joten sillä voi todentaa maskin rantaviivan.
     function rantaviivaSegmentit(r) {
       var z = 16, ll = K.enToLonLat(S.e, S.n), tt = K.lonlatToTile(ll.lon, ll.lat, z);

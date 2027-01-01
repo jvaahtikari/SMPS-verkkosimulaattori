@@ -11,7 +11,7 @@
 (function (root) {
   'use strict';
   var THREE = root.THREE, P = root.Paikka;
-  var LAKE = P.LAKE_Z;
+  var LAKE = P.LAKE_Z;   // valitun alueen järven pinta (alue.js)
   var SETTINGS = { nasinneulaHeightAboveGround: 168, shaftBaseR: 4.6, shaftTopR: 3.3, plateR: 13.5, chimneyBaseR: 4.2, chimneyTopR: 2.5, tampellaBaseR: 3.6, tampellaTopR: 2.0 };
   var C = {
     concrete: [0.74, 0.73, 0.70], deck: [0.66, 0.66, 0.65], glass: [0.18, 0.23, 0.28], roof: [0.80, 0.80, 0.78],

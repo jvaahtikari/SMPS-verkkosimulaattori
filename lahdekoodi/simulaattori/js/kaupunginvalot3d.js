@@ -1,6 +1,6 @@
 /* Simulaattori – kaupungin ja rannan valot yöllä (30.12.2026).
  *
- * Yöllä Näsijärven etelärannalla näkyy Tampereen valomeri: katuvalot, rakennusten valaistut ikkunat ja taivaan hehku kaupungin suunnassa.
+ * Yöllä Näsijärven etelärannalla ja Pyhäjärven pohjoisrannalla näkyy Tampereen valomeri: katuvalot, rakennusten valaistut ikkunat ja taivaan hehku kaupungin suunnassa.
  * Ilman niitä yönäkymä oli pikimusta, jossa näkyivät vain loistot. Valot tehdään z14-ruutujen tie- ja rakennus-kerroksista (sama MVT-aineisto
  * kuin maastossa) aluksen ympäriltä: katuvalo noin 45 m välein teiden varsilla 8 m korkeudella ja 1-2 valaistua ikkunaa noin 65 %:ssa rakennuksista.
  * Pisteet piirretään samanlaisina hehkuvina pistespriteinä kuin loistot (valot3d.js), syvyystesti päällä (mäet ja rakennukset peittävät), ja kirkkaus
@@ -23,9 +23,9 @@
   var ZF = 11, RADIUS_F = 15000, STEP_F = 220, MAX_FAR = 9000;          // kaukovalot
   var KANT_KATU = 4.0, KANT_IKKUNA = 2.0, KANT_KAUKO = 6.0;              // nimelliset kantamat (M, 10 M:n näkyvyydellä)
   var SIGMA10 = 3 / 18520, SIGMA_SELKEA = 0.000139, KIIKARI = 40;        // samat kuin valot3d.js:ssä
-  var VEDENPINTA = 95.5;                                                 // Näsijärven pinta (m N2000), maailman y = korkeus - 95,5
+  var VEDENPINTA = root.Paikka && root.Paikka.LAKE_Z != null ? root.Paikka.LAKE_Z : 95.5;   // valitun alueen järven pinta (m N2000, alue.js), maailman y = korkeus - vedenpinta
   var VALAISTU_TIE = { 12111: 1, 12112: 1, 12121: 1, 12122: 1, 12131: 1, 12132: 1, 12141: 1, 12314: 1 };   // ajotiet sekä kävely- ja pyörätiet; polut, ajopolut ja talvitiet eivät
-  var KESKUSTA = { lon: 23.7610, lat: 61.4978 };   // Tampereen keskusta (Keskustori): taivaan hehkun suunta
+  var KESKUSTA = { lon: 23.7610, lat: 61.4978 };   // Tampereen keskusta (Keskustori): taivaan hehkun suunta. Sama molemmilla alueilla (Näsijärvi ja Pyhäjärvi ovat keskustan eri puolilla).
   var C_LED = [1.0, 0.93, 0.80], C_NA = [1.0, 0.70, 0.36], C_IKK = [1.0, 0.82, 0.56], C_ESTE = [1.0, 0.10, 0.06];
 
   function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; }

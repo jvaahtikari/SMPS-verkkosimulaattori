@@ -12,7 +12,9 @@ Käyttö: python3 loistot_vaylavirasto.py   (tarvitsee verkkoyhteyden osoitteese
 """
 import datetime, json, pathlib, re, urllib.parse, urllib.request
 
-BBOX = '23.30,61.45,24.50,62.25,EPSG:4326'   # Näsijärvi ja Tampere - Virrat -väylä (sama alue kuin aineistopaketin vektoriruudut)
+# Yksi taulukko molemmille alueille (2.1.2027): Näsijärvi ja Tampere - Virrat -väylä (ennen eteläraja 61,45) sekä Pyhäjärvi Lempäälän kanavalle ja Nokialle (eteläraja 61,28).
+# Simulaattori näyttää taulukosta vain valitun alueen järven valot (alue.js, Alue.kuuluu).
+BBOX = '23.30,61.28,24.50,62.25,EPSG:4326'
 URL = 'https://avoinapi.vaylapilvi.fi/vaylatiedot/ows'
 OUT = pathlib.Path(__file__).resolve().parent.parent / 'simulaattori' / 'js' / 'loistot.js'
 

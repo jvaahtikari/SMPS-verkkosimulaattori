@@ -1,6 +1,6 @@
 /* Simulaattori – laiturit, aallonmurtajat ja vesikivet 3D-näkymään (three.js).
  *
- * Lähde on aineistopaketin kerros vesieste (nasijarvi.pmtiles, z16-ruudut). Z16 valitaan, koska harvemmilla zoomeilla pisteet (kivet) on harvennettu pois.
+ * Lähde on aineistopaketin kerros vesieste (alueen vektoriruudut, z16). Z16 valitaan, koska harvemmilla zoomeilla pisteet (kivet) on harvennettu pois.
  * Piirretään alle 1 500 m:n päässä aluksesta:
  *  - laituri_kapea (viiva): 2 m leveä taso, jonka kansi on 0,5 m vedenpinnan yläpuolella ja jonka reunassa on harmaa sivupinta
  *  - laituri_leveä (viiva tai alue): viiva 5 m leveänä tasona, alue sellaisenaan, samalla tavalla kuin kapea

@@ -14,13 +14,14 @@ Käyttö: python3 paivatunnukset_vaylavirasto.py   (tarvitsee verkkoyhteyden oso
 """
 import datetime, json, math, pathlib, urllib.parse, urllib.request
 
-BBOX = '23.30,61.45,24.50,62.25,EPSG:4326'   # sama alue kuin loistot_vaylavirasto.py:ssä
+BBOX = '23.30,61.28,24.50,62.25,EPSG:4326'   # sama alue kuin loistot_vaylavirasto.py:ssä: Näsijärvi ja Pyhäjärvi yhdessä taulukossa (2.1.2027)
 URL = 'https://avoinapi.vaylapilvi.fi/vaylatiedot/ows'
 OUT = pathlib.Path(__file__).resolve().parent.parent / 'simulaattori' / 'js' / 'paivatunnukset.js'
 
 MUOTO = {'Kartiomainen': 'kartio', 'Lieriömäinen': 'lierio', 'Suorakaide': 'suorakaide', 'Neliömäinen': 'nelio', 'Loistokoju': 'koju',
          'Pylväsmäinen': 'pylvas', 'Pyöreä': 'pyorea', 'Kolmiomainen': 'kolmio', 'Neliö kärjellään': 'salmiakki', 'Suunnikas': 'suunnikas',
-         'Sukkulamainen': 'sukkula', 'Tarkemmin määrittelemätön': 'muu'}
+         'Sukkulamainen': 'sukkula', 'Tarkemmin määrittelemätön': 'muu',
+         'Pallomainen': 'muu', 'Tynnyrimäinen': 'muu'}   # ei omaa mallia (2.1.2027, Pyhäjärven ja Mallasveden kummeleita): piirretään kuten määrittelemätön
 VARI = {'Valkoinen': 'w', 'Punainen': 'r', 'Musta': 'b', 'Keltainen': 'y', 'Harmaa': 'harmaa', 'Vihreä': 'g', 'Sininen': 'sini'}
 KUVIO = {'Yksivärinen': 'yksi', 'Ruudut': 'ruudut', 'Pystyraidat': 'pysty', 'Vaakavyöt ylhäältä lukien': 'vaaka', 'Yläosa/alaosa': 'ylaala',
          'Suorakaide/kolmio': 'suorakaide_kolmio'}

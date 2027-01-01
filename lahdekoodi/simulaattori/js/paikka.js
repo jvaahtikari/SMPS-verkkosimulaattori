@@ -7,8 +7,9 @@
  * suunta muunnetaan todelliseksi suunnaksi funktiolla gridToTrue. Aineiston navigointilinjojen tosisuunta on
  * todellinen suunta. Vaiheen 1b siluettikuvien suunnat (piiput 99–104°, Näsinneula 239°) ovat ruutusuuntia.
  *
- * Korkeudet: z = 0 on järven pinta (LAKE_Z m N2000). Vaiheen 1 maastopaketissa järven pinta on 95,5 m
- * (0,5 m:n kvantisointi), vaiheen 1b pintamallin kuvauksessa 95,42 m. Käytetään pakettien yhteistä arvoa 95,5.
+ * Korkeudet: z = 0 on järven pinta (LAKE_Z m N2000). Arvo tulee valitun alueen asetuksista (alue.js, kenttä vedenpinta) ja on kiinteä
+ * koko sivun eliniän: Näsijärvi 95,5 m (vaiheen 1 maastopaketissa järven pinta on 95,5 m 0,5 m:n kvantisoinnilla ja vaiheen 1b pintamallin
+ * kuvauksessa 95,42 m) ja Pyhäjärvi noin 77,2 m. Kun aluemoduulia ei ole ladattu (yksittäiset testisivut), käytetään Näsijärven arvoa.
  *
  * Moduuli toimii selaimessa (window.Paikka) ja Nodessa (module.exports). */
 (function (root) {
@@ -21,7 +22,8 @@
   var al = [n / 2 - 2 * n2 / 3 + 5 * n3 / 16, 13 * n2 / 48 - 3 * n3 / 5, 61 * n3 / 240];
   var be = [n / 2 - 2 * n2 / 3 + 37 * n3 / 96, n2 / 48 + n3 / 15, 17 * n3 / 480];
   var de = [2 * n - 2 * n2 / 3 - 2 * n3, 7 * n2 / 3 - 8 * n3 / 5, 56 * n3 / 15];
-  var LAKE_Z = 95.5;
+  var AL = root.Alue || (typeof require !== 'undefined' ? require('./alue.js') : null);
+  var LAKE_Z = AL ? AL.nyt().vedenpinta : 95.5;
 
   function lonlatToEN(lon, lat) {
     var phi = lat * RAD, dl = lon * RAD - LON0;

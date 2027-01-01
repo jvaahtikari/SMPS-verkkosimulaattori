@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  Simulaattori – Pv417 Repa Näsijärvellä, päivänavigointi
+  Simulaattori – Pv417 Repa Näsijärvellä ja Pyhäjärvellä, navigointi päivällä ja yöllä
   Copyright 2026 Jussi Vaahtikari
   Lisenssi: PolyForm Noncommercial 1.0.0
   https://polyformproject.org/licenses/noncommercial/1.0.0
@@ -439,7 +439,17 @@ input[type=date]{margin-top:8px;min-height:48px;font-size:18px;padding:6px 10px;
   <div class="start-inner">
     <h1>Simulaattori</h1>
     <div class="warn" id="testBadge" hidden><b>Testiversio.</b> Kouluttaja ja puheyhteys ovat kokeiltavana. Tuotantoversio on erikseen.</div>
-    <p class="sub">Pv417 Repa Näsijärvellä. Navigointiharjoitus päivällä ja yöllä, yksin, kahdestaan tai kouluttajan kanssa.</p>
+    <p class="sub" id="subText">Pv417 Repa Näsijärvellä. Navigointiharjoitus päivällä ja yöllä, yksin, kahdestaan tai kouluttajan kanssa.</p>
+
+    <!-- Alue (2.1.2027): Näsijärvi tai Pyhäjärvi. Tekstit tulevat alueiden asetuksista (alue.js), ja vaihto lataa sivun uudelleen. -->
+    <div class="field crew-hide" role="group" aria-labelledby="lblArea">
+      <div class="lbl" id="lblArea">Alue</div>
+      <div class="seg" id="segArea">
+        <button type="button" data-v="nasijarvi" class="on">Näsijärvi<small>Tampereelta Muroleen kanavalle</small></button>
+        <button type="button" data-v="pyhajarvi">Pyhäjärvi<small>Ratinan suvannosta Lempäälän kanavalle</small></button>
+      </div>
+      <div class="hint" id="areaHint">Näsijärvi on mukana Muroleen kanavalle asti ja Pyhäjärvi Ratinan suvannosta Lempäälän kanavalle ja lännessä Nokialle. Alueen vaihto lataa sivun uudelleen.</div>
+    </div>
 
     <div class="field" role="group" aria-labelledby="lblCrew">
       <div class="lbl" id="lblCrew">Miehistö</div>
@@ -458,7 +468,7 @@ input[type=date]{margin-top:8px;min-height:48px;font-size:18px;padding:6px 10px;
         <input type="text" id="crewIn" class="keyin" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Istuntokoodi" aria-label="Istuntokoodi">
         <button type="button" id="crewJoin" class="big primary">Liity</button>
         <div class="hint" id="crewNavSt"></div>
-        <div class="hint" id="crewNavHint">Navigoijalla ovat plotteri ja tutka säätöineen, komennot annetaan ruorimiehelle puheella. Reitti, aika ja ajo tulevat ruorimiehen laitteelta.</div>
+        <div class="hint" id="crewNavHint">Navigoijalla ovat plotteri ja tutka säätöineen, komennot annetaan ruorimiehelle puheella. Alue, reitti, aika ja ajo tulevat ruorimiehen laitteelta.</div>
       </div>
       <!-- puheyhteys (testiversio): ääni kulkee laitteiden välillä suoraan, mikrofonilupa pyydetään liityttäessä -->
       <div id="crewVoiceRow" class="crew-box" hidden>
@@ -472,7 +482,7 @@ input[type=date]{margin-top:8px;min-height:48px;font-size:18px;padding:6px 10px;
       <div class="lbl" id="lblEx">Reitti</div>
       <div class="seg list" id="segEx">
         <button type="button" data-v="h1" class="on">Demoreitti<small>Esimerkkireitti Reittikartasta</small></button>
-        <button type="button" data-v="free">Vapaa ajo<small>Mustalahdesta, ei reittiä</small></button>
+        <button type="button" data-v="free">Vapaa ajo<small id="freeSmall">Mustalahdesta, ei reittiä</small></button>
       </div>
       <div class="hint" id="exInfo"></div>
       <div class="hint" id="routeHint"></div>
@@ -5094,6 +5104,215 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
 </script>
 <script>
+/* Simulaattori – alueet ja veneet (2.1.2027).
+ *
+ * Simulaattorissa on kaksi aluetta, joilla on eri aineistopaketti, eri vedenpinnan korkeus ja eri vene:
+ *  - Näsijärvi Tampereelta Muroleen kanavalle, vene Pv417 Repa
+ *  - Pyhäjärvi Ratinan suvannosta Lempäälän kanavalle ja lännessä Nokialle, vene Pv135 Turva
+ * Alue valitaan aloitusnäytöllä, ja valinta muistetaan selaimessa (localStorage, avain sim.alue). Osoiteparametri alue=nasijarvi tai alue=pyhajarvi
+ * ohittaa muistin (testit ja suorat linkit).
+ *
+ * Alue on kiinteä koko sivun eliniän. Alueen vaihto tallentaa valinnan ja lataa sivun uudelleen (vaihda). Näin toisen alueen ruudut, maasto,
+ * turvalaitteet tai muu tila eivät voi jäädä muistiin: maasto, tutka, sillat ja valot lukevat vedenpinnan korkeuden ja paketin osoitteen kerran
+ * sivun latautuessa. Eri alueiden paketit ovat eri osoitteissa, joten selaimen välimuistikaan ei sekoita niitä.
+ *
+ * Kaikki alueesta riippuva on tässä tiedostossa. Muut moduulit lukevat arvot funktiolla Alue.nyt(), eikä niissä ole alueen vakioita.
+ * Veneen luvut, joita muu kuin piirto tarvitsee, ovat taulukossa VENEET, ja käytössä oleva vene luetaan funktiolla Alue.vene().
+ * Moduuli toimii selaimessa (window.Alue) ja Nodessa (module.exports), jossa alue on oletus, kunnes testi vaihtaa sen funktiolla aseta. */
+(function (root) {
+  'use strict';
+  var AVAIN = 'sim.alue', OLETUS = 'nasijarvi';
+  var PAKETTI = 'https://jvaahtikari.github.io/reittikartta-aineisto/';
+
+  /* Veneet. Luvut ovat metrejä ja tonneja.
+   *   nimi                  näyttönimi
+   *   tyyppi                venetyyppi
+   *   pituus, leveys        suurin pituus ja leveys
+   *   syvays                syväys
+   *   korkeusVedesta        korkein kohta vesiviivasta masto ylhäällä. Siltojen alikulkusääntö (tormays.js) käyttää tätä.
+   *   korkeusMastoAlhaalla  pienin alikulkukorkeus masto kaadettuna. Vain tiedoksi: simulaattorissa mastoa ei kaadeta, eikä Turvan mastoa ja targakaarta
+   *                         kaadeta Ratinan suvannon siltojen alla oikeastikaan, joten alikulkusääntö käyttää aina kenttää korkeusVedesta.
+   *   uppouma               uppouma täydessä kuormassa
+   *   ajo                   ajo-ominaisuuksien lähtöarvot myöhempää liikemallia varten (null = veneen liikemalli on jo liike.js:ssä). Ei vielä käytössä.
+   *   malliValmis           true, kun veneen 3D-malli, silmäpiste, törmäysrunko ja liikemalli ovat simulaattorissa. Kun arvo on false,
+   *                         alueella ajetaan varaveneellä (VARAVENE), ja kaikki veneen lukuja käyttävä koodi saa varaveneen luvut funktiosta vene().
+   *
+   * Repan luvut ovat samat kuin muualla koodissa, ja testi testit/alue_test.js vertaa ne lähteisiinsä:
+   *   pituus 13,5 m ja leveys 4,5 m: törmäysrunko (tormays.js, 13,52 m x 4,41 m uimatasoineen) ja runkomalli (runko.js, DATA.beam)
+   *   syväys 1,1 m: Liike.SETTINGS.draftM
+   *   korkeus 5,24 m: runkomallin korkein kohta on antennitangon pää 6,02 m köliviivasta (runko.js, DATA.superstructure.mast.rods) ja vesiviiva on
+   *     0,78 m köliviivasta (Nakyma.SETTINGS.waterlineZ). Tutka-antennin yläpinta on 4,77 m vedestä. Perehdytysmateriaalin pyöristetty korkeus on 5 m.
+   *   pienin alikulkukorkeus 3,5 m masto kaadettuna: Pv417:n perehdytysmateriaali
+   *   uppouma 15,5 t: Liike.SETTINGS.massKg
+   * Turvan mitat ovat rakentajan yleisjärjestelypiirustuksesta (HTECH A25 SAR).
+   * Turvan ajo-ominaisuudet (kenttä ajo) ovat projektin asiakirjasta Opetusohjelma/turva/AJO-OMINAISUUDET_turva.md (merikoeajo 9.6.2011 ja käyttäjän
+   * käsikirja). Ne ovat lähtöarvoja myöhempää liikemallin vaihetta varten, eikä mikään koodi vielä lue niitä. Varauma: luvut koskevat alkuperäistä
+   * 217 kW:n konetta. Veneessä on nyt tehokkaampi kone, joten luvut korvataan tilaajan omilla havainnoilla, kun ne ovat tiedossa. */
+  var VARAVENE = 'repa';
+  var VENEET = {
+    repa: {
+      id: 'repa', nimi: 'Pv417 Repa', tyyppi: 'Mobimar 14 Guardian',
+      pituus: 13.5, leveys: 4.5, syvays: 1.1, korkeusVedesta: 5.24, korkeusMastoAlhaalla: 3.5, uppouma: 15.5,
+      ajo: null,           // Repan liikemalli ja sen luvut ovat tiedostossa liike.js (Liike.SETTINGS)
+      malliValmis: true
+    },
+    turva: {
+      id: 'turva', nimi: 'Pv135 Turva', tyyppi: 'HTECH A25 SAR',
+      pituus: 7.95, leveys: 2.85, syvays: 0.45, korkeusVedesta: 3.46, korkeusMastoAlhaalla: 1.75, uppouma: 3.3,
+      ajo: {
+        huippunopeusKn: 32, matkanopeusKn: 28,
+        uppoumanopeusAlleKn: 6,                       // uppoumanopeus on alle tämän
+        liukuunNousuKn: [10, 20],                     // vene nousee liukuun tällä välillä, keula ylhäällä
+        kiihtyvyys: { nopeuteenKn: 31, sekuntia: 26.5 },   // 0 -> 31 kn
+        crashStopM: [12, 15],                         // pysähtymismatka matkanopeudesta
+        kaantosadeLiukuM: 15,                         // pienin kääntösäde liu'ussa
+        tyhjakayntiKn: 2.3,                           // nopeus eteen tyhjäkäynnillä
+        koeajopainoKg: 3016, taysiKuormaKg: 3400,
+        vesisuihkuja: 1, vesisuihku: 'Alamarin-Jet 288',
+        keulaKaantyyRatinSuuntaan: true               // keula kääntyy aina ratin suuntaan kulkusuunnasta riippumatta (myös peruutettaessa)
+      },
+      malliValmis: false   // KYTKIN: vaihda arvoksi true vasta, kun Turvan malli ja liikemalli on liitetty. Siihen asti Pyhäjärvellä ajetaan Repalla.
+    }
+  };
+
+  /* Alueen kentät:
+   *   id               tunniste (sama kuin osoiteparametrin ja muistin arvo)
+   *   nimi             näyttönimi, nimiAdessiivi = taivutettu muoto lauseeseen "Pv417 Repa Näsijärvellä"
+   *   kuvaus           lyhyt kuvaus aloitusnäytön valintanappiin
+   *   kattavuus        lause aloitusnäytön ohjeeseen (mitä alue kattaa)
+   *   aineistoUrl      aineistopaketin osoite (päättyy kauttaviivaan)
+   *   vektoritiedosto  paketin vektoriruutujen tiedosto. Muut tiedostot ovat kaikilla alueilla samannimiset (maasto.pmtiles, puusto.pmtiles,
+   *                    pinta.pmtiles, rakennuskorkeudet.json, maamerkit.json, veneet.json ja aineisto.json).
+   *   vedenpinta       järven pinnan korkeus (m N2000). Maailman korkeus 0 on tämä taso. Arvon pitää vastata paketin korkeusmallin vedenpintaa:
+   *                    korkeusmallin pisteet, jotka ovat enintään 0,25 m tämän yläpuolella, ovat vettä (maasto.js).
+   *   vene             alueen vene (taulukon VENEET avain). Käytössä oleva vene voi olla varavene, ks. vene().
+   *   lahto            vapaan ajon lähtöpaikka: nimi, mista (taivutettu muoto lauseeseen "Alus lähtee Mustalahdesta"), paikka joko TM35FIN-metreinä
+   *                    (e, n) tai asteina (lon, lat) ja suunta = keulan ruutusuunta asteina (tosisuunta on noin 3 astetta pienempi).
+   *   harjoitus        true, jos sisäänrakennettu demoreitti (Harjoitus.EXERCISES.h1) on tällä alueella
+   *   saa              nykyisen sään hakupaikka (Open-Meteo)
+   *   kalibrointi      true, jos Google 3D -kalibrointityökalun tunnetut kohteet (kalibrointi.js) ovat tällä alueella
+   *   sillat           siltojen alikulkusääntö (sillat3d.js ja tormays.js). Silta, jonka alikulkukorkeus on Väyläviraston taulukossa (sillat.js), on aina este
+   *                    sitä korkeammalle veneelle. Muiden siltojen korkeus on arvio piirretystä kannesta, ja nämä asetukset koskevat niitä:
+   *                      arvioEste     true = myös arvioitu kansi on este sitä korkeammalle veneelle, false = arvioitu kansi ei pysäytä venettä
+   *                      arvioAlaraja  arvioidun kannen alapinnan vähimmäiskorkeus vedenpinnasta (m). Arvio on sillan päiden maanpinnan korkeus.
+   *                      omat          omat alikulkukorkeudet silloille, joita taulukossa ei ole: [{ nimi, lon, lat, alikulku }] (piste sillalla,
+   *                                    alikulku metreinä vedenpinnasta). Rivi toimii kuten taulukon rivi ja ohittaa arvion.
+   *   rajaus           alueen rajaus asteina, ks. alueKohdassa. Näsijärvellä ei ole rajausta: kaikki, mikä ei ole Pyhäjärveä, on Näsijärveä kuten ennen. */
+  var ALUEET = {
+    nasijarvi: {
+      id: 'nasijarvi', nimi: 'Näsijärvi', nimiAdessiivi: 'Näsijärvellä',
+      kuvaus: 'Tampereelta Muroleen kanavalle',
+      kattavuus: 'Näsijärvi on mukana Muroleen kanavalle asti',
+      aineistoUrl: PAKETTI, vektoritiedosto: 'nasijarvi.pmtiles',
+      vedenpinta: 95.5,
+      vene: 'repa',
+      lahto: { nimi: 'Mustalahti', mista: 'Mustalahdesta', e: 327184, n: 6823553, suunta: 350 },
+      harjoitus: true,
+      saa: { lat: 61.53, lon: 23.74 },
+      kalibrointi: true,
+      // Näsijärvi kuten ennen alueita: arvioitu kansi on vähintään 4 m vedestä eikä pysäytä venettä, koska siltojen todellisia korkeuksia ei ole aineistossa.
+      sillat: { arvioEste: false, arvioAlaraja: 4, omat: [] },
+      rajaus: null
+    },
+    pyhajarvi: {
+      id: 'pyhajarvi', nimi: 'Pyhäjärvi', nimiAdessiivi: 'Pyhäjärvellä',
+      kuvaus: 'Ratinan suvannosta Lempäälän kanavalle',
+      kattavuus: 'Pyhäjärvi Ratinan suvannosta Lempäälän kanavalle ja lännessä Nokialle',
+      aineistoUrl: PAKETTI + 'pyhajarvi/', vektoritiedosto: 'pyhajarvi.pmtiles',
+      vedenpinta: 77.2,    // arvio: Lempäälän kanavan alavertaustasot ovat NN+76,60 ... 77,15 (Väylävirasto). Tarkistetaan paketin korkeusmallista.
+      vene: 'turva',
+      lahto: { nimi: 'Laukontori', mista: 'Laukontorilta', lon: 23.7626, lat: 61.4955, suunta: 210 },   // Ratinan suvanto, keula kohti Laukonsillan aukkoa
+      harjoitus: false,
+      saa: { lat: 61.47, lon: 23.70 },
+      kalibrointi: false,
+      // Pyhäjärvellä jokainen silta on este sitä korkeammalle veneelle. Ratinan suvannon kolmesta sillasta Laukon silta (6 m) ja Ratinan silta (7 m) ovat
+      // taulukossa. Kolmannen sillan korkeutta ei ole avoimessa aineistossa, joten se on arvio (päiden maanpinnan korkeus, vähintään 2 m): tilaajan mukaan
+      // 3,46 m korkea Turva ei mahdu sen ali. Kun sillan todellinen korkeus tiedetään, se lisätään listaan omat. Arviot näkee ajossa funktiolla __sim.sillat().
+      sillat: { arvioEste: true, arvioAlaraja: 2, omat: [] },
+      rajaus: { lonMin: 23.44, lonMax: 23.95, latMin: 61.25 }
+    }
+  };
+
+  /* Vedenjakaja Näsijärven ja Pyhäjärven välissä: murtoviiva (lon, lat) lännestä itään pitkin Pispalanharjua ja Pyynikinharjua ja Tammerkosken poikki
+   * yläkosken ja Ratinan suvannon välistä. Pyhäjärveä on piste, joka on viivan eteläpuolella ja Pyhäjärven rajauksen sisällä. Viiva on tarkistettu
+   * Väyläviraston turvalaitteilla (2.1.2027): väylien 9010-9057 (Pyhäjärvi) kaikki laitteet ovat eteläpuolella ja Näsijärven väylien (9215-9425) kaikki
+   * pohjoispuolella. Lähimmät ovat Santalahden apuloisto (190 m viivasta pohjoiseen) ja Ratinan kummeli (1 100 m etelään). */
+  var VEDENJAKAJA = [[23.30, 61.510], [23.65, 61.507], [23.697, 61.5078], [23.7064, 61.5073], [23.7322, 61.4995], [23.95, 61.4995]];
+  function jakoLat(lon) {
+    var J = VEDENJAKAJA, n = J.length;
+    if (lon <= J[0][0]) return J[0][1];
+    for (var i = 1; i < n; i++) if (lon <= J[i][0]) return J[i - 1][1] + (J[i][1] - J[i - 1][1]) * (lon - J[i - 1][0]) / (J[i][0] - J[i - 1][0]);
+    return J[n - 1][1];
+  }
+  // Alue, jonka järvellä piste (asteina) on: 'pyhajarvi' tai 'nasijarvi'. Rajausten ulkopuoliset pisteet ovat Näsijärveä kuten ennen alueita.
+  function alueKohdassa(lon, lat) {
+    var r = ALUEET.pyhajarvi.rajaus;
+    return lon >= r.lonMin && lon <= r.lonMax && lat >= r.latMin && lat < jakoLat(lon) ? 'pyhajarvi' : 'nasijarvi';
+  }
+
+  // ---------- valinta ----------
+  function kelpaa(id) { return typeof id === 'string' && Object.prototype.hasOwnProperty.call(ALUEET, id); }
+  // Valittu alue: osoiteparametri alue, sitten selaimen muisti, sitten oletus. search = location.search, storage = localStorage (tai null).
+  function valittu(search, storage) {
+    var m = /[?&]alue=([^&#]*)/.exec(String(search || ''));
+    if (m) { var q = ''; try { q = decodeURIComponent(m[1]); } catch (e) {} if (kelpaa(q)) return q; }
+    try { var s = storage && storage.getItem(AVAIN); if (kelpaa(s)) return s; } catch (e) {}
+    return OLETUS;
+  }
+  function selainMuisti() { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; } }
+  function selainHaku() { try { return typeof location !== 'undefined' ? location.search : ''; } catch (e) { return ''; } }
+  var nykyinen = valittu(selainHaku(), selainMuisti());
+
+  function nyt() { return ALUEET[nykyinen]; }
+  // Vain testeille ja Nodelle: vaihtaa alueen lataamatta sivua. Muut moduulit lukevat alueen latautuessaan, joten kutsu tätä ennen niiden lataamista.
+  function aseta(id) { if (!kelpaa(id)) throw new Error('Tuntematon alue: ' + id); nykyinen = id; return nyt(); }
+  // Osoite, jossa on annettu alue: jos osoitteessa on jo parametri alue, se korvataan. pakota = true lisää parametrin, vaikka sitä ei olisi.
+  function osoite(href, id, pakota) {
+    href = String(href || '');
+    var h = href.indexOf('#'), hash = h >= 0 ? href.slice(h) : '', base = h >= 0 ? href.slice(0, h) : href;
+    if (/[?&]alue=/.test(base)) return base.replace(/([?&])alue=[^&]*/, '$1alue=' + encodeURIComponent(id)) + hash;
+    if (!pakota) return href;
+    return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'alue=' + encodeURIComponent(id) + hash;
+  }
+  // Tallentaa valinnan selaimen muistiin. Palauttaa true, jos tallennus onnistui (yksityisessä selauksessa muisti voi olla pois käytöstä).
+  function tallenna(id, storage) {
+    if (!kelpaa(id)) return false;
+    try { storage = storage || selainMuisti(); if (!storage) return false; storage.setItem(AVAIN, id); return storage.getItem(AVAIN) === id; } catch (e) { return false; }
+  }
+  // Alueen vaihto selaimessa: valinta muistiin ja sivu uudelleen. Jos muisti ei ole käytössä, alue viedään osoiteparametrina.
+  function vaihda(id) {
+    if (!kelpaa(id) || id === nykyinen) return false;
+    var ok = tallenna(id), uusi = osoite(location.href, id, !ok);
+    if (uusi !== location.href) location.replace(uusi); else location.reload();
+    return true;
+  }
+
+  // ---------- vene ----------
+  // Alueelle määritelty vene (taulukon rivi), vaikka sen malli ei olisi vielä valmis. Käytetään vain teksteissä.
+  function alueenVene(id) { return VENEET[ALUEET[id || nykyinen].vene]; }
+  // Käytössä oleva vene: alueen vene, jos sen malli on valmis, muuten varavene (Repa). Kaikki veneen lukuja tarvitseva koodi kysyy veneen tästä.
+  function vene(id) { var v = alueenVene(id); return v && v.malliValmis ? v : VENEET[VARAVENE]; }
+
+  // Vapaan ajon lähtöpaikka TM35FIN-metreinä ja keulan ruutusuunta. Paikka = Paikka-moduuli (tarvitaan vain, kun lähtö on annettu asteina).
+  function lahto(Paikka, id) {
+    var l = ALUEET[id || nykyinen].lahto;
+    if (l.e != null && l.n != null) return { e: l.e, n: l.n, suunta: l.suunta, nimi: l.nimi };
+    var en = Paikka.lonlatToEN(l.lon, l.lat);
+    return { e: Math.round(en.e), n: Math.round(en.n), suunta: l.suunta, nimi: l.nimi };
+  }
+  function kuuluu(lon, lat, id) { return alueKohdassa(lon, lat) === (id || nykyinen); }
+  function lista() { return Object.keys(ALUEET).map(function (k) { return ALUEET[k]; }); }
+
+  var api = {
+    ALUEET: ALUEET, VENEET: VENEET, VARAVENE: VARAVENE, OLETUS: OLETUS, AVAIN: AVAIN, VEDENJAKAJA: VEDENJAKAJA,
+    nyt: nyt, aseta: aseta, valittu: valittu, kelpaa: kelpaa, osoite: osoite, tallenna: tallenna, vaihda: vaihda,
+    vene: vene, alueenVene: alueenVene, lahto: lahto, alueKohdassa: alueKohdassa, kuuluu: kuuluu, jakoLat: jakoLat, lista: lista
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Alue = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
 /* Simulaattori – paikka ja koordinaatit.
  *
  * Simulaation maailmakoordinaatisto on ETRS-TM35FIN (EPSG:3067) metrein, origo siirretty aluksen lähelle.
@@ -5103,8 +5322,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
  * suunta muunnetaan todelliseksi suunnaksi funktiolla gridToTrue. Aineiston navigointilinjojen tosisuunta on
  * todellinen suunta. Vaiheen 1b siluettikuvien suunnat (piiput 99–104°, Näsinneula 239°) ovat ruutusuuntia.
  *
- * Korkeudet: z = 0 on järven pinta (LAKE_Z m N2000). Vaiheen 1 maastopaketissa järven pinta on 95,5 m
- * (0,5 m:n kvantisointi), vaiheen 1b pintamallin kuvauksessa 95,42 m. Käytetään pakettien yhteistä arvoa 95,5.
+ * Korkeudet: z = 0 on järven pinta (LAKE_Z m N2000). Arvo tulee valitun alueen asetuksista (alue.js, kenttä vedenpinta) ja on kiinteä
+ * koko sivun eliniän: Näsijärvi 95,5 m (vaiheen 1 maastopaketissa järven pinta on 95,5 m 0,5 m:n kvantisoinnilla ja vaiheen 1b pintamallin
+ * kuvauksessa 95,42 m) ja Pyhäjärvi noin 77,2 m. Kun aluemoduulia ei ole ladattu (yksittäiset testisivut), käytetään Näsijärven arvoa.
  *
  * Moduuli toimii selaimessa (window.Paikka) ja Nodessa (module.exports). */
 (function (root) {
@@ -5117,7 +5337,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   var al = [n / 2 - 2 * n2 / 3 + 5 * n3 / 16, 13 * n2 / 48 - 3 * n3 / 5, 61 * n3 / 240];
   var be = [n / 2 - 2 * n2 / 3 + 37 * n3 / 96, n2 / 48 + n3 / 15, 17 * n3 / 480];
   var de = [2 * n - 2 * n2 / 3 - 2 * n3, 7 * n2 / 3 - 8 * n3 / 5, 56 * n3 / 15];
-  var LAKE_Z = 95.5;
+  var AL = root.Alue || (typeof require !== 'undefined' ? require('./alue.js') : null);
+  var LAKE_Z = AL ? AL.nyt().vedenpinta : 95.5;
 
   function lonlatToEN(lon, lat) {
     var phi = lat * RAD, dl = lon * RAD - LON0;
@@ -5786,14 +6007,17 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 <script>
 /* Simulaattori – aineistopaketin luku (PMTiles, MVT ja Terrain-RGB).
  *
- * Paketin osoite on asetus. Tuotanto-oletus on GitHub Pages, työtilassa paketti tarjoillaan paikallisesti
- * (python3 palvele.py 8140) ja osoite annetaan sivun parametrilla ?aineisto=http://127.0.0.1:8140/.
+ * Paketin osoite ja vektoriruutujen tiedosto tulevat valitun alueen asetuksista (alue.js): Näsijärven paketti on osoitteen juuressa
+ * (nasijarvi.pmtiles) ja Pyhäjärven paketti alihakemistossa pyhajarvi/ (pyhajarvi.pmtiles), muut tiedostot ovat samannimiset. Tuotanto-oletus on
+ * GitHub Pages, työtilassa paketti tarjoillaan paikallisesti (python3 palvele.py 8140) ja osoite annetaan sivun parametrilla ?aineisto=http://127.0.0.1:8140/.
+ * Alue ei vaihdu sivun eliniän aikana (vaihto lataa sivun uudelleen), joten välimuisteissa on aina vain yhden alueen ruutuja.
  * PMTiles-tiedostoja luetaan HTTP Range -pyynnöillä, joten vain tarvittavat ruudut siirtyvät.
  * Kaikki ruudut kulkevat tämän moduulin välimuistin kautta (myös plotterin vektorikerrokset). */
 (function (root) {
   'use strict';
-  var DEFAULT_URL = 'https://jvaahtikari.github.io/reittikartta-aineisto/';
-  var FILES = { vec: 'nasijarvi.pmtiles', dem: 'maasto.pmtiles', tree: 'puusto.pmtiles', surf: 'pinta.pmtiles' };
+  var AL = root.Alue || (typeof require !== 'undefined' ? require('./alue.js') : null), ALUE = AL ? AL.nyt() : null;
+  var DEFAULT_URL = ALUE ? ALUE.aineistoUrl : 'https://jvaahtikari.github.io/reittikartta-aineisto/';   // valitun alueen paketti
+  var FILES = { vec: ALUE ? ALUE.vektoritiedosto : 'nasijarvi.pmtiles', dem: 'maasto.pmtiles', tree: 'puusto.pmtiles', surf: 'pinta.pmtiles' };
   var base = DEFAULT_URL, pms = {}, metaP = null, maamerkitP = null;
   var stats = { requests: 0, bytes: 0, tiles: 0, fail: 0 };
   var rawCache = new Map(), RAW_MAX = 400;
@@ -5928,18 +6152,22 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
  * asetaEBL(aste), asetaVRM(mpk), asetaSade(voimakkuus) ja asetaHairio(kuvaus). Kuvaus, kaikumallin oletukset ja liittäminen
  * simulaattoriin ovat tiedostossa docs/TUTKA.md.
  *
- * Tutka lukee aineistopaketin (PMTiles) itse: maastokuviot, rakennukset ja turvalaitteet vektoriruuduista (nasijarvi.pmtiles),
+ * Tutka lukee aineistopaketin (PMTiles) itse: maastokuviot, rakennukset ja turvalaitteet vektoriruuduista (alueen vektoritiedosto, esim. nasijarvi.pmtiles),
  * maanpinnan korkeuden maasto.pmtiles-tiedostosta ja puuston puusto.pmtiles-tiedostosta. Niistä rakennetaan EPSG:3067-koordinaatistoon
  * kiinnitetty ruudukko (maa- ja vesimaski sekä esteen korkeus järven pinnasta), jota säteet marssitaan. Ruudukon rakennuslogiikka
  * (koordinaattimuunnos, MVT-purku, PMTiles-luku) on kopioitu simulaattorin moduuleista paikka.js, mvt.js ja aineisto.js, jotta
  * tiedosto toimii yksinään. Jos asetuksissa annetaan simulaattorin Aineisto-olio (asetukset.aineisto), ruudut luetaan sen välimuistin kautta.
+ * Paketin osoite, vektoritiedoston nimi ja järven pinnan korkeus tulevat valitun alueen asetuksista (alue.js), kun aluemoduuli on ladattu.
+ * Ilman sitä (tiedosto yksinään) käytetään Näsijärven arvoja.
  *
  * Moduuli toimii selaimessa (window.Tutka) ja Nodessa (module.exports, vain apufunktiot). */
 (function (root) {
   'use strict';
   var RAD = Math.PI / 180, NM = 1852;
-  var DEFAULT_URL = 'https://jvaahtikari.github.io/reittikartta-aineisto/';
-  var LAKE_Z = 95.5;                         // järven pinta, m N2000 (sama kuin simulaattorissa)
+  var ALUE = root.Alue ? root.Alue.nyt() : null;   // valittu alue (alue.js), null kun tutkaa käytetään yksinään
+  var DEFAULT_URL = ALUE ? ALUE.aineistoUrl : 'https://jvaahtikari.github.io/reittikartta-aineisto/';
+  var VEKTORI = ALUE ? ALUE.vektoritiedosto : 'nasijarvi.pmtiles';
+  var LAKE_Z = ALUE ? ALUE.vedenpinta : 95.5;   // järven pinta, m N2000 (sama kuin simulaattorissa, Paikka.LAKE_Z)
   var ALUEET = [0.125, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 6];   // mpk
   var JALJET = [0, 15, 30, 60, 180];         // jäljen kesto, s (0 = pois)
   var OFFSET_K = 1.7, OFFSET_OSUUS = 0.7;    // offset (siirretty keskipiste): oma alus 70 % säteestä keskipisteen alapuolella, eteenpäin näkyy 1,7 × alue
@@ -6140,7 +6368,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       };
     }
     base = String(base || DEFAULT_URL); if (!/\/$/.test(base)) base += '/';
-    var FILES = { vec: 'nasijarvi.pmtiles', dem: 'maasto.pmtiles', tree: 'puusto.pmtiles' };
+    var FILES = { vec: VEKTORI, dem: 'maasto.pmtiles', tree: 'puusto.pmtiles' };
     var pms = {}, stats = { requests: 0, bytes: 0, tiles: 0, fail: 0 };
     var rawCache = new Map(), layerCache = new Map(), inflight = new Map(), RAW_MAX = 300, LAYER_MAX = 400, pngCanvas = null;
     function Source(url) { this.url = url; }
@@ -7610,7 +7838,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       var ci = ((e - ti * TSm) * invC) | 0, cj = ((n - tj * TSm) * invC) | 0, id = cj * TS + ci;
       return { f: t.f[id], h: t.h[id] * 0.1 };
     }
-    // Riippumaton vertailuaineisto: rantaviivan viivageometria (nasijarvi.pmtiles, kerros rantaviiva, z16) EPSG:3067-segmentteinä
+    // Riippumaton vertailuaineisto: rantaviivan viivageometria (alueen vektoritiedosto, kerros rantaviiva, z16) EPSG:3067-segmentteinä
     // pisteen (S.e, S.n) ympäriltä. Ei käytä maskia, joten sillä voi todentaa maskin rantaviivan.
     function rantaviivaSegmentit(r) {
       var z = 16, ll = K.enToLonLat(S.e, S.n), tt = K.lonlatToTile(ll.lon, ll.lat, z);
@@ -8701,7 +8929,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 <script>
 /* Simulaattori – valaistut turvalaitteet (loistot ja valoviitat) koko alueelta.
  * Tiedosto on tuotettu skriptillä lahdekoodi/tyokalut/loistot_vaylavirasto.py, älä muokkaa käsin.
- * Lähde: Väylävirasto, vesiväylätiedot (turvalaitteet, loistot, valosektorit), CC BY 4.0, haettu 31.12.2026.
+ * Lähde: Väylävirasto, vesiväylätiedot (turvalaitteet, loistot, valosektorit), CC BY 4.0, haettu 2.1.2027.
  * tarkka = [välähdysten määrä, välähdys (s), tauko (s), jakson lopun pimeä (s)], kantama = optinen kantama (M), h = valon korkeus vedestä (m),
  * sektorit = [alkukulma, loppukulma, väri] suuntimina mereltä valoa kohti. */
 (function (root) {
@@ -8725,7 +8953,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     {"numero":"28848","nimi":"Savisaari","tyyppi":"Sektoriloisto","nl":99,"lon":23.711777,"lat":62.162404,"h":4.9,"kantama":2.8,"tunnus":"VQ (2) 3 s","tarkka":[2,0.2,0.3,2.0],"sektorit":[[151.0,312.0,"k"],[312.0,352.0,"vi"],[352.0,357.0,"v"],[357.0,82.0,"p"]]},
     {"numero":"28849","nimi":"Koronranta","tyyppi":"Apuloisto","nl":99,"lon":23.652549,"lat":62.214947,"h":4.1,"kantama":3.8,"tunnus":"VQ (5) 6 s","tarkka":[5,0.2,0.25,3.75],"sektorit":[[214.0,352.0,"k"]]}
   ];
-  var api = { lahde: 'Väylävirasto, vesiväylätiedot, CC BY 4.0, haettu 31.12.2026', lista: LISTA, numerolla: function (n) { for (var i = 0; i < LISTA.length; i++) if (LISTA[i].numero === String(n)) return LISTA[i]; return null; } };
+  var api = { lahde: 'Väylävirasto, vesiväylätiedot, CC BY 4.0, haettu 2.1.2027', lista: LISTA, numerolla: function (n) { for (var i = 0; i < LISTA.length; i++) if (LISTA[i].numero === String(n)) return LISTA[i]; return null; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Loistot = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -8733,7 +8961,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 <script>
 /* Simulaattori – kiinteiden turvalaitteiden päivätunnukset (kummelit, loistot, linjamerkit) koko alueelta.
  * Tiedosto on tuotettu skriptillä lahdekoodi/tyokalut/paivatunnukset_vaylavirasto.py, älä muokkaa käsin.
- * Lähde: Väylävirasto, vesiväylätiedot (turvalaitteet, päivätunnukset, navigointilinjat), CC BY 4.0, haettu 1.1.2027.
+ * Lähde: Väylävirasto, vesiväylätiedot (turvalaitteet, päivätunnukset, navigointilinjat), CC BY 4.0, haettu 2.1.2027.
  * Rivi: turvalaitenumero → [muoto, värit, väritys, korkeus (m), leveys (m), huipun korkeus maasta (m), huipun korkeus vedestä (m), kummelin tunnus,
  * suunta]. Suunta (asteina pohjoisesta myötäpäivään) on vain levymäisillä kummeleilla, ja se on laskettu lähimmän navigointilinjan lähimpään
  * pisteeseen: aineistossa suuntaa ei ole. Puuttuva tieto on null. */
@@ -8743,6 +8971,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     "28074":["koju",["w"],"yksi",null,null,3.4,7.0,null,null],
     "28075":["suorakaide",["w"],"yksi",0.5,0.5,null,1.6,null,247],
     "28076":["suorakaide",["w"],"yksi",null,null,1.6,2.4,null,324],
+    "28101":["suorakaide",["w"],"yksi",1.8,1.3,2.4,3.8,null,117],
+    "28102":["suorakaide",["w"],"yksi",1.8,1.3,2.4,3.6,null,117],
+    "28106":["suorakaide",["w"],"yksi",2.4,1.2,3.15,4.8,"K",102],
     "28122":["suorakaide",["w"],"yksi",3.0,1.5,3.5,4.9,"J",36],
     "28125":["pylvas",["harmaa"],"yksi",null,null,4.65,6.18,null,null],
     "28126":["pylvas",["harmaa"],"yksi",null,null,2.37,3.74,null,null],
@@ -8757,6 +8988,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     "28848":["koju",["w"],"yksi",null,null,null,null,null,null],
     "28849":["kartio",["w"],"yksi",null,null,null,null,null,null],
     "29183":["kartio",["r","w"],"ruudut",5.3,2.0,9.2,11.5,null,null],
+    "29328":["kartio",["w"],"yksi",null,null,3.6,5.7,null,null],
+    "31820":["suorakaide",["w"],"yksi",2.4,1.2,3.9,4.3,"H",118],
     "33758":["kartio",["w"],"yksi",null,null,2.8,4.6,null,null],
     "33761":["kartio",["w"],"yksi",null,null,3.15,3.75,null,null],
     "33768":["suorakaide",["r","w"],"ylaala",null,null,4.25,4.91,null,83],
@@ -8811,6 +9044,41 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     "34790":["kartio",["w"],"yksi",null,null,1.7,4.2,null,null],
     "34793":["pyorea",["w"],"yksi",null,null,1.4,2.0,null,null],
     "34794":["kartio",["w"],"yksi",null,null,1.5,2.5,null,null],
+    "34795":["nelio",["w"],"yksi",null,null,3.0,3.7,null,295],
+    "34796":["lierio",["w"],"yksi",null,null,1.5,2.3,null,null],
+    "34797":["suorakaide",["w"],"yksi",null,null,1.8,2.5,null,81],
+    "34798":["pyorea",["w"],"yksi",null,null,3.2,3.7,null,null],
+    "34799":["muu",["w"],"yksi",null,null,3.2,3.8,null,null],
+    "34800":["lierio",["w"],"yksi",null,null,1.8,2.8,null,null],
+    "34802":["nelio",["w"],"yksi",null,null,2.5,3.7,null,20],
+    "34804":["pylvas",["r"],"yksi",null,null,2.4,3.6,null,null],
+    "34805":["lierio",["w"],"yksi",null,null,2.0,2.6,null,null],
+    "34806":["lierio",["w"],"yksi",null,null,1.6,2.1,null,null],
+    "34807":["kolmio",["w"],"yksi",null,null,1.6,4.13,null,null],
+    "34808":["kolmio",["w"],"yksi",null,null,1.8,2.53,null,null],
+    "34809":["suorakaide",["w"],"yksi",1.8,1.8,null,2.8,null,235],
+    "36514":["pylvas",["w","r"],"ylaala",null,0.2,1.5,2.0,null,null],
+    "36516":["kolmio",["w"],"yksi",1.6,1.5,null,3.4,null,123],
+    "36519":["kolmio",["w"],"yksi",1.6,1.5,2.9,3.6,null,339],
+    "36528":["suorakaide",["w"],"yksi",null,null,null,2.0,null,171],
+    "36530":["lierio",["w"],"yksi",null,null,null,2.8,null,null],
+    "36532":["kartio",["w"],"yksi",null,null,1.6,2.3,null,null],
+    "36534":["kartio",["w"],"yksi",null,null,1.65,2.95,null,null],
+    "36559":["nelio",["w"],"yksi",null,null,2.95,3.6,null,116],
+    "36560":["salmiakki",["w"],"yksi",null,null,3.35,5.0,null,250],
+    "36612":["suorakaide",["w"],"yksi",null,null,2.2,3.9,null,56],
+    "36616":["pyorea",["w"],"yksi",null,null,2.3,3.7,null,null],
+    "36617":["suorakaide",["w"],"yksi",null,1.5,2.0,2.5,null,305],
+    "36618":["kartio",["w"],"yksi",null,null,3.25,3.4,null,null],
+    "36619":["pylvas",["r","w","r"],"vaaka",null,null,1.7,2.4,null,null],
+    "36620":["nelio",["w"],"yksi",null,null,2.3,3.8,null,320],
+    "36621":["suorakaide",["w"],"yksi",null,null,2.6,4.5,null,329],
+    "36622":["muu",["w"],"yksi",null,2.1,3.4,4.1,null,null],
+    "36623":["kartio",["w"],"yksi",null,null,2.3,3.0,null,null],
+    "36624":["suorakaide",["w"],"yksi",null,null,1.4,2.9,null,280],
+    "36746":["pyorea",["w"],"yksi",null,null,null,3.0,null,null],
+    "36750":["suorakaide",["w"],"yksi",2.1,2.0,4.35,4.5,null,151],
+    "36759":["muu",["w"],"yksi",null,null,2.35,3.9,null,null],
     "36761":["kartio",["w"],"yksi",null,null,1.75,2.8,null,null],
     "36762":["muu",["w"],"yksi",null,null,3.75,5.5,null,null],
     "36763":["kolmio",["w"],"yksi",1.6,1.6,2.75,3.25,null,null],
@@ -8844,6 +9112,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     "37290":["muu",["w"],"yksi",null,null,2.9,4.8,null,null],
     "37291":["kolmio",["w"],"yksi",2.0,2.0,2.4,3.0,null,null],
     "37292":["kolmio",["w"],"yksi",3.2,3.0,5.5,6.0,null,null],
+    "37308":["pylvas",["harmaa","w"],"ylaala",null,null,2.1,2.8,null,null],
+    "37320":["lierio",["w"],"yksi",null,null,2.3,2.8,null,null],
+    "37322":["nelio",["w"],"yksi",null,1.2,1.8,2.35,null,30],
+    "37323":["nelio",["w"],"yksi",4.0,3.2,4.0,5.2,null,349],
+    "37324":["suorakaide",["w"],"yksi",null,null,null,null,null,114],
+    "37325":["lierio",["w"],"yksi",null,null,2.75,4.6,null,null],
+    "37326":["suorakaide",["w"],"yksi",null,null,1.5,1.5,null,177],
+    "37328":["suorakaide",["w"],"yksi",null,null,1.8,3.0,null,288],
+    "37329":["lierio",["w"],"yksi",null,null,2.7,4.0,null,null],
+    "37330":["muu",["w"],"yksi",null,null,2.7,4.3,null,null],
+    "37331":["kartio",["w"],"yksi",null,1.1,2.2,3.6,null,null],
+    "37332":["muu",["w"],"yksi",null,null,2.2,3.3,null,null],
     "38068":["lierio",["w"],"yksi",null,null,2.4,3.0,null,null],
     "38069":["lierio",["w"],"yksi",null,null,2.0,3.9,null,null],
     "38070":["lierio",["w"],"yksi",null,null,2.2,3.8,null,null],
@@ -8933,8 +9213,69 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     var r = T[String(n)]; if (!r) return null;
     return { muoto: r[0], varit: r[1], kuvio: r[2], korkeus: r[3], leveys: r[4], maasta: r[5], vedesta: r[6], tunnus: r[7], suunta: r[8] };
   }
-  var api = { lahde: 'Väylävirasto, vesiväylätiedot, CC BY 4.0, haettu 1.1.2027', taulu: T, numerolla: numerolla, lukumaara: 188 };
+  var api = { lahde: 'Väylävirasto, vesiväylätiedot, CC BY 4.0, haettu 2.1.2027', taulu: T, numerolla: numerolla, lukumaara: 240 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Paivatunnukset = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Simulaattori – siltojen alikulkukorkeudet koko alueelta (Näsijärvi ja Pyhäjärvi).
+ * Tiedosto on tuotettu skriptillä lahdekoodi/tyokalut/sillat_vaylavirasto.py, älä muokkaa käsin.
+ * Lähde: Väylävirasto, taitorakennerekisteri ja vesiväylätiedot (vesiliikennemerkit, avattavat sillat), CC BY 4.0, haettu 2.1.2027.
+ * alikulku = alikulkukorkeus vedenpinnasta (m), lahde = rekisteri (sillan keskipiste) tai merkki (vesiliikennemerkki sillassa),
+ * avattava = avattava silta, jonka korkeus koskee suljettua siltaa (simulaattori ei käytä näitä rivejä). */
+(function (root) {
+  'use strict';
+  var LISTA = [
+    {"nimi":"Keiturinsalmen ratasilta","lon":23.715022,"lat":62.256132,"alikulku":12.5,"lahde":"merkki","tunnus":""},
+    {"nimi":"Keiturinsalmen ratasilta","lon":23.715165,"lat":62.256072,"alikulku":12.5,"lahde":"rekisteri","tunnus":"H-3261"},
+    {"nimi":"Tampere - Virrat väylä","lon":23.925845,"lat":62.117698,"alikulku":4.2,"lahde":"merkki","tunnus":""},
+    {"nimi":"Tampere - Virrat väylä","lon":23.925599,"lat":62.117686,"alikulku":4.2,"lahde":"merkki","tunnus":""},
+    {"nimi":"Visuveden silta","lon":23.925736,"lat":62.117654,"alikulku":4.2,"lahde":"rekisteri","tunnus":"H-1328"},
+    {"nimi":"Tampere - Virrat väylä","lon":24.068686,"lat":62.064238,"alikulku":12.0,"lahde":"merkki","tunnus":""},
+    {"nimi":"Tampere - Virrat väylä","lon":24.069083,"lat":62.06417,"alikulku":12.0,"lahde":"merkki","tunnus":""},
+    {"nimi":"Syvingin silta","lon":24.068801,"lat":62.064123,"alikulku":12.0,"lahde":"rekisteri","tunnus":"H-1734"},
+    {"nimi":"Tampere - Virrat väylä","lon":24.068613,"lat":62.064101,"alikulku":12.0,"lahde":"merkki","tunnus":""},
+    {"nimi":"Tampere - Virrat väylä","lon":24.069083,"lat":62.064026,"alikulku":12.0,"lahde":"merkki","tunnus":""},
+    {"nimi":"Mustaselkä - Vilppula väylä","lon":24.485884,"lat":62.012581,"alikulku":4.3,"lahde":"merkki","tunnus":""},
+    {"nimi":"Kirkkosalmen silta","lon":24.485744,"lat":62.01257,"alikulku":4.3,"lahde":"rekisteri","tunnus":"H-1083"},
+    {"nimi":"Mustaselkä - Vilppula väylä","lon":24.48571,"lat":62.012547,"alikulku":4.3,"lahde":"merkki","tunnus":""},
+    {"nimi":"Kautun silta 2","lon":24.106785,"lat":61.956824,"alikulku":8.1,"lahde":"merkki","tunnus":""},
+    {"nimi":"Kautun silta","lon":24.106864,"lat":61.956734,"alikulku":7.4,"lahde":"merkki","tunnus":""},
+    {"nimi":"Kautun silta","lon":24.107145,"lat":61.956084,"alikulku":7.4,"lahde":"rekisteri","tunnus":"H-1400"},
+    {"nimi":"Tampere - Virrat väylä","lon":24.107426,"lat":61.955363,"alikulku":11.5,"lahde":"merkki","tunnus":"61"},
+    {"nimi":"Tampere - Virrat väylä","lon":24.107189,"lat":61.95532,"alikulku":11.5,"lahde":"merkki","tunnus":"61"},
+    {"nimi":"Muroleen kanavan kääntösilta","lon":23.906853,"lat":61.855415,"alikulku":1.0,"lahde":"rekisteri","tunnus":"H-1214","avattava":true},
+    {"nimi":"Muroleen sulku","lon":23.90677,"lat":61.855413,"alikulku":1.0,"lahde":"merkki","tunnus":"","avattava":true},
+    {"nimi":"Inkulansalmen silta","lon":23.260018,"lat":61.72431,"alikulku":9.0,"lahde":"rekisteri","tunnus":"H-1792"},
+    {"nimi":"Inkulansalmen silta","lon":23.259975,"lat":61.724274,"alikulku":9.0,"lahde":"merkki","tunnus":""},
+    {"nimi":"Valkeakoski - Länkipohja väylä","lon":24.504352,"lat":61.617069,"alikulku":4.4,"lahde":"merkki","tunnus":""},
+    {"nimi":"Valkeakoski - Länkipohja väylä","lon":24.50418,"lat":61.617064,"alikulku":4.4,"lahde":"merkki","tunnus":""},
+    {"nimi":"Rönninsalmen silta","lon":24.504258,"lat":61.617062,"alikulku":4.4,"lahde":"rekisteri","tunnus":"H-1380"},
+    {"nimi":"Laukon silta","lon":23.760469,"lat":61.49385,"alikulku":6.0,"lahde":"merkki","tunnus":""},
+    {"nimi":"Laukon silta","lon":23.760502,"lat":61.493706,"alikulku":6.0,"lahde":"rekisteri","tunnus":"H-2023"},
+    {"nimi":"Ratinan silta","lon":23.758251,"lat":61.491241,"alikulku":7.0,"lahde":"merkki","tunnus":""},
+    {"nimi":"Ratinan silta","lon":23.758094,"lat":61.491196,"alikulku":7.0,"lahde":"rekisteri","tunnus":"H-1303"},
+    {"nimi":"Rajasaaren silta","lon":23.594111,"lat":61.47244,"alikulku":5.5,"lahde":"rekisteri","tunnus":"H-2646"},
+    {"nimi":"Rajasalmen silta","lon":23.593505,"lat":61.472317,"alikulku":5.5,"lahde":"rekisteri","tunnus":"H-1147"},
+    {"nimi":"Tampere - Hämeenlinna väylä","lon":23.594497,"lat":61.472241,"alikulku":5.5,"lahde":"merkki","tunnus":""},
+    {"nimi":"Tampere - Hämeenlinna väylä","lon":23.593867,"lat":61.47216,"alikulku":5.5,"lahde":"merkki","tunnus":""},
+    {"nimi":"Tampere - Hämeenlinna väylä","lon":23.593651,"lat":61.472128,"alikulku":5.5,"lahde":"merkki","tunnus":""},
+    {"nimi":"Valkeakoski - Länkipohja väylä","lon":24.21131,"lat":61.467523,"alikulku":4.4,"lahde":"merkki","tunnus":""},
+    {"nimi":"Pelisalmen silta","lon":24.211239,"lat":61.467454,"alikulku":4.4,"lahde":"rekisteri","tunnus":"H-629"},
+    {"nimi":"Valkeakoski - Länkipohja väylä","lon":24.211317,"lat":61.467413,"alikulku":4.4,"lahde":"merkki","tunnus":""},
+    {"nimi":"Valkeakoski - Länkipohja väylä","lon":24.142104,"lat":61.420516,"alikulku":4.5,"lahde":"merkki","tunnus":""},
+    {"nimi":"Kaivannon silta","lon":24.141989,"lat":61.4205,"alikulku":4.5,"lahde":"rekisteri","tunnus":"H-25"},
+    {"nimi":"Valkeakoski - Länkipohja väylä","lon":24.141924,"lat":61.420465,"alikulku":4.5,"lahde":"merkki","tunnus":"54"},
+    {"nimi":"Lempäälän kanavan silta","lon":23.751682,"lat":61.30727,"alikulku":5.5,"lahde":"merkki","tunnus":""},
+    {"nimi":"Tampere - Hämeenlinna väylä","lon":23.757979,"lat":61.307257,"alikulku":5.5,"lahde":"merkki","tunnus":"55"},
+    {"nimi":"Pyhävanan silta","lon":23.757686,"lat":61.307233,"alikulku":5.5,"lahde":"rekisteri","tunnus":"H-1176"},
+    {"nimi":"Harhalansalmen silta","lon":24.297411,"lat":61.293766,"alikulku":4.5,"lahde":"rekisteri","tunnus":"H-379"},
+    {"nimi":"Mallasvesi - Vihavuosi väylä","lon":24.297265,"lat":61.293729,"alikulku":4.5,"lahde":"merkki","tunnus":""},
+    {"nimi":"Mallasvesi - Vihavuosi väylä","lon":24.297409,"lat":61.293711,"alikulku":4.5,"lahde":"merkki","tunnus":""}
+  ];
+  var api = { lahde: 'Väylävirasto, taitorakennerekisteri ja vesiväylätiedot, CC BY 4.0, haettu 2.1.2027', lista: LISTA };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sillat = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -10279,6 +10620,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         var seen = {}; lights.forEach(function (l) { seen[String(l.numero)] = 1; });
         root.Loistot.lista.forEach(function (a) {
           if (seen[a.numero]) return;
+          if (root.Alue && !root.Alue.kuuluu(a.lon, a.lat)) return;   // taulukossa ovat molempien alueiden valot: vain valitun alueen järven valot (toisen järven pinta on 18 m eri tasolla)
           var w = root.Paikka.lonlatToWorld(a.lon, a.lat), d = Math.hypot(w.x - x, w.y - y);
           if (d > S.lightRadius) return;   // myös lähellä oleva valo, jonka turvalaiteruutua ei ole vielä luettu, näkyy heti taulukosta
           lights.push({ numero: a.numero, nimi: a.nimi, tyyppi: a.tyyppi, x: w.x, y: w.y, maanpinta: 0, valoKorkeus: a.h, valotunnus: a.tunnus, nakyvyys: a.kantama, valaistu: true, kaukana: true, tarkka: a.tarkka,
@@ -10355,7 +10697,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 (function (root) {
   'use strict';
   var THREE = root.THREE, P = root.Paikka;
-  var LAKE = P.LAKE_Z;
+  var LAKE = P.LAKE_Z;   // valitun alueen järven pinta (alue.js)
   var SETTINGS = { nasinneulaHeightAboveGround: 168, shaftBaseR: 4.6, shaftTopR: 3.3, plateR: 13.5, chimneyBaseR: 4.2, chimneyTopR: 2.5, tampellaBaseR: 3.6, tampellaTopR: 2.0 };
   var C = {
     concrete: [0.74, 0.73, 0.70], deck: [0.66, 0.66, 0.65], glass: [0.18, 0.23, 0.28], roof: [0.80, 0.80, 0.78],
@@ -10536,7 +10878,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 <script>
 /* Simulaattori – laiturit, aallonmurtajat ja vesikivet 3D-näkymään (three.js).
  *
- * Lähde on aineistopaketin kerros vesieste (nasijarvi.pmtiles, z16-ruudut). Z16 valitaan, koska harvemmilla zoomeilla pisteet (kivet) on harvennettu pois.
+ * Lähde on aineistopaketin kerros vesieste (alueen vektoriruudut, z16). Z16 valitaan, koska harvemmilla zoomeilla pisteet (kivet) on harvennettu pois.
  * Piirretään alle 1 500 m:n päässä aluksesta:
  *  - laituri_kapea (viiva): 2 m leveä taso, jonka kansi on 0,5 m vedenpinnan yläpuolella ja jonka reunassa on harmaa sivupinta
  *  - laituri_leveä (viiva tai alue): viiva 5 m leveänä tasona, alue sellaisenaan, samalla tavalla kuin kapea
@@ -10834,7 +11176,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
 <script>
 /* Simulaattori – sillat 3D-näkymään (three.js).
  *
- * Lähde on aineistopaketin kerros tie (nasijarvi.pmtiles) ja sen kenttä taso (MML:n tasosijainti). Silta on tieosuus, jonka taso on suurempi kuin 0.
+ * Lähde on aineistopaketin kerros tie (alueen vektoriruudut) ja sen kenttä taso (MML:n tasosijainti). Silta on tieosuus, jonka taso on suurempi kuin 0.
  * Veden päällä oleva osa tunnistetaan saman ruudun maastokuvioista (jarvi ja virtavesi). Piirretään alle 2 500 m:n päässä aluksesta:
  *  - siltaosuus = veden päällä oleva osa + 15 m maalle kummassakin päässä (rajattuna taso > 0 -osuuteen), ruutujen rajalla katkenneet osat ommellaan yhteen
  *  - kansi: leveys tieluokan mukaan (valtatie ja kantatie 12 m, muu autotie 8 m, kevyen liikenteen väylä 4 m, rautatie 5 m), paksuus 1,2 m,
@@ -10845,22 +11187,39 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
  * Ruudut luetaan zoomilla 14: siltojen viivat ja vesialueet ovat samat kuin z16:ssa (vertailu: veden päällä olevan osan pituus eroaa alle 1 %), mutta ruutuja on noin 16 kertaa vähemmän.
  * Kaikki yhdeksi yhdistetyksi verkoksi (yksi piirtokutsu), joka rakennetaan uudelleen, kun alus on liikkunut yli 150 m, uusia ruutuja on tullut tai maasto on tarkentunut.
  * Siltaosuuden nimi (tieluokan nimi-kenttä) säilytetään tiedoissa (list ja info), mutta sitä ei piirretä.
+ *
+ * Alikulkukorkeus (2.1.2027). Tiekerroksessa ei ole sillan korkeutta, joten kannen alapinta on yleensä arvio (yllä). Sillalle, jolle Väyläviraston
+ * taulukossa (sillat.js: taitorakennerekisteri ja alikulkukorkeuden vesiliikennemerkit) on alikulkukorkeus, käytetään sitä (applyClearances):
+ *  - taulukon piste kuuluu siltaosuuteen, jos se on enintään 35 m osuuden viivasta. Usean pisteen sillalla käytetään pienintä korkeutta.
+ *  - kannen alapinta on veden päällä ilmoitetulla korkeudella vedenpinnasta ja nousee maalla päiden maanpinnan tasolle, jos maa on korkeammalla
+ *  - taulukon pisteen kohdalle jää kulkuaukko: pilaria ei tehdä 15 m lähemmäs pistettä sillan suunnassa (rekisterin piste on sillan keskikohta
+ *    ja merkki on kulkuaukon kohdalla)
+ *  - kansi on este alukselle, jonka korkeus vesiviivasta on suurempi kuin alikulkukorkeus (lowDecks, törmäys tormays.js:ssä)
+ * Avattavien siltojen rivejä (Muroleen kääntösilta) ei käytetä. Sillalla, jota ei ole taulukossa, alikulkukorkeus on arvio: piirretyn kannen alapinnan
+ * pienin korkeus veden päällä (clearEst). Alueen asetus (alue.js, kenttä sillat) päättää, onko arvioitu kansi este (arvioEste) ja mikä on arvion
+ * alaraja (arvioAlaraja). Näsijärvellä arvio ei ole este ja alaraja on 4 m kuten ennen, Pyhäjärvellä arvio on este ja alaraja on matalampi.
+ * Alueen omat alikulkukorkeudet (sillat.omat) lisätään taulukkoon, jos sillan todellinen korkeus tiedetään muualta.
+ * Jokaisen lähellä olevan sillan alikulkukorkeus ja sen lähde on luettavissa funktiolla clearances (simulaattorissa __sim.sillat()).
+ * Korkeudet ovat vedenpinnasta, ja vedenpinta on valitun alueen järven pinta (Paikka.LAKE_Z, alue.js).
  * Moduulin puhtaat funktiot (tileItems, assemble ja buildGeometry) toimivat myös Nodessa testejä varten. */
 (function (root) {
   'use strict';
   var THREE = root.THREE, P = root.Paikka, A = root.Aineisto;
+  var ALUE_SILLAT = root.Alue && root.Alue.nyt().sillat ? root.Alue.nyt().sillat : null;   // valitun alueen silta-asetukset (alue.js), null = oletukset (testit)
   var Z = 14, DEM_Z = 14, RADIUS = 2500, REBUILD_M = 150, MAX_ACTIVE = 4, MAX_TILES = 220, RAD = Math.PI / 180;
   var SET = {
     widthMajor: 12, widthRoad: 8, widthPath: 4, widthRail: 5,   // kannen leveys (m)
     deckT: 1.2,                                                    // kannen paksuus (m)
-    minClear: 4,                                                   // alapinnan vähimmäiskorkeus vedenpinnasta (m)
+    minClear: ALUE_SILLAT && ALUE_SILLAT.arvioAlaraja > 0 ? ALUE_SILLAT.arvioAlaraja : 4,   // arvioidun alapinnan vähimmäiskorkeus vedenpinnasta (m), alueen asetuksista (oletus 4)
     railH: 1.1, railW: 0.2,                                        // kaiteen korkeus ja paksuus (m)
     pierW: 1.5, pierStep: 25, pierBottom: -2.5,                    // pilarin leveys, väli ja alapää vedenpinnasta (m)
     landExt: 15,                                                   // maalle jäävä osa kummassakin päässä (m)
     step: 2,                                                       // veden tunnistuksen näytevälin (m)
     minWater: 10,                                                  // lyhyempää vesiylitystä (puro, lampi) ei piirretä (m): neljän metrin vähimmäiskorkeus tekisi siitä korkean laatikon
     rdpTol: 0.3,                                                   // kaarevan sillan yksinkertaistus (m)
-    stitchTol: 1.5                                                 // ruudun rajalla katkenneiden osien yhdistämistoleranssi (m)
+    stitchTol: 1.5,                                                // ruudun rajalla katkenneiden osien yhdistämistoleranssi (m)
+    clearMatchM: 35,                                               // alikulkukorkeuden taulukon piste kuuluu siltaan, jos se on enintään näin kaukana siltaviivasta (m)
+    openHalfM: 15                                                  // kulkuaukon puolileveys taulukon pisteen kohdalla sillan suunnassa (m): tälle välille ei tehdä pilaria
   };
   var C = {
     deck: [0.74, 0.74, 0.72], deckSide: [0.62, 0.62, 0.60], rail: [0.42, 0.42, 0.43], pier: [0.66, 0.66, 0.64],
@@ -11052,6 +11411,89 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     return spansOf(stitch(pcs));
   }
 
+  // ---------- alikulkukorkeus ----------
+  // Pisteen (e, n) lähin kohta siltaosuuden viivalla: { d: etäisyys (m), s: kaarenpituus osuuden alusta (m) }
+  function nearestOnSpan(sp, e, n) {
+    var best = { d: 1e18, s: 0 };
+    for (var i = 0; i + 1 < sp.E.length; i++) {
+      var ax = sp.E[i], ay = sp.N[i], dx = sp.E[i + 1] - ax, dy = sp.N[i + 1] - ay, l2 = dx * dx + dy * dy;
+      var t = l2 > 0 ? Math.max(0, Math.min(1, ((e - ax) * dx + (n - ay) * dy) / l2)) : 0, d = Math.hypot(ax + t * dx - e, ay + t * dy - n);
+      if (d < best.d) { best.d = d; best.s = sp.S[i] + (sp.S[i + 1] - sp.S[i]) * t; }
+    }
+    return best;
+  }
+  // Taulukon rivit (sillat.js: { lon, lat, alikulku, nimi, avattava }) TM35FIN-pisteiksi. Avattavien siltojen rivit jätetään pois.
+  function clearancePoints(list) {
+    var out = [];
+    (list || []).forEach(function (r) {
+      if (!r || r.avattava || !(Number(r.alikulku) > 0)) return;
+      var en = r.e != null && r.n != null ? { e: r.e, n: r.n } : P.lonlatToEN(r.lon, r.lat);
+      out.push({ e: en.e, n: en.n, alikulku: Number(r.alikulku), nimi: r.nimi || '' });
+    });
+    return out;
+  }
+  // Merkitsee siltaosuuksiin taulukon alikulkukorkeuden: sp.clear (m vedenpinnasta tai null, kun siltaa ei ole taulukossa), sp.clearName (taulukon nimi)
+  // ja sp.open (kulkuaukkojen kohdat kaarenpituuksina). points = clearancePoints-tulos. Palauttaa saman listan.
+  function applyClearances(spans, points) {
+    (spans || []).forEach(function (sp) {
+      sp.clear = null; sp.clearName = null; sp.open = [];
+      (points || []).forEach(function (p) {
+        var q = nearestOnSpan(sp, p.e, p.n);
+        if (q.d > SET.clearMatchM) return;
+        sp.open.push(q.s);
+        if (sp.clear == null || p.alikulku < sp.clear) { sp.clear = p.alikulku; sp.clearName = p.nimi; }
+      });
+    });
+    return spans;
+  }
+  // true, jos kaarenpituus s on siltaosuuden kulkuaukossa (pilaria ei tehdä). Sama sääntö 3D-verkossa (addSpan) ja törmäyksessä (tormays.js).
+  function inOpening(sp, s) {
+    var o = sp.open; if (!o || !o.length) return false;
+    for (var i = 0; i < o.length; i++) if (Math.abs(s - o[i]) < SET.openHalfM) return true;
+    return false;
+  }
+  // Kannen alapinnan korkeus vedenpinnasta kaarenpituudella s. hA ja hB = maanpinnan korkeus osuuden päissä (m vedenpinnasta).
+  //  - alikulkukorkeus tunnetaan: veden päällä ilmoitettu korkeus, maalle jäävissä päissä lineaarisesti pään maanpinnan tasolle, jos maa on korkeammalla
+  //  - muuten arvio: lineaarinen päiden maanpinnan korkeuksien välillä, vähintään minClear
+  function deckBottom(sp, s, hA, hB) {
+    var L = sp.L;
+    if (sp.clear != null) {
+      var c = sp.clear, swA = sp.sw0 > 1 ? sp.sw0 : 0, swB = sp.sw1 < L - 1 ? sp.sw1 : L;
+      if (swA > 0 && s < swA) return c + (Math.max(c, hA) - c) * (1 - s / swA);
+      if (swB < L && s > swB) return c + (Math.max(c, hB) - c) * ((s - swB) / (L - swB));
+      return c;
+    }
+    return Math.max(SET.minClear, hA + (hB - hA) * (L > 0 ? s / L : 0));
+  }
+  // Siltaosuuden alikulkukorkeus ja sen lähde: { m, src }. src = 'taulukko' (sillat.js tai alueen omat), 'arvio' (piirretyn kannen alapinnan pienin
+  // korkeus veden päällä, saadaan vasta kun päiden maanpinta on luettu korkeusmallista ja verkko rakennettu) tai null, kun korkeutta ei vielä ole.
+  function clearanceOf(sp) {
+    if (sp.clear != null) return { m: sp.clear, src: 'taulukko' };
+    if (sp.clearEst != null) return { m: sp.clearEst, src: 'arvio' };
+    return { m: null, src: null };
+  }
+  // Kannet, joiden ali alus ei mahdu: siltaosuudet, joiden alikulkukorkeus on pienempi kuin aluksen korkeus vesiviivasta (heightM).
+  // Taulukon korkeus on aina mukana, arvioitu korkeus vain kun useEst on tosi (alueen asetus arvioEste).
+  // Palauttaa kannen veden päällä olevat osat janoina [{ e0, n0, e1, n1, w (kannen leveys), clear, src, name }].
+  function lowDecks(spans, heightM, useEst) {
+    var out = [];
+    if (!(heightM > 0)) return out;
+    (spans || []).forEach(function (sp) {
+      var c = clearanceOf(sp);
+      if (c.m == null || (c.src === 'arvio' && !useEst) || !(c.m < heightM)) return;
+      var cp = { E: sp.E, N: sp.N, W: sp.W }, w = widthOf(sp.k), idx = rdp(sp.E, sp.N, SET.rdpTol);
+      (sp.runs && sp.runs.length ? sp.runs : [[sp.sw0, sp.sw1]]).forEach(function (r) {
+        var sv = [r[0]]; idx.forEach(function (i) { if (sp.S[i] > r[0] + 0.05 && sp.S[i] < r[1] - 0.05) sv.push(sp.S[i]); }); sv.push(r[1]);
+        for (var k = 0; k + 1 < sv.length; k++) {
+          var a = pointAt(cp, sp.S, sv[k]), b = pointAt(cp, sp.S, sv[k + 1]);
+          if (Math.hypot(b.e - a.e, b.n - a.n) < 0.05) continue;
+          out.push({ e0: a.e, n0: a.n, e1: b.e, n1: b.n, w: w, clear: c.m, src: c.src, name: sp.clearName || sp.name || '' });
+        }
+      });
+    });
+    return out;
+  }
+
   // ---------- geometria ----------
   function Acc() { this.pos = []; this.nor = []; this.col = []; this.tris = 0; }
   // Kolmio annetulla pinnan normaalilla: kärkien järjestys käännetään tarvittaessa vastapäivään normaalin suunnasta katsottuna (Lambert + kaksipuolinen pinta)
@@ -11087,12 +11529,14 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     var cDeck = rail ? C.railDeck : C.deck, cSide = rail ? shade(C.railDeck, 0.85) : C.deckSide, cRail = rail ? C.railRail : C.rail, cPier = rail ? C.railPier : C.pier;
     var gA = groundAt(sp.E[0], sp.N[0]), gB = groundAt(sp.E[sp.E.length - 1], sp.N[sp.N.length - 1]), unknown = (gA == null ? 1 : 0) + (gB == null ? 1 : 0);
     var hA = gA == null ? 0 : gA, hB = gB == null ? 0 : gB;
-    // alapinnan korkeus kaarenpituudella: lineaarinen päiden maanpinnan korkeuksien välillä, vähintään minClear
-    var hb = function (s) { return Math.max(SET.minClear, hA + (hB - hA) * (L > 0 ? s / L : 0)); };
+    // alapinnan korkeus kaarenpituudella: taulukon alikulkukorkeus, jos silta on taulukossa, muuten arvio (deckBottom)
+    var hb = function (s) { return deckBottom(sp, s, hA, hB); };
     // pisteet: Douglas-Peucker, lisäksi kohdat, joissa alapinnan viiva taittuu (minClear) ja joissa maalle jäävä pää alkaa
     var idx = rdp(sp.E, sp.N, SET.rdpTol), sv = idx.map(function (i) { return S[i]; });
-    if ((hA - SET.minClear) * (hB - SET.minClear) < 0) sv.push(L * (SET.minClear - hA) / (hB - hA));
+    if (sp.clear == null && (hA - SET.minClear) * (hB - SET.minClear) < 0) sv.push(L * (SET.minClear - hA) / (hB - hA));
     var swA = sp.sw0 > 1 ? sp.sw0 : 0, swB = sp.sw1 < L - 1 ? sp.sw1 : L;
+    // Arvioitu alikulkukorkeus: alapinnan pienin korkeus veden päällä (alapinta on suora, joten pienin arvo on vesiosuuden päässä). Vain kun päiden maanpinta tunnetaan.
+    sp.clearEst = sp.clear == null && unknown === 0 ? Math.min(hb(swA), hb(swB)) : null;
     if (swA > 0) sv.push(swA); if (swB < L) sv.push(swB);
     sv.sort(function (a, b) { return a - b; });
     var vs = []; sv.forEach(function (s) { if (!vs.length || s - vs[vs.length - 1] > 0.05) vs.push(s); });
@@ -11142,7 +11586,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     t1 = acc.tris;
     var ncol = hw * 2 >= 10 ? 3 : hw * 2 >= 7 ? 2 : 1, pw = SET.pierW / 2, piers = 0;
     for (var s = SET.pierStep / 2; s < L; s += SET.pierStep) {
-      var q = pointAt(cp, S, s); if (!q.w) continue;
+      var q = pointAt(cp, S, s); if (!q.w || inOpening(sp, s)) continue;   // kulkuaukkoon ei tehdä pilaria
       var q2 = pointAt(cp, S, Math.min(L, s + 1)), q1 = pointAt(cp, S, Math.max(0, s - 1)), tx = q2.e - q1.e, tz = -(q2.n - q1.n), tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
       var nx = -tz, nz = tx, top = hb(s) + 0.1, bot = SET.pierBottom, cx = q.e - oe, cz = -(q.n - on);
       for (var k = 0; k < ncol; k++) {
@@ -11172,7 +11616,10 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       for (var k in r.tris) st.tris[k] += r.tris[k];
       st.list.push({
         name: sp.name, num: sp.num, luokka: sp.luokka, k: sp.k, width: widthOf(sp.k), length: sp.L, waterM: sp.waterM, tris: r.total, piers: r.piers,
-        e0: sp.E[0], n0: sp.N[0], e1: sp.E[sp.E.length - 1], n1: sp.N[sp.N.length - 1], deckBottomA: r.deckBottomA, deckBottomB: r.deckBottomB, groundA: r.groundA, groundB: r.groundB
+        e0: sp.E[0], n0: sp.N[0], e1: sp.E[sp.E.length - 1], n1: sp.N[sp.N.length - 1], deckBottomA: r.deckBottomA, deckBottomB: r.deckBottomB, groundA: r.groundA, groundB: r.groundB,
+        clear: sp.clear == null ? null : sp.clear, clearName: sp.clearName || null,   // taulukon alikulkukorkeus (null = arvioitu kansi)
+        clearance: clearanceOf(sp).m, clearSrc: clearanceOf(sp).src, sw0: sp.sw0, sw1: sp.sw1,   // käytetty alikulkukorkeus ja sen lähde
+        wE: pointAt({ E: sp.E, N: sp.N, W: sp.W }, sp.S, (sp.sw0 + sp.sw1) / 2).e, wN: pointAt({ E: sp.E, N: sp.N, W: sp.W }, sp.S, (sp.sw0 + sp.sw1) / 2).n   // vesiosuuden keskikohta
       });
     });
     var g = new THREE.BufferGeometry();
@@ -11185,10 +11632,14 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
   }
 
   // ---------- 3D-kohde ----------
-  // opts: radius, groundAt(x, y) (valinnainen: maailmakoordinaatit -> maanpinnan korkeus vedenpinnasta tai null, oletuksena korkeusmalli z14)
+  // opts: radius, groundAt(x, y) (valinnainen: maailmakoordinaatit -> maanpinnan korkeus vedenpinnasta tai null, oletuksena korkeusmalli z14),
+  // clearances (valinnainen: alikulkukorkeuksien taulukko, oletuksena sillat.js eli root.Sillat.lista)
   function create(scene, opts) {
     opts = opts || {};
     var radius = opts.radius || RADIUS;
+    // alikulkukorkeudet: Väyläviraston taulukko (sillat.js) ja alueen omat lisäykset (alue.js, sillat.omat)
+    var clearPts = clearancePoints(opts.clearances || (root.Sillat ? root.Sillat.lista : []).concat(ALUE_SILLAT && ALUE_SILLAT.omat ? ALUE_SILLAT.omat : []));
+    var rev = 0;
     var mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     var mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); mesh.name = 'sillat'; mesh.frustumCulled = false; mesh.visible = false; mesh.matrixAutoUpdate = false;
     scene.add(mesh);
@@ -11253,11 +11704,12 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       var list = [], key = [];
       ts.forEach(function (t) { if (t.st === 2 && t.items) { list.push(t.items); if (t.items.pieces.length) key.push(t.key); } });
       key.sort(); var k = key.join('|') + '#' + ts.filter(function (t) { return t.st === 2; }).length, t0 = performance.now(), asmMs = 0;
-      if (k !== spansKey) { spans = assemble(list); spansKey = k; asmMs = performance.now() - t0; }
+      if (k !== spansKey) { spans = applyClearances(assemble(list), clearPts); spansKey = k; asmMs = performance.now() - t0; }
       var r = buildGeometry(spans, boat.x, boat.y, radius, P.getOrigin(), groundAtEN);
       r.stats.ms = performance.now() - t0; r.stats.asmMs = asmMs; msMax = Math.max(msMax, r.stats.ms); builds++;
       var old = mesh.geometry; mesh.geometry = r.geometry; old.dispose();
       mesh.visible = r.stats.total > 0; stats = r.stats;
+      spans.rev = ++rev;   // arvioidut alikulkukorkeudet (clearEst) päivittyvät rakennuksessa: törmäysmoduuli laskee esteet uudelleen, kun luku vaihtuu
       last.x = boat.x; last.y = boat.y; dirty = false;
     }
     function sync(x, y, force) {
@@ -11272,14 +11724,25 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     function idle() { var busy = false; tiles.forEach(function (t) { if (t.st < 2) busy = true; }); return !busy && !dirty && !demPending; }
     function info() { return { tiles: tiles.size, loaded: Array.from(tiles.values()).filter(function (t) { return t.st === 2; }).length, stats: stats, visible: mesh.visible, dem: dem.size, builds: builds, msMax: msMax }; }
     function list() { return stats ? stats.list.slice() : []; }
-    return { mesh: mesh, sync: sync, rebase: rebase, reset: reset, idle: idle, info: info, list: list, spans: function () { return spans; }, settings: SET };
+    // Lähellä olevien siltojen alikulkukorkeudet tarkistusta varten: [{ nimi, luokka, laji, leveys, vesiM, e, n, lon, lat (vesiosuuden keskikohta),
+    // alikulku (m vedenpinnasta), lahde ('taulukko' tai 'arvio'), etaisyys (m aluksesta) }], lähin ensin.
+    function clearances() {
+      var o = P.getOrigin(), bx = boat.x + o.e, by = boat.y + o.n;
+      return list().map(function (b) {
+        var ll = P.enToLonLat(b.wE, b.wN);
+        return { nimi: b.clearName || b.name || '', luokka: b.luokka, laji: b.k, leveys: b.width, vesiM: Math.round(b.waterM), e: Math.round(b.wE), n: Math.round(b.wN),
+          lon: Math.round(ll.lon * 1e5) / 1e5, lat: Math.round(ll.lat * 1e5) / 1e5, alikulku: b.clearance == null ? null : Math.round(b.clearance * 100) / 100, lahde: b.clearSrc,
+          etaisyys: Math.round(Math.hypot(b.wE - bx, b.wN - by)) };
+      }).sort(function (a, b) { return a.etaisyys - b.etaisyys; });
+    }
+    return { mesh: mesh, sync: sync, rebase: rebase, reset: reset, idle: idle, info: info, list: list, clearances: clearances, spans: function () { return spans; }, settings: SET };
   }
 
   // Liittää sillat näkymään (Nakyma.create-tulos): sillat piirtyvät joka kuvalla ennen render-kutsua ja seuraavat origon siirtoa (addExtra).
   // Maanpinnan korkeus luetaan korkeusmallista (maasto.pmtiles) samalla näytteistyksellä kuin maastoverkko.
   function attach(view, opts) {
     opts = opts || {};
-    var b = create(view.scene, { radius: opts.radius, groundAt: opts.groundAt });
+    var b = create(view.scene, { radius: opts.radius, groundAt: opts.groundAt, clearances: opts.clearances });
     var r0 = view.render;
     view.render = function (st) { b.sync(st.x, st.y); return r0.apply(view, arguments); };
     if (view.addExtra) view.addExtra(b);
@@ -11287,13 +11750,14 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     return b;
   }
 
-  var api = { create: create, attach: attach, tileItems: tileItems, assemble: assemble, stitch: stitch, spansOf: spansOf, buildGeometry: buildGeometry, kindOf: kindOf, widthOf: widthOf, SETTINGS: SET, RADIUS: RADIUS, COLORS: C, Z: Z };
+  var api = { create: create, attach: attach, tileItems: tileItems, assemble: assemble, stitch: stitch, spansOf: spansOf, buildGeometry: buildGeometry, kindOf: kindOf, widthOf: widthOf, SETTINGS: SET, RADIUS: RADIUS, COLORS: C, Z: Z,
+    clearancePoints: clearancePoints, applyClearances: applyClearances, nearestOnSpan: nearestOnSpan, inOpening: inOpening, deckBottom: deckBottom, clearanceOf: clearanceOf, lowDecks: lowDecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sillat3D = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
 <script>
-/* Veneet3D: venemallit, laituripaikat ja instanssipiirto Näsijärven simulaattoriin (three.js r128).
+/* Veneet3D: venemallit, laituripaikat ja instanssipiirto simulaattoriin (three.js r128).
  *
  * Käyttö:  var veneet = Veneet3D.luoVeneet(scene, asetukset);
  *          veneet.asetaLaiturit(vesiesteTiilet, Paikka.getOrigin(), { onVesi: vesiTesti });
@@ -12689,8 +13153,9 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
  *
  * Maasto on nelipuu: juuret ovat z12-ruutuja, ja aluksen lähellä ruutu jaetaan neljään aina z16:een asti.
  * Jokainen solmu on yksi korkeuskenttäverkko (CELLS x CELLS ruutua) ja yksi peiteteksturi.
- * Maanpinta on aina pelkkä korkeusmalli (maasto.pmtiles). Järven pinta on 95,5 m N2000 ja kuvassa y = 0, joten maailman y = korkeus - 95,5.
- * Lähdeaineiston vesialueet (korkeus alle 95,75 m) painetaan veden alle, jotta vesitaso peittää ne.
+ * Maanpinta on aina pelkkä korkeusmalli (maasto.pmtiles). Järven pinta (LAKE = Paikka.LAKE_Z, valitun alueen vedenpinta: Näsijärvi 95,5 m ja Pyhäjärvi noin 77,2 m N2000)
+ * on kuvassa y = 0, joten maailman y = korkeus - LAKE. Lähdeaineiston vesialueet (korkeus enintään LAKE + 0,25 m) painetaan veden alle, jotta vesitaso peittää ne.
+ * Samasta syystä muut vedenpinnat näkyvät oikein vain, jos ne ovat alempana: ylempi allas (esimerkiksi Lempäälän kanavan sulun yläpuoli) piirtyy maana.
  *
  * Vaihe 3j (ulkoasu):
  *  - Maanpinnan väri lasketaan pikseleittäin: maastokuvion luokka, puuston peittävyys ja lajisekoitus (lehtipuuosuus), pintakohina, jyrkät rinteet (yli 30 astetta)
@@ -16143,7 +16608,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
 <script>
 /* Simulaattori – kaupungin ja rannan valot yöllä (30.12.2026).
  *
- * Yöllä Näsijärven etelärannalla näkyy Tampereen valomeri: katuvalot, rakennusten valaistut ikkunat ja taivaan hehku kaupungin suunnassa.
+ * Yöllä Näsijärven etelärannalla ja Pyhäjärven pohjoisrannalla näkyy Tampereen valomeri: katuvalot, rakennusten valaistut ikkunat ja taivaan hehku kaupungin suunnassa.
  * Ilman niitä yönäkymä oli pikimusta, jossa näkyivät vain loistot. Valot tehdään z14-ruutujen tie- ja rakennus-kerroksista (sama MVT-aineisto
  * kuin maastossa) aluksen ympäriltä: katuvalo noin 45 m välein teiden varsilla 8 m korkeudella ja 1-2 valaistua ikkunaa noin 65 %:ssa rakennuksista.
  * Pisteet piirretään samanlaisina hehkuvina pistespriteinä kuin loistot (valot3d.js), syvyystesti päällä (mäet ja rakennukset peittävät), ja kirkkaus
@@ -16166,9 +16631,9 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
   var ZF = 11, RADIUS_F = 15000, STEP_F = 220, MAX_FAR = 9000;          // kaukovalot
   var KANT_KATU = 4.0, KANT_IKKUNA = 2.0, KANT_KAUKO = 6.0;              // nimelliset kantamat (M, 10 M:n näkyvyydellä)
   var SIGMA10 = 3 / 18520, SIGMA_SELKEA = 0.000139, KIIKARI = 40;        // samat kuin valot3d.js:ssä
-  var VEDENPINTA = 95.5;                                                 // Näsijärven pinta (m N2000), maailman y = korkeus - 95,5
+  var VEDENPINTA = root.Paikka && root.Paikka.LAKE_Z != null ? root.Paikka.LAKE_Z : 95.5;   // valitun alueen järven pinta (m N2000, alue.js), maailman y = korkeus - vedenpinta
   var VALAISTU_TIE = { 12111: 1, 12112: 1, 12121: 1, 12122: 1, 12131: 1, 12132: 1, 12141: 1, 12314: 1 };   // ajotiet sekä kävely- ja pyörätiet; polut, ajopolut ja talvitiet eivät
-  var KESKUSTA = { lon: 23.7610, lat: 61.4978 };   // Tampereen keskusta (Keskustori): taivaan hehkun suunta
+  var KESKUSTA = { lon: 23.7610, lat: 61.4978 };   // Tampereen keskusta (Keskustori): taivaan hehkun suunta. Sama molemmilla alueilla (Näsijärvi ja Pyhäjärvi ovat keskustan eri puolilla).
   var C_LED = [1.0, 0.93, 0.80], C_NA = [1.0, 0.70, 0.36], C_IKK = [1.0, 0.82, 0.56], C_ESTE = [1.0, 0.10, 0.06];
 
   function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; }
@@ -16611,7 +17076,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
  * Kamera: Map3DElementin kamera kiertää keskipistettä (center) etäisyydeltä range. Vaakasuoraan katsova silmäpiste saadaan asettamalla tilt 90 astetta
  * (0 = suoraan alas), jolloin kamera on keskipisteen kanssa samalla korkeudella range metriä keskipisteen takana. Keskipiste lasketaan siis silmäpisteestä
  * katseen suuntaan range metrin päähän. Korkeus on metreinä keskimerenpinnan yläpuolella (Googlen ohje: ABSOLUTE = EGM96-keskimerenpinta), eli
- * järven pinta 95,5 m N2000 plus silmän korkeus vedenpinnasta. N2000:n ja EGM96:n ero on Suomessa alle noin metrin (arvio, ei varmennettu),
+ * järven pinta (valitun alueen vedenpinta, alue.js: Näsijärvi 95,5 m N2000) plus silmän korkeus vedenpinnasta. N2000:n ja EGM96:n ero on Suomessa alle noin metrin (arvio, ei varmennettu),
  * ja korjaus on asetus altOffsetM (selaimen muisti sim.googleAltOffset).
  *
  * Vaihe 3n: Map3DElement on #v3-ruudun alin kerros ja oma three.js-kangas (läpinäkyvä tausta) on sen päällä, joten kartta ei enää piilota omaa näkymää.
@@ -16623,9 +17088,10 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
 (function (root) {
   'use strict';
   var RAD = Math.PI / 180;
+  var AL = root.Alue || (typeof require !== 'undefined' ? require('./alue.js') : null), ALUE = AL ? AL.nyt() : null;   // valittu alue: vedenpinta ja kameran varapaikka
 
   var SETTINGS = {
-    waterN2000M: 95.5,        // järven pinta, m N2000 (sama kuin Paikka.LAKE_Z)
+    waterN2000M: ALUE ? ALUE.vedenpinta : 95.5,   // järven pinta, m N2000 (sama kuin Paikka.LAKE_Z, alueen asetuksista)
     altOffsetM: 0,            // lisäkorjaus korkeuteen (m), jos N2000:n ja Googlen keskimerenpinnan ero näkyy
     eyeFwdM: 1.1,             // silmä aluksen kääntöpisteen edessä (nakyma.js: eyeX 6,1 - pivotX 5,0)
     eyeStbdM: -0.75,          // silmä kääntöpisteen oikealla puolella (negatiivinen = vasemmalla, navigoijan paikka)
@@ -17000,7 +17466,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
  * Kun ristit eivät osu Googlen kuvan kohteisiin, käyttäjä valitsee kohteen, painaa Osoita ja napauttaa kohteen oikean paikan Googlen kuvassa. Kahdesta kolmeen osoitusta riittää
  * sovittamaan oman kameran suunnan, nousukulman ja kuvakulman Googlen todelliseen kameraan (pienimmän neliösumman sovitus, google3d.js fitCalibration). Tulos tallentuu selaimen muistiin
  * (sim.googleKalib) ja tulee heti käyttöön. Hyväksymisraja on 0,5 astetta vaakasuunnassa ja 0,3 astetta pystysuunnassa.
- * Työkalu ei lähetä mitään verkkoon. */
+ * Työkalu ei lähetä mitään verkkoon. Tunnetut kohteet ja katselupaikat ovat Näsijärvellä, joten työkalu on käytössä vain Näsijärven alueella (alue.js, kenttä kalibrointi). */
 (function (root) {
   'use strict';
   var RAD = Math.PI / 180;
@@ -17028,7 +17494,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       var S = G.S, v = G.view, s = v.settings, hr = S.hdg * RAD, fw = s.eyeX - s.pivotX, sb = s.eyeY;
       var look = S.hdg + v.getGazeNow(), r = cv.getBoundingClientRect(), cal = Gg.getCalib();
       return {
-        eyeE: S.x + G.origin.e + Math.sin(hr) * fw + Math.cos(hr) * sb, eyeN: S.y + G.origin.n + Math.cos(hr) * fw - Math.sin(hr) * sb, eyeZ: 95.5 + v.eyeAboveWaterM() + (cal.altOffsetM || 0),
+        eyeE: S.x + G.origin.e + Math.sin(hr) * fw + Math.cos(hr) * sb, eyeN: S.y + G.origin.n + Math.cos(hr) * fw - Math.sin(hr) * sb, eyeZ: root.Paikka.LAKE_Z + v.eyeAboveWaterM() + (cal.altOffsetM || 0),
         look: look, vfov: v.vfovRequested(), w: r.width, h: r.height, cal: cal
       };
     }
@@ -18315,7 +18781,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
 
 </script>
 <script>
-/* Simulaattori – törmäykset laitureihin, aallonmurtajiin, vesikiviin ja siltojen pilareihin (vaihe 3k).
+/* Simulaattori – törmäykset laitureihin, aallonmurtajiin, vesikiviin, siltojen pilareihin ja liian mataliin siltoihin (vaihe 3k, sillan kansi 2.1.2027).
  *
  * Aluksen runkopolygoni (hull_offsets.json: kansiviiva, keula ja uimataso, yhteensä 13,5 m x 4,41 m, kääntöpiste mallin x = 5,0 m eli sama kuin 3D-näkymän runko)
  * tarkistetaan joka askeleella esteitä vastaan:
@@ -18324,6 +18790,12 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
  *  - vesikivi_pinnassa ja vesikivi_pinnan_ylapuolella ympyränä, jonka halkaisija on 1,5 m
  *  - sillan pilarit 1,5 m neliöinä (sama sijoittelu kuin sillat3d.js:ssä: 25 m välein veden päällä, leveällä kannella 2-3 rinnakkain)
  *  - laitureihin kiinnitetyt veneet (vaihe 3l): veneen suorakulmio (pituus x leveys, ruutusuunta) Veneet3D.lahella-rajapinnasta, jota kysytään vain aluksen ympäriltä. Veneet eivät liiku törmäyksessä.
+ *  - sillan kansi (2.1.2027): silta, jonka alikulkukorkeus on pienempi kuin käytössä olevan veneen korkeus vesiviivasta masto ylhäällä
+ *    (alue.js: Alue.vene().korkeusVedesta), on este kannen leveydeltä veden päällä, kuten mikä tahansa muu este. Mastoa ei kaadeta. Korkeampi silta päästää läpi.
+ *    Alikulkukorkeus on Väyläviraston taulukosta (sillat.js) tai, jos alueen asetus sallii (alue.js, sillat.arvioEste), piirretyn kannen arvio (sillat3d.js).
+ *    Näsijärvellä arvioitu kansi ei ole este, joten siellä vain taulukon sillat voivat pysäyttää aluksen. Jokainen esteeksi tullut silta kirjataan kerran
+ *    selaimen konsoliin (nimi, paikka, alikulkukorkeus, lähde ja veneen korkeus), ja luettelo on funktiossa lowBridges.
+ *    Yksinkertaistus: este koskee koko runkoa, joten alus pysähtyy, kun keula tulee kannen reunaan, vaikka korkein kohta (masto) on keulasta taaempana.
  * Esteet luetaan z16-ruuduista (vesieste-kerros, Laiturit3D.tileItems) alle 300 m:n päästä aluksesta ja pidetään TM35FIN-koordinaateissa (E, N), joten maailmakoordinaatiston
  * origon siirto ei vaikuta niihin. Sillat saadaan Sillat3D-moduulilta (spans), jotta vain 3D-näkymässä piirretyt pilarit ovat esteitä.
  *
@@ -18334,8 +18806,8 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
   var Z = 16, MAX_TILES = 120, RADIUS = 300, ROCK_R = 0.75, EXT_CUT = 0.05, PIVOT_X = 5.0, TOUCH_KN = 1.0;
   var WIDTH = { narrow: 2, wide: 5, brk: 4 };   // laiturit3d.js:n SET-leveydet, päivitetään moduulista, jos se on ladattu
   var PIER = { w: 1.5, step: 25 };               // sillat3d.js:n pierW ja pierStep
-  var KIND_NAME = { laituri: 'Laituri', aallonmurtaja: 'Aallonmurtaja', kivi: 'Vesikivi', pilari: 'Sillan pilari', vene: 'Vene' };
-  var KIND_ACC = { laituri: 'laituriin', aallonmurtaja: 'aallonmurtajaan', kivi: 'vesikiveen', pilari: 'sillan pilariin', vene: 'veneeseen' };
+  var KIND_NAME = { laituri: 'Laituri', aallonmurtaja: 'Aallonmurtaja', kivi: 'Vesikivi', pilari: 'Sillan pilari', vene: 'Vene', silta: 'Sillan kansi' };
+  var KIND_ACC = { laituri: 'laituriin', aallonmurtaja: 'aallonmurtajaan', kivi: 'vesikiveen', pilari: 'sillan pilariin', vene: 'veneeseen', silta: 'sillan kanteen' };
   var BOAT_MARGIN = 14;   // veneiden haun lisäsäde (m) rungon kehän säteen yli: veneen suorakulmion puolikas lävistäjä on enintään noin 5,3 m
 
   // ---------- runkopolygoni ----------
@@ -18442,6 +18914,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       var hw = widthOf(sp.k) / 2, ncol = hw * 2 >= 10 ? 3 : hw * 2 >= 7 ? 2 : 1, L = sp.L;
       for (var s = step / 2; s < L; s += step) {
         var q = pointAt(sp, s); if (!q.w) continue;
+        if (root.Sillat3D && root.Sillat3D.inOpening && root.Sillat3D.inOpening(sp, s)) continue;   // kulkuaukossa ei ole pilaria (sama sääntö kuin sillat3d.js:ssä)
         var q2 = pointAt(sp, Math.min(L, s + 1)), q1 = pointAt(sp, Math.max(0, s - 1)), tx = q2.e - q1.e, ty = q2.n - q1.n, tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
         var nx = ty, ny = -tx;                                   // oikea normaali (sama kuin sillat3d.js:n (nx, nz) = (-tz, tx) kun z = -N)
         for (var k = 0; k < ncol; k++) {
@@ -18449,6 +18922,37 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
           out.push({ t: 'r', kind: 'pilari', cx: q.e + nx * off, cy: q.n + ny * off, ux: tx, uy: ty, a: pw, b: pw, rad: pw * Math.SQRT2 });
         }
       }
+    });
+    return out;
+  }
+
+  // Sillan kansi esteenä (2.1.2027): sillat, joiden alikulkukorkeus on pienempi kuin aluksen korkeus vesiviivasta (heightM). Kannen veden päällä olevat
+  // osat ovat suorakulmioita kannen leveydeltä (Sillat3D.lowDecks). useEst = myös arvioitu alikulkukorkeus kelpaa (alueen asetus sillat.arvioEste).
+  // Esteessä on mukana sillan nimi, alikulkukorkeus ja sen lähde ilmoitusta varten.
+  function deckObstacles(spans, heightM, useEst) {
+    var out = [], S3 = root.Sillat3D;
+    if (!S3 || !S3.lowDecks) return out;
+    S3.lowDecks(spans, heightM, useEst).forEach(function (d) {
+      var r = rectFrom(d.e0, d.n0, d.e1, d.n1, d.w, 0, 0, 'silta');
+      if (r) { r.clear = d.clear; r.src = d.src; r.name = d.name; out.push(r); }
+    });
+    return out;
+  }
+  // Esteeksi tulleet sillat luettelona: [{ nimi, e, n, lon, lat, alikulku, lahde, veneenKorkeus }]. Lähekkäiset kannen osat (saman sillan rinnakkaiset
+  // ajoradat ja kevyen liikenteen väylät, alle 60 m) ovat yksi rivi, paikka = osien keskipiste.
+  function lowBridgeList(obs, heightM) {
+    var groups = [], out = [];
+    obs.forEach(function (o) {
+      if (o.kind !== 'silta') return;
+      var g = null;
+      for (var i = 0; i < groups.length && !g; i++) { var q = groups[i]; if (q.nimi === (o.name || '') && q.alikulku === o.clear && Math.hypot(q.se / q.n - o.cx, q.sn / q.n - o.cy) < 60) g = q; }
+      if (!g) { g = { nimi: o.name || '', alikulku: o.clear, lahde: o.src, se: 0, sn: 0, n: 0 }; groups.push(g); }
+      g.se += o.cx; g.sn += o.cy; g.n++;
+    });
+    groups.forEach(function (g) {
+      var e = g.se / g.n, n = g.sn / g.n, ll = root.Paikka ? root.Paikka.enToLonLat(e, n) : null;
+      out.push({ nimi: g.nimi, e: Math.round(e), n: Math.round(n), lon: ll ? Math.round(ll.lon * 1e5) / 1e5 : null, lat: ll ? Math.round(ll.lat * 1e5) / 1e5 : null,
+        alikulku: Math.round(g.alikulku * 100) / 100, lahde: g.lahde, veneenKorkeus: heightM });
     });
     return out;
   }
@@ -18543,13 +19047,31 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       var ob = list[q], dx = ob.cx - e, dy = ob.cy - n, rr = HULL_R + ob.rad;
       if (dx * dx + dy * dy > rr * rr) continue;
       var h = hitObstacle(H, ob);
-      if (h && (!best || h.pen > best.pen)) best = { kind: ob.kind, pen: h.pen, e: h.e, n: h.n };
+      if (h && (!best || h.pen > best.pen)) { best = { kind: ob.kind, pen: h.pen, e: h.e, n: h.n }; if (ob.kind === 'silta') { best.clear = ob.clear; best.src = ob.src; best.name = ob.name; } }
     }
     return best;
   }
 
   // ---------- ruudut ja tila ----------
-  var tiles = new Map(), pending = new Set(), bridgeSrc = null, boatSrc = null, bridgeCache = { spans: null, obs: [] }, scratch = new Float64Array(NH * 2);
+  var tiles = new Map(), pending = new Set(), bridgeSrc = null, boatSrc = null, bridgeCache = { spans: null, rev: null, h: null, est: null, obs: [], low: [] }, scratch = new Float64Array(NH * 2);
+  var boatH = null, estOn = null, lowLogged = {};
+  function alue() { return root.Alue || (typeof require !== 'undefined' ? require('./alue.js') : null); }
+  // Aluksen korkeus vesiviivasta (m) siltojen alikulkusääntöä varten: käytössä olevan veneen korkeus masto ylhäällä veneiden taulukosta (alue.js, Alue.vene()).
+  // Pyhäjärvellä vene on Turva vasta, kun sen malli on valmis (malliValmis), siihen asti Repa. Testi voi antaa korkeuden itse (setBoatHeight, null palauttaa
+  // taulukon arvon). Ilman aluemoduulia (yksittäiset testisivut) korkeutta ei tunneta, eikä sillan kansi ole este.
+  function boatHeight() {
+    if (boatH != null) return boatH;
+    var AL = alue(), v = AL ? AL.vene() : null;
+    return v && v.korkeusVedesta > 0 ? v.korkeusVedesta : 0;
+  }
+  function setBoatHeight(m) { boatH = m == null ? null : Number(m); }
+  // Onko arvioitu kansi este: alueen asetus sillat.arvioEste (Näsijärvi ei, Pyhäjärvi kyllä). Testi voi ohittaa asetuksen (setUseEstimates, null palauttaa asetuksen).
+  function useEstimates() {
+    if (estOn != null) return estOn;
+    var AL = alue(), a = AL ? AL.nyt() : null;
+    return !!(a && a.sillat && a.sillat.arvioEste);
+  }
+  function setUseEstimates(on) { estOn = on == null ? null : !!on; }
   function P() { return root.Paikka; }
   function tileOfEN(e, n) {
     var ll = P().enToLonLat(e, n), t = P().lonlatToTile(ll.lon, ll.lat, Z);
@@ -18581,18 +19103,27 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     var o = orig || P().getOrigin(), c = tileOfEN(x + o.e, y + o.n);
     return tiles.has(c.tx + '/' + c.ty);
   }
-  function clear() { tiles.clear(); pending.clear(); bridgeCache = { spans: null, obs: [] }; }
+  function clear() { tiles.clear(); pending.clear(); bridgeCache = { spans: null, rev: null, h: null, est: null, obs: [], low: [] }; }
   // Sillat: lähde palauttaa Sillat3D-kohteen spans()-listan. Pilarit lasketaan uudelleen vain, kun lista vaihtuu.
   function setBridgeSource(fn) { bridgeSrc = fn; }
   // Veneet (vaihe 3l): lähde palauttaa veneet pisteen (e, n) ympäriltä TM35FIN-koordinaateissa (null = ei veneitä). Veneet haetaan joka tarkistuksella vain rungon ympäriltä.
   function setBoatSource(fn) { boatSrc = fn; }
   function bridgeObs() {
-    var sp = bridgeSrc ? bridgeSrc() : null;
-    if (sp !== bridgeCache.spans) {
-      bridgeCache = { spans: sp, obs: sp && root.Sillat3D ? pierObstacles(sp, root.Sillat3D.widthOf) : [] };
+    var sp = bridgeSrc ? bridgeSrc() : null, h = boatHeight(), est = useEstimates(), rev = sp ? sp.rev : null;
+    if (sp !== bridgeCache.spans || rev !== bridgeCache.rev || h !== bridgeCache.h || est !== bridgeCache.est) {
+      var obs = sp && root.Sillat3D ? pierObstacles(sp, root.Sillat3D.widthOf).concat(deckObstacles(sp, h, est)) : [];
+      bridgeCache = { spans: sp, rev: rev, h: h, est: est, obs: obs, low: lowBridgeList(obs, h) };
+      // Näkyvyys: jokainen silta, jonka ali vene ei säännön mukaan mahdu, kirjataan kerran konsoliin, jotta sen voi tarkistaa todellista siltaa vasten.
+      bridgeCache.low.forEach(function (b) {
+        var k = b.nimi + '|' + b.alikulku + '|' + b.veneenKorkeus + '|' + Math.round(b.e / 50) + '|' + Math.round(b.n / 50);
+        if (lowLogged[k]) return; lowLogged[k] = 1;
+        if (typeof console !== 'undefined' && console.info) console.info('Silta on este: ' + (b.nimi || 'nimetön silta') + ' (E ' + b.e + ', N ' + b.n + (b.lat != null ? ', ' + b.lat + ' N ' + b.lon + ' E' : '') + '), alikulkukorkeus ' + b.alikulku + ' m (' + b.lahde + '), veneen korkeus vesiviivasta ' + b.veneenKorkeus + ' m');
+      });
     }
     return bridgeCache.obs;
   }
+  // Sillat, joiden ali käytössä oleva vene ei mahdu (ladattujen siltojen joukosta): [{ nimi, e, n, lon, lat, alikulku, lahde, veneenKorkeus }]
+  function lowBridges() { bridgeObs(); return bridgeCache.low.slice(); }
   // Lisää esteet käsin (testit): avain ja Laiturit3D.tileItems-tulos. Avain '*' tarkistetaan aina, muuten avain on ruudun x/y
   function addItems(key, items) { tiles.set(key, { obs: buildTile(items), ok: true }); }
   function addObstacles(key, obs) { tiles.set(key, { obs: obs, ok: true }); }
@@ -18626,7 +19157,8 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
   }
   var api = {
     check: check, resolve: resolve, preload: preload, preloadEN: preloadEN, idle: idle, ready: ready, clear: clear, setBridgeSource: setBridgeSource, setBoatSource: setBoatSource, boatObstacles: boatObstacles, addItems: addItems, addObstacles: addObstacles,
-    hullPolygon: hullPolygon, worldHull: worldHull, rectFrom: rectFrom, buildTile: buildTile, pierObstacles: pierObstacles, intersectHull: intersectHull, hitObstacle: hitObstacle,
+    hullPolygon: hullPolygon, worldHull: worldHull, rectFrom: rectFrom, buildTile: buildTile, pierObstacles: pierObstacles, deckObstacles: deckObstacles, boatHeight: boatHeight, setBoatHeight: setBoatHeight,
+    useEstimates: useEstimates, setUseEstimates: setUseEstimates, lowBridges: lowBridges, intersectHull: intersectHull, hitObstacle: hitObstacle,
     TOUCH_KN: TOUCH_KN, RADIUS: RADIUS, ROCK_R: ROCK_R, HULL_R: HULL_R, KIND_NAME: KIND_NAME, KIND_ACC: KIND_ACC, info: function () { return { tiles: tiles.size, pending: pending.size, obstacles: Array.from(tiles.values()).reduce(function (a, t) { return a + t.obs.length; }, 0) }; }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Tormays = api;
@@ -18636,6 +19168,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
 <script>
 /* Simulaattori – harjoitukset, automaattiohjaus, tallennus ja purku.
  *
+ * Sisäänrakennettu reitti (tunniste h1) on Näsijärvellä, joten simulaattori tarjoaa sen vain Näsijärven alueella (alue.js, kenttä harjoitus).
  * Harjoitus 1 on Mustalahti–Siilinkari–Aitolahti virallista väylää pitkin. Reittipisteet ovat Väyläviraston navigointilinjojen
  * taitepisteitä (9235 Naistenlahti–Tervalahti, 9220 Olkahisten väylä, 9225 Aitolahden väylä), ja Mustalahden satamasta
  * Naistenlahden väylän alkuun on lyhyt avovesiosuus. Kaikki sijainnit ovat ETRS-TM35FIN-metrejä (E, N), joten tallenne ja purku eivät
@@ -18768,7 +19301,14 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     readImported(storage).forEach(function (r) { var ex = fromStored(r); if (ex) { ex.tuotu = true; out.push(ex); } });
     return out;
   }
-  function clearImported(storage) { try { (storage || localStorage).removeItem(IMPORT_KEY); } catch (e) {} }
+  // Poistaa tuodut reitit. keep(ex) = valinnainen ehto: reitit, joille se palauttaa true, säilytetään (simulaattori säilyttää toisen alueen reitit).
+  function clearImported(storage, keep) {
+    try {
+      storage = storage || localStorage;
+      var rest = keep ? readImported(storage).filter(function (r) { var ex = fromStored(r); return !!ex && !!keep(ex); }) : [];
+      if (rest.length) storage.setItem(IMPORT_KEY, JSON.stringify(rest)); else storage.removeItem(IMPORT_KEY);
+    } catch (e) {}
+  }
 
   // Reittikartan asetukset, jotka vaikuttavat reittimerkintöihin plotterilla (legin suunta ja matka, käännösmerkit)
   function storedShow(storage) {
@@ -19038,7 +19578,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
   }
 
   // Esteeseen osuminen tekstinä: kosketus (alle 1,0 kn) tai törmäys, kohde, nopeus. value = { kind, kn }
-  var ACC = { laituri: 'laituriin', aallonmurtaja: 'aallonmurtajaan', kivi: 'vesikiveen', pilari: 'sillan pilariin', vene: 'veneeseen' };
+  var ACC = { laituri: 'laituriin', aallonmurtaja: 'aallonmurtajaan', kivi: 'vesikiveen', pilari: 'sillan pilariin', vene: 'veneeseen', silta: 'sillan kanteen' };
   function collisionText(type, v) {
     return (type === 'kosketus' ? 'Kosketus ' : 'Törmäys ') + (ACC[v && v.kind] || 'esteeseen') + ' ' + (Math.round((v ? v.kn : 0) * 10) / 10).toFixed(1).replace('.', ',') + ' kn';
   }
@@ -19073,21 +19613,23 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
  * ja kuljettajan näkymä vaihtavat päänäkymää napilla, tutka ja plotteri vaihtuvat toisiinsa mittarin omalla napilla. Leveällä näytöllä (vähintään
  * 1024 px) mittari ja 3D ovat rinnakkain, ja vähintään 1440 px leveällä näytöllä plotteri, 3D ja tutka ovat kolmena ruutuna.
  * Simulaatio etenee 0,1 s:n kiinteillä askelilla, joten tallenne ja automaattiohjaus ovat samat nopeutuksesta riippumatta.
- * URL-parametrit (kehitys ja testit): aineisto (paketin osoite), harjoitus (h1, free, rk1, rk2 ... tai Reittikartan reitin tunniste), suunta=kaanteinen (lähtö viimeisestä pisteestä), auto (automaattiohjauksen tavoitenopeus kn),
+ * Alue (Näsijärvi tai Pyhäjärvi) ja käytössä oleva vene tulevat moduulista alue.js. Alue on kiinteä koko sivun eliniän, ja vaihto lataa sivun uudelleen.
+ * URL-parametrit (kehitys ja testit): alue (nasijarvi tai pyhajarvi, ohittaa muistin), aineisto (paketin osoite), harjoitus (h1, free, rk1, rk2 ... tai Reittikartan reitin tunniste), suunta=kaanteinen (lähtö viimeisestä pisteestä), auto (automaattiohjauksen tavoitenopeus kn),
  * ff (aikakerroin), t (alkuhetki ISO-muodossa), nopeus (tavoitenopeus), naytot (plot, radar tai both), alku=1 (ohita aloitusnäyttö), laatu (kevyt tai täysi), veneet=ei (ei laituriveneitä),
  * venelahde=laituri (ei ilmakuvan veneitä, vain laiturialgoritmi), veneettiedosto (veneet.json-tiedoston osoite, ohittaa paketin), googlesatama (oma tai google, vaihe 3o). */
 (function (root) {
   'use strict';
   var P = root.Paikka, L = root.Liike, H = root.Harjoitus, KN = L.KN, RAD = Math.PI / 180;
+  var AL = root.Alue, ALUE = AL.nyt(), VENE = AL.vene();   // valittu alue ja käytössä oleva vene (alue.js): Pyhäjärvellä Repa, kunnes Turvan malli on valmis
   var doc = document;
   function $(id) { return doc.getElementById(id); }
   var qs = new URLSearchParams(location.search);
   var cfgBase = qs.get('aineisto');
-  root.Aineisto.setBase(cfgBase || root.Aineisto.DEFAULT_URL);
+  root.Aineisto.setBase(cfgBase || ALUE.aineistoUrl);   // valitun alueen aineistopaketti
 
   var G = {
     S: null, view: null, pl: null, route: null, auto: null, rec: null, mode: 'start', main: 'plot', origin: { e: 0, n: 0 },
-    ex: 'h1', dir: 'fwd', stored: [], showRk: { legBrg: true, turnTicks: true }, targetKn: 30, weather: 'puoli', moon: 'auto', windFrom: 225, windSpeed: 3, wxLive: false, liveData: null, liveT: 0, eye: 'nav', clockMode: 'custom', clockStr: '12:00', dateStr: '', running: false, frozen: false, acc: 0, lastT: 0,
+    ex: ALUE.harjoitus ? 'h1' : 'free', dir: 'fwd', stored: [], showRk: { legBrg: true, turnTicks: true }, targetKn: 30, weather: 'puoli', moon: 'auto', windFrom: 225, windSpeed: 3, wxLive: false, liveData: null, liveT: 0, eye: 'nav', clockMode: 'custom', clockStr: '12:00', dateStr: '', running: false, frozen: false, acc: 0, lastT: 0,
     plotterOn: true, lastPlotT: 0, lastTrailT: 0, trail: [], gazeKey: 0, lastMerkitLoad: { x: 1e9, y: 1e9 }, lastVis: -1e9,
     speedSteps: [1, 2, 5, 10], speedIdx: 0, seated: false, ground: null, lastConvT: -1e9, loadedLandmarks: false, ready: false,
     layout: { land: false, wide: false, tri: false, tp: false }, fwKnown: 0, lastPohjaT: 0, endTimer: null, dbPl: null, finishedAt: null,
@@ -19163,19 +19705,30 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     });
   }
   // Reittikartan reitit (localStorage reittikartta.v1) luetaan aloitusnäytön avautuessa ja aina, kun toinen välilehti muuttaa niitä.
+  // Reitti kuuluu valittuun alueeseen, jos sen ensimmäinen piste on alueen järvellä (alue.js, Alue.kuuluu). Omat reitit ovat yhteisessä muistissa,
+  // mutta Näsijärven reittiä ei voi ajaa Pyhäjärven aineistolla eikä päinvastoin, joten lista näyttää vain valitun alueen reitit.
+  function routeHere(ex) {
+    var p0 = ex && ex.route && ex.route[0]; if (!p0) return true;
+    var ll = P.enToLonLat(p0.e, p0.n); return AL.kuuluu(ll.lon, ll.lat);
+  }
+  function defaultEx() { return ALUE.harjoitus ? 'h1' : 'free'; }   // demoreitti on vain alueella, jolla se sijaitsee
   function refreshStored() {
     // GPX-kopio, joka vastaa Reittikartassa olevaa reittiä (sama nimi ja pisteet), jätetään pois: Reittikartan reitti on ajantasainen ja sisältää
     // sivuutukset ja nuotit, joita vanhoissa GPX-tuonneissa ei ollut (28.10.2026).
     var rk = H.listStored(), sig = function (e) { return e.nimi + '|' + e.route.map(function (q) { return Math.round(q.e) + ',' + Math.round(q.n); }).join(';'); }, have = {};
     rk.forEach(function (e) { have[sig(e)] = true; });
-    G.stored = rk.concat(H.listImported().filter(function (e) { return !have[sig(e)]; })); G.showRk = H.storedShow();
+    var all = rk.concat(H.listImported().filter(function (e) { return !have[sig(e)]; }));
+    G.stored = all.filter(routeHere); G.storedElsewhere = all.length - G.stored.length; G.showRk = H.storedShow();
     if (G.remoteEx && isNav()) G.stored = G.stored.filter(function (x) { return x.id !== G.remoteEx.id; }).concat([G.remoteEx]);   // miehistötila: ruorimiehen reitti
-    if (G.ex !== 'h1' && G.ex !== 'free' && !G.stored.some(function (x) { return x.id === G.ex; })) G.ex = 'h1';
+    if (G.ex === 'h1' && !ALUE.harjoitus) G.ex = 'free';
+    if (G.ex !== 'h1' && G.ex !== 'free' && !G.stored.some(function (x) { return x.id === G.ex; })) G.ex = defaultEx();
     renderExList();
   }
   function statusText(ex) { return (ex.status === 'approved' ? 'hyväksytty' : 'luonnos') + (ex.tuotu ? ' · GPX' : ''); }
   function renderExList() {
     var seg = $('segEx'), freeBtn = seg.querySelector('button[data-v="free"]');
+    seg.querySelector('button[data-v="h1"]').hidden = !ALUE.harjoitus;   // demoreitti vain alueella, jolla se on
+    setText($('freeSmall'), ALUE.lahto.mista + ', ei reittiä');
     Array.prototype.slice.call(seg.querySelectorAll('button[data-rk]')).forEach(function (b) { seg.removeChild(b); });
     G.stored.forEach(function (ex) {
       var b = doc.createElement('button'), sm = doc.createElement('small');
@@ -19192,19 +19745,21 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     hint.appendChild(doc.createTextNode('Oma reitti: '));
     a.textContent = 'suunnittele se Reittikartassa'; hint.appendChild(a);
     hint.appendChild(doc.createTextNode(', vie reitin valikosta GPX-tiedostoksi ja tuo tiedosto tähän.'));
+    if (G.storedElsewhere > 0) hint.appendChild(doc.createTextNode(' ' + (G.storedElsewhere === 1 ? 'Yksi oma reitti on toisella alueella, ja se näkyy' : G.storedElsewhere + ' omaa reittiä on toisella alueella, ja ne näkyvät') + ', kun vaihdat alueen.'));
     $('gpxClear').hidden = !G.stored.some(function (x) { return x.tuotu; });
     updateBudgetHint();
   }
   // Valittu reitti (null = vapaa ajo), käänteisenä, jos lähtö on viimeisestä pisteestä
   function currentEx() {
     if (G.ex === 'free') return null;
-    var ex = G.ex === 'h1' ? H.EXERCISES.h1 : (G.stored.filter(function (x) { return x.id === G.ex; })[0] || H.EXERCISES.h1);
+    var ex = G.ex === 'h1' && ALUE.harjoitus ? H.EXERCISES.h1 : (G.stored.filter(function (x) { return x.id === G.ex; })[0] || (ALUE.harjoitus ? H.EXERCISES.h1 : null));
+    if (!ex) return null;   // alueella ei ole demoreittiä eikä valittua reittiä löydy: vapaa ajo
     return G.dir === 'rev' ? H.reversed(ex) : ex;
   }
   function updateBudgetHint() {
     var info = $('exInfo'), ex = currentEx();
     $('fldDir').hidden = !ex;
-    if (!ex) { info.textContent = 'Alus lähtee Mustalahdesta levosta, ei reittiä. Purku näyttää ajetun matkan, nopeudet, komennot ja etäisyydet rantaan ja matalikkoon.'; return; }
+    if (!ex) { info.textContent = 'Alus lähtee ' + ALUE.lahto.mista + ' levosta, ei reittiä. Purku näyttää ajetun matkan, nopeudet, komennot ja etäisyydet rantaan ja matalikkoon.'; return; }
     var rt = H.buildRoute(ex);
     if (ex.builtin) info.textContent = 'Reitti ' + fnum(rt.total / 1852, 1) + ' mpk. Alkaa levosta.';
     else {
@@ -19257,9 +19812,10 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     b.textContent = G.dateStr === todayHelsinki() ? 'oletus tänään 12.00' : 'oletus kesäpäivä 1.7. klo 12.00';
   }
   // ---- nykyinen sää (live, 29.10.2026) ----
-  // Open-Meteo (open-meteo.com, avoin, ei avainta, CC BY 4.0): tämänhetkinen tuuli 10 m:n korkeudella, puuskat, pilvisyys ja sääkoodi Näsijärven kohdalta.
+  // Open-Meteo (open-meteo.com, avoin, ei avainta, CC BY 4.0): tämänhetkinen tuuli 10 m:n korkeudella, puuskat, pilvisyys ja sääkoodi valitun alueen järven kohdalta.
   // Päivitetään aloitusnäytössä ja ajon aikana 10 minuutin välein. Jos haku ei onnistu, käytetään itse valittuja arvoja.
-  var LIVE_URL = 'https://api.open-meteo.com/v1/forecast?latitude=61.53&longitude=23.74&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,weather_code&wind_speed_unit=ms&timezone=Europe%2FHelsinki';
+  // Hakupaikka on alueen asetuksissa (alue.js, kenttä saa): Näsijärvellä järven eteläosa ja Pyhäjärvellä järven pohjoisosa.
+  var LIVE_URL = 'https://api.open-meteo.com/v1/forecast?latitude=' + ALUE.saa.lat + '&longitude=' + ALUE.saa.lon + '&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,weather_code&wind_speed_unit=ms&timezone=Europe%2FHelsinki';
   function fetchLive(cb) {
     var ctl = root.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 8000);
     fetch(LIVE_URL, ctl ? { signal: ctl.signal } : {}).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (j) {
@@ -19341,7 +19897,46 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     root.Google3D.fetchServerKey(function () { updateSceneHint(); });
     updateSceneHint();
   }
+  // ---------- alue (2.1.2027) ----------
+  // Aloitusnäytön aluevalinta. Valinta tallennetaan selaimen muistiin (sim.alue) ja sivu ladataan uudelleen, koska maasto, tutka, sillat ja valot lukevat
+  // alueen vedenpinnan ja aineistopaketin osoitteen latautuessaan. Näin toisen alueen ruutuja tai tilaa ei voi jäädä muistiin.
+  // Miehistötilassa rooli ja istuntokoodi viedään latauksen yli (sessionStorage, avain sim.alueJatko), jolloin laite palaa samaan istuntoon itse:
+  // ruorimies pitää koodinsa, ja navigoija tai kouluttaja, jonka alue vaihdettiin ruorimiehen alueeksi, liittyy uudelleen ilman käyttäjän toimia.
+  var JATKO = 'sim.alueJatko';
+  function switchArea(id) {
+    if (!AL.kelpaa(id) || id === ALUE.id) return false;
+    try {
+      if (G.crew.role !== 'solo' && G.crew.code) sessionStorage.setItem(JATKO, JSON.stringify({ role: G.crew.role, code: G.crew.code, voice: !!$('crewVoice').checked, alue: id, t: Date.now() }));
+      else sessionStorage.removeItem(JATKO);
+    } catch (e) {}
+    if (G.crew.link) { try { G.crew.link.close(); } catch (e) {} G.crew.link = null; }
+    return AL.vaihda(id);
+  }
+  function resumeCrew() {
+    var o = null;
+    try { o = JSON.parse(sessionStorage.getItem(JATKO) || 'null'); sessionStorage.removeItem(JATKO); } catch (e) {}
+    if (!o || !ROLE_NAMES[o.role] || !o.code || !(Date.now() - o.t < 60000)) return;
+    G.areaSwitchT = Date.now();   // jos alue ei tämänkään jälkeen täsmää ruorimiehen alueeseen, sivua ei ladata uudelleen toista kertaa (crewAreaOk)
+    $('crewVoice').checked = o.voice !== false;
+    Array.prototype.forEach.call($('segCrew').children, function (c) { c.classList.toggle('on', c.getAttribute('data-v') === o.role); });
+    setCrewRole(o.role, o.code);
+    if (o.role !== 'helm') { $('crewIn').value = o.code; crewOpen(o.code); }
+  }
+  function areaTexts() {
+    var av = AL.alueenVene(), seg = $('segArea');
+    Array.prototype.forEach.call(seg.children, function (c) {
+      var a = AL.ALUEET[c.getAttribute('data-v')], sm = c.querySelector('small');
+      c.classList.toggle('on', !!a && a.id === ALUE.id); if (a && sm) setText(sm, a.kuvaus);
+    });
+    setText($('subText'), VENE.nimi + ' ' + ALUE.nimiAdessiivi + '. Navigointiharjoitus päivällä ja yöllä, yksin, kahdestaan tai kouluttajan kanssa.');
+    var t = AL.lista().map(function (a) { return a.kattavuus; }).join(' ja ') + '. Alueen vaihto lataa sivun uudelleen.';
+    if (!ALUE.harjoitus) t += ' ' + ALUE.nimiAdessiivi + ' ei ole demoreittiä. Valitse vapaa ajo tai oma reitti.';
+    if (av && av.id !== VENE.id) t += ' Alueen vene on ' + av.nimi + '. Kunnes sen malli on simulaattorissa, alueella ajetaan veneellä ' + VENE.nimi + '.';
+    setText($('areaHint'), t);
+  }
   function initStart() {
+    areaTexts();
+    segInit('segArea', function (v) { if (v !== ALUE.id) switchArea(v); });
     segInit('segEx', function (v) { G.ex = v; updateBudgetHint(); });
     segInit('segDir', function (v) { G.dir = v; updateBudgetHint(); });
     refreshStored();
@@ -19356,12 +19951,16 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
         try { ids = H.importGpx(root.GPX.parse(String(rd.result || ''))); } catch (e) { gpxMsg(e.message || 'Tiedostoa ei voitu lukea.'); return; }
         if (!ids.length) { gpxMsg('Tiedostossa ei ollut reittiä (vähintään kaksi pistettä).'); return; }
         G.ex = ids[0]; refreshStored();
-        gpxMsg(ids.length === 1 ? 'Reitti tuotu ja valittu.' : ids.length + ' reittiä tuotu, ensimmäinen valittu.');
+        // tuotu reitti voi olla toisella alueella: se tallentuu, mutta näkyy listassa vasta, kun alue vaihdetaan
+        var here = ids.filter(function (id) { return G.stored.some(function (x) { return x.id === id; }); });
+        if (!here.length) { gpxMsg(ids.length === 1 ? 'Reitti tuotu, mutta se on toisella alueella. Se näkyy, kun vaihdat alueen.' : ids.length + ' reittiä tuotu, mutta ne ovat toisella alueella. Ne näkyvät, kun vaihdat alueen.'); return; }
+        if (G.ex !== here[0]) { G.ex = here[0]; renderExList(); }
+        gpxMsg(ids.length === 1 ? 'Reitti tuotu ja valittu.' : ids.length + ' reittiä tuotu, ensimmäinen valittu.' + (here.length < ids.length ? ' Osa reiteistä on toisella alueella.' : ''));
       };
       rd.onerror = function () { gpxMsg('Tiedostoa ei voitu lukea.'); };
       rd.readAsText(f);
     });
-    $('gpxClear').addEventListener('click', function () { H.clearImported(); refreshStored(); gpxMsg('Tuodut reitit poistettu.'); });
+    $('gpxClear').addEventListener('click', function () { H.clearImported(null, function (ex) { return !routeHere(ex); }); refreshStored(); gpxMsg('Tuodut reitit poistettu.'); });   // toisen alueen tuodut reitit säilyvät
     root.addEventListener('storage', function (e) { if (G.mode === 'start' && (!e.key || e.key === H.STORE_KEY)) refreshStored(); });
     root.addEventListener('focus', function () { if (G.mode === 'start') refreshStored(); }); root.addEventListener('pageshow', function () { if (G.mode === 'start') refreshStored(); });
     segInit('segEye', function (v) { G.eye = v; });
@@ -19392,7 +19991,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     updateClockHint();
     initGoogleKey();
     $('startBtn').addEventListener('click', startRun);
-    segInit('segCrew', setCrewRole);
+    segInit('segCrew', function (v) { setCrewRole(v); });
     $('crewJoin').addEventListener('click', crewJoin);
     $('crewIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); crewJoin(); } });
     var dq = qs.get('naytot');
@@ -19401,6 +20000,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       Array.prototype.forEach.call($('segDisp').children, function (c) { c.classList.toggle('on', c.getAttribute('data-v') === dq); });
     }
     updateDispHint();
+    resumeCrew();   // alueen vaihdon jälkeen: paluu samaan miehistöistuntoon
     root.Aineisto.meta().then(function (m) { if (m && m.lahdemerkinta_yhteensa) $('srcText').textContent = m.lahdemerkinta_yhteensa; }, function () {}).then(loadBoatFile).then(addBoatSource);   // vaihe 3o: ilmakuvan veneiden lähdemerkintä
   }
 
@@ -19411,7 +20011,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     G.pl.setRasterVisible(G.raster); G.pl.setVectorIdx(G.vecIdx); G.pl.setEV(G.evOn, true);
     G.view = root.Nakyma.create($('v3'), { preserve: !!qs.get('preserve'), settings: { hfovDeg: G.fovDeg } });
     G.g3 = root.Google3D.create($('v3'), { onFail: g3Fail, onStatus: g3Status, initial: g3Params });
-    if (qs.get('kalibrointi') === '1' && root.Kalibrointi) root.Kalibrointi.attach({ G: G, P: P, L: L, doc: doc, setExtView: setExtView, toast: toast });
+    if (qs.get('kalibrointi') === '1' && root.Kalibrointi && ALUE.kalibrointi) root.Kalibrointi.attach({ G: G, P: P, L: L, doc: doc, setExtView: setExtView, toast: toast });
     root.__view = G.view; root.__pl = G.pl;
     G.bridges = root.Sillat3D ? root.Sillat3D.attach(G.view) : null;   // sillat (vaihe 3i): piirto joka kuvalla view.render-kutsun yhteydessä, rebase addExtra-kautta
     G.view.setQuality(gfxNow()); G.view.setFogKm(G.fogKm);   // näkyvyys myös omassa näkymässä (31.12.2026)
@@ -19486,6 +20086,8 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     G.boatFileP = addr.then(function (u) {
       if (!u) return null;
       return fetch(u).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
+        // Tyhjä lista (uuden alueen paketissa ei vielä ole ilmakuvan veneitä) ei ole virhe: veneet sijoittaa laiturialgoritmi
+        if ((Array.isArray(d) && !d.length) || (d && Array.isArray(d.veneet) && !d.veneet.length)) { G.boatFile = { url: u, veneita: 0 }; return null; }
         if (!d || !Array.isArray(d.veneet) || !d.veneet.length || (d.koordinaatisto && d.koordinaatisto !== 'EPSG:3067')) { G.boatFile = { virhe: 'tiedoston rakenne ei kelpaa' }; return null; }
         G.boatFile = { url: u, lahde: d.lahde || '', lahdemerkinta: d.lahdemerkinta || '', lisenssi: d.lisenssi || '', veneita: d.veneet.length };
         return d;
@@ -19689,7 +20291,8 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
   // Reitin lyhyt tunniste URL-parametrista: h1, free, rk1 (Reittikartan ensimmäinen reitti) tai reitin oma tunniste
   function exFromParam(v) {
     if (!v) return null;
-    if (v === 'h1' || v === 'free') return v;
+    if (v === 'h1') return ALUE.harjoitus ? 'h1' : null;
+    if (v === 'free') return v;
     var m = /^rk(\d+)$/.exec(v);
     if (m && G.stored[Number(m[1]) - 1]) return G.stored[Number(m[1]) - 1].id;
     var id = v.indexOf('rk:') === 0 ? v : 'rk:' + v;
@@ -19719,17 +20322,18 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     if (G.ext === 'google') setExtView(false);
     var ex = currentEx();
     G.route = ex ? H.buildRoute(ex) : null;
-    // maailmakoordinaatiston origo: harjoituksessa reitin keskipiste, vapaassa ajossa Mustalahti
+    // maailmakoordinaatiston origo: harjoituksessa reitin keskipiste, vapaassa ajossa alueen lähtöpaikka (alue.js: Näsijärvellä Mustalahti, Pyhäjärvellä Laukontori)
+    var lahto = AL.lahto(P);
     if (G.route) {
       var es = G.route.pts.map(function (p) { return p.e; }), ns = G.route.pts.map(function (p) { return p.n; });
       G.origin.e = Math.round((Math.min.apply(null, es) + Math.max.apply(null, es)) / 2); G.origin.n = Math.round((Math.min.apply(null, ns) + Math.max.apply(null, ns)) / 2);
-    } else { G.origin.e = 327184; G.origin.n = 6823553; }
+    } else { G.origin.e = lahto.e; G.origin.n = lahto.n; }
     P.setOrigin(G.origin.e, G.origin.n);
     root.Merkit.clear(); root.Pohja.clear(); root.Tormays.clear();
     root.Tormays.setBridgeSource(function () { return G.bridges ? G.bridges.spans() : null; });
     root.Tormays.setBoatSource(boatsAt);   // veneet esteinä (vaihe 3l)
     G.collision = null; G.lastTouch = null; G.collMs = { n: 0, sum: 0, max: 0 }; G.lastTorE = G.lastTorN = 1e9; $('groundGo').hidden = true; $('groundTitle').textContent = 'Pohjakosketus';
-    var st = G.route ? { e: G.route.pts[0].e, n: G.route.pts[0].n, brg: G.route.legs[0].brg } : { e: 327184, n: 6823553, brg: 350 };
+    var st = G.route ? { e: G.route.pts[0].e, n: G.route.pts[0].n, brg: G.route.legs[0].brg } : { e: lahto.e, n: lahto.n, brg: lahto.suunta };
     var w0 = P.enToWorld(st.e, st.n), ll = P.worldToLonLat(w0.x, w0.y), conv = P.convergenceDeg(ll.lon, ll.lat);
     G.S = L.create({ x: w0.x, y: w0.y, hdg: st.brg, conv: conv, clockMs: startClockMs() });
     G.S.speedFactor = 1; G.speedIdx = 0; $('speedBtn').textContent = '1×';
@@ -19747,7 +20351,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     G.night.lastT = -1e9; G.night.dusk = null; G.night.plotNight = null; G.spotSel = null; if (G.valot) { ['helm', 'nav'].forEach(function (id) { G.valot.asetaHeitin(id, false); G.valot.asetaSuunta(id, 0); }); spotUi(); }
     G.view.setEye(6.1, G.eye === 'helm' ? G.view.settings.helmEyeY : -0.75);
     G.view.setGaze(0); if (G.view.isBino()) { G.view.setBinoculars(false); binoUi(false); }
-    $('exName').textContent = G.route ? G.route.nimi + (G.route.kuvaus ? ': ' + G.route.kuvaus : '') + (G.route.reverse ? ' (käänteinen)' : '') : 'Vapaa ajo, Mustalahti';
+    $('exName').textContent = G.route ? G.route.nimi + (G.route.kuvaus ? ': ' + G.route.kuvaus : '') + (G.route.reverse ? ' (käänteinen)' : '') : 'Vapaa ajo, ' + lahto.nimi;
     setPlotterRoute(G.pl, G.route);
     G.pl.setTrail([]); G.pl.clearExtra();
     G.pl.setRangeNm(1); G.pl.recenter();      // ajo alkaa aina seurannassa ja 1 mpk korkeudella, zoomia ja seurantaa ei tallenneta
@@ -20137,12 +20741,18 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
   // Palauttaa true, kun ajo pysähtyi.
   function onCollision(hit) {
     var S = G.S, kind = hit.kind, text = H.collisionText(hit.type, { kind: kind, kn: hit.kn });
+    if (kind === 'silta' && hit.clear != null) {   // liian matala silta: kerrotaan sillan alikulkukorkeus ja aluksen korkeus, ja kirjataan ne konsoliin tarkistusta varten
+      var bh = root.Tormays.boatHeight();
+      text += '. Sillan' + (hit.name ? ' (' + hit.name + ')' : '') + ' alikulkukorkeus on ' + (hit.src === 'arvio' ? 'arviolta ' : '') + fnum(hit.clear, 1) + ' m ja aluksen korkeus vesiviivasta ' + fnum(bh, 2) + ' m';
+      if (root.console && console.info) console.info('Osuma sillan kanteen: ' + (hit.name || 'nimetön silta') + ', E ' + Math.round(hit.e) + ' N ' + Math.round(hit.n) + ', alikulkukorkeus ' + hit.clear + ' m (' + hit.src + '), veneen korkeus ' + bh + ' m');
+    }
     L.halt(S);
     // tuuli painaa paikallaan olevaa alusta samaa estettä vasten: toistuva hiljainen kosketus (alle 0,3 kn, sama este 30 m:n sisällä, alle 20 s edellisestä) ei kirjaudu uudelleen
     var lt = G.lastTouch;
     if (hit.type === 'kosketus' && hit.kn < 0.3 && lt && lt.kind === kind && S.t - lt.t < 20 && Math.hypot(hit.x - lt.x, hit.y - lt.y) < 30) { lt.t = S.t; return false; }
     G.lastTouch = { t: S.t, kind: kind, x: hit.x, y: hit.y };
     var ev = { t: S.t, x: hit.x, y: hit.y, e: hit.x + G.origin.e, n: hit.y + G.origin.n, kind: kind, type: hit.type, kn: hit.kn };
+    if (kind === 'silta') { ev.clear = hit.clear; ev.name = hit.name || ''; }
     if (G.rec) G.rec.collisions.push(ev);
     S.cmdLog.push({ t: S.t, clockMs: S.clockMs, kind: hit.type, value: { kind: kind, kn: hit.kn }, x: S.x, y: S.y, hdg: S.hdg, hdgTrue: L.trueHdg(S), v: hit.kn * KN });
     if (hit.type === 'kosketus') { toast(text, 2200); return false; }
@@ -20416,6 +21026,22 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     root.Merkit.rebase(); G.view.rebase(); G.pl.rebase(); root.Pohja.clear(); G.lastMerkitLoad = { x: 0, y: 0 }; G.lastBoatLoad = { x: 0, y: 0 };
   }
 
+  // Vedenpinnan tarkistus (2.1.2027): alueen vedenpinta (alue.js) verrataan paketin korkeusmalliin aluksen lähtöpaikassa, joka on vedessä.
+  // Korkeusmallin pisteet, jotka ovat yli 0,25 m asetuksen yläpuolella, piirtyvät maana, joten liian matala asetus näkyisi järven päällä maana ja
+  // liian korkea asetus upottaisi rantaa. Tulos jää muuttujaan __sim.vedenpintaTarkistus, ja selvä ero kirjataan konsoliin (testiversiossa myös ruutuun).
+  function checkLakeLevel() {
+    G.vedenpintaTarkistus = null;
+    if (!G.view || !G.view.terrain || !G.view.terrain.demAt || !G.S) return;
+    G.view.terrain.demAt(G.S.x, G.S.y).then(function (h) {
+      var ok = h != null && h === h, ero = ok ? Math.round((h - ALUE.vedenpinta) * 100) / 100 : null;
+      G.vedenpintaTarkistus = { alue: ALUE.id, asetus: ALUE.vedenpinta, korkeusmalli: ok ? Math.round(h * 100) / 100 : null, ero: ero };
+      if (ero == null || (ero <= 0.15 && ero >= -0.5)) return;
+      var msg = 'Alueen ' + ALUE.nimi + ' vedenpinta asetuksissa on ' + ALUE.vedenpinta + ' m, mutta korkeusmallissa lähtöpaikan korkeus on ' + (Math.round(h * 100) / 100) + ' m (ero ' + ero + ' m). Korjaa arvo tiedostoon alue.js, jos lähtöpaikka on vedessä.';
+      if (root.console && console.warn) console.warn(msg);
+      if (!$('testBadge').hidden) toast(msg, 9000);
+    }, function () {});
+  }
+
   var frameN = 0;
   function loop(now) {
     if (G.mode === 'start' || G.mode === 'debrief' && $('game').hidden) { return; }
@@ -20440,6 +21066,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
         else if (G.scene === 'google' && root.Google3D && root.Google3D.getKey() && qs.get('maisema') !== 'oma') setExtView(true);
         else { updateG3Badge(); if (G.scene === 'google' && qs.get('maisema') !== 'oma' && root.Google3D && !root.Google3D.getKey()) g3Note('eiavainta'); }
         loadAids(v.aids.settings.loadRadius);   // loistojen ja linjataulujen näkyvyysrajat ovat kilometrejä, joten kauempana olevat laitteet luetaan taustalla
+        checkLakeLevel();
       }
       return;
     }
@@ -20604,16 +21231,16 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     G.crew.link.send('hei', {});
     if (!G.crew.started) G.crew.helloT = setTimeout(crewHello, 2000);
   }
-  function setCrewRole(v) {
+  function setCrewRole(v, keepCode) {   // keepCode: ruorimiehen entinen istuntokoodi alueen vaihdon jälkeen (resumeCrew)
     if (G.crew.link) { if (isFollower()) G.crew.link.send('pois', {}); G.crew.link.close(); G.crew.link = null; }
     voiceClose();
     clearTimeout(G.crew.helloT);
     G.crew.role = v; G.crew.started = false; G.crew.peer = false; G.crew.conn = '';
     $('crewHelm').hidden = v !== 'helm'; $('crewNav').hidden = v !== 'nav' && v !== 'koul'; $('crewVoiceRow').hidden = v === 'solo';
-    setText($('crewNavHint'), v === 'koul' ? 'Kouluttaja seuraa ajoa navigoijan plotterilla, tutkalla ja 3D-näkymällä ilman säätöjä. Paneelista käynnistetään häiriöt, merkinnät purkuun ja tauko. Reitti, aika ja ajo tulevat ruorimiehen laitteelta.' :
-      'Navigoijalla ovat plotteri ja tutka säätöineen, komennot annetaan ruorimiehelle puheella. Reitti, aika ja ajo tulevat ruorimiehen laitteelta.');
+    setText($('crewNavHint'), v === 'koul' ? 'Kouluttaja seuraa ajoa navigoijan plotterilla, tutkalla ja 3D-näkymällä ilman säätöjä. Paneelista käynnistetään häiriöt, merkinnät purkuun ja tauko. Alue, reitti, aika ja ajo tulevat ruorimiehen laitteelta.' :
+      'Navigoijalla ovat plotteri ja tutka säätöineen, komennot annetaan ruorimiehelle puheella. Alue, reitti, aika ja ajo tulevat ruorimiehen laitteelta.');
     $('start').classList.toggle('crew-nav', v === 'nav' || v === 'koul'); $('start').classList.toggle('crew-helm', v === 'helm');
-    if (v === 'helm') { var code = root.Miehisto.newCode(); setText($('crewCode'), code); crewOpen(code); }
+    if (v === 'helm') { var code = keepCode ? root.Miehisto.cleanCode(keepCode) : root.Miehisto.newCode(); setText($('crewCode'), code); crewOpen(code); }
     if (v === 'nav' || v === 'koul') { crewStatus(''); try { $('crewIn').focus(); } catch (e) {} }
     updateCrewBadge(); voiceUi();
   }
@@ -20640,12 +21267,24 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     }
     setText(b, t); b.classList.toggle('warn', !live); b.hidden = false;
   }
+  // Alue miehistötilassa (2.1.2027): ruorimiehen alue kulkee tervetuloviestissä ('tervetuloa') ja ajon alkutiedoissa ('aloita'). Jos navigoijan tai
+  // kouluttajan laitteessa on toinen alue, laite vaihtaa alueen (sivu latautuu uudelleen) ja liittyy samaan istuntoon itse. Viesti ilman aluetta tulee
+  // vanhemmasta versiosta, jossa alue on aina Näsijärvi. Palauttaa true, kun alue on sama ja ajon voi aloittaa.
+  function crewAreaOk(d) {
+    var id = d && d.alue ? String(d.alue) : AL.OLETUS;
+    if (id === ALUE.id) return true;
+    if (!AL.kelpaa(id)) { crewStatus('Ruorimiehen alue (' + id + ') puuttuu tästä versiosta. Lataa sivu uudelleen ja liity uudelleen.'); return false; }
+    if (G.areaSwitchT && Date.now() - G.areaSwitchT < 20000) { crewStatus('Alueen vaihto ruorimiehen alueeksi (' + AL.ALUEET[id].nimi + ') ei onnistunut. Valitse alue aloitusnäytöltä yksin-tilassa ja liity sitten uudelleen.'); return false; }
+    crewStatus('Ruorimiehen alue on ' + AL.ALUEET[id].nimi + '. Vaihdetaan alue ja liitytään uudelleen…');
+    switchArea(id);
+    return false;
+  }
   // Ruorimies: ajon tiedot navigoijalle ja kouluttajalle (ajon alussa ja liityttäessä kesken ajon)
   function crewSendStart() {
     if (!isHelm() || !G.crew.link || !G.S) return;
     var rex = G.ex !== 'h1' && G.ex !== 'free' ? G.stored.filter(function (x) { return x.id === G.ex; })[0] || null : null;
     G.crew.logSent = 0;
-    G.crew.link.send('aloita', { id: G.crew.runId, ex: G.ex, rex: rex, dir: G.dir, targetKn: G.targetKn, clockMs: G.S.clockMs, wx: G.weather, moon: G.moon, wf: G.windFrom, ws: G.windSpeed, fog: G.fogKm });
+    G.crew.link.send('aloita', { id: G.crew.runId, alue: ALUE.id, ex: G.ex, rex: rex, dir: G.dir, targetKn: G.targetKn, clockMs: G.S.clockMs, wx: G.weather, moon: G.moon, wf: G.windFrom, ws: G.windSpeed, fog: G.fogKm });
   }
   function crewSnap() { var S = G.S, o = {}; for (var k in S) { var v = S[k]; if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string') o[k] = v; } return o; }
   function crewSendState(now) {
@@ -20667,13 +21306,13 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     if (m.t === 'rtc') { if (G.puhe) G.puhe.onSignal(m.r, m.d); return; }
     if (isHelm()) {
       if (m.r === 'koul') {
-        if (m.t === 'hei') { if (!c.koulRx) crewStatus('Kouluttaja liittyi.'); c.koulRx = now; c.link.send('tervetuloa', {}); if (G.mode === 'run' || G.mode === 'loading') crewSendStart(); }
+        if (m.t === 'hei') { if (!c.koulRx) crewStatus('Kouluttaja liittyi.'); c.koulRx = now; c.link.send('tervetuloa', { alue: ALUE.id }); if (G.mode === 'run' || G.mode === 'loading') crewSendStart(); }
         else if (m.t === 'pois') { c.koulRx = 0; crewStatus('Kouluttaja poistui istunnosta.'); }
         else { c.koulRx = now; onKoulMsg(m); }
         return;
       }
       c.lastRx = now;
-      if (m.t === 'hei') { if (!c.peer) crewStatus('Navigoija liittyi.'); c.peer = true; c.link.send('tervetuloa', {}); if (G.mode === 'run' || G.mode === 'loading') crewSendStart(); }
+      if (m.t === 'hei') { if (!c.peer) crewStatus('Navigoija liittyi.'); c.peer = true; c.link.send('tervetuloa', { alue: ALUE.id }); if (G.mode === 'run' || G.mode === 'loading') crewSendStart(); }
       else if (m.t === 'pois') { c.peer = false; c.lastRx = 0; crewStatus('Navigoija poistui istunnosta.'); }
       else if (m.t === 'mittarit') { c.peer = true; onCrewInstr(m.d); }
       else if (m.t === 'tutkapurku') mergeDebrief(m.d, null, m.d.r);
@@ -20682,7 +21321,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       if (m.r === 'nav') { if (isKoul() && m.t === 'mittarit') { c.navRx = now; onCrewInstr(m.d, 'nav'); } else if (isKoul() && m.t === 'tutkapurku') mergeDebrief(m.d, null, m.d.r); return; }   // kouluttaja peilaa navigoijan mittarit
       if (m.r === 'koul') { if (isNav() && m.t === 'hairio') onFaultMsg(m.d); return; }
       c.lastRx = now;
-      if (m.t === 'tervetuloa') { if (!c.started) crewStatus('Liitytty istuntoon ' + c.code + '. Odotetaan, että ruorimies aloittaa ajon.'); }
+      if (m.t === 'tervetuloa') { if (!crewAreaOk(m.d)) return; if (!c.started) crewStatus('Liitytty istuntoon ' + c.code + '. Odotetaan, että ruorimies aloittaa ajon.'); }
       else if (m.t === 'aloita') crewStartFrom(m.d);
       else if (m.t === 'purku') mergeDebrief(m.d, m.d.an, null);
       else if (m.t === 'tila' && m.d.id === c.runId && (G.mode === 'run' || G.mode === 'loading')) onCrewState(m.d);
@@ -20713,8 +21352,9 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
   function crewStartFrom(d) {
     var c = G.crew;
     if (!d || (d.id === c.runId && (G.mode === 'run' || G.mode === 'loading'))) return;
+    if (!crewAreaOk(d)) return;   // eri alue: laite vaihtaa alueen ja liittyy uudelleen, ja ajo alkaa seuraavasta aloitusviestistä
     c.started = true; clearTimeout(c.helloT); c.runId = d.id;
-    G.remoteEx = d.rex || null; G.ex = d.ex || 'h1'; G.dir = d.dir === 'rev' ? 'rev' : 'fwd'; if (d.targetKn) G.targetKn = Number(d.targetKn); G.crewClock = d.clockMs; if (d.wx) G.weather = d.wx; if (d.moon) G.moon = d.moon; if (d.ws != null) { G.windFrom = Number(d.wf) || 0; G.windSpeed = Number(d.ws) || 0; }
+    G.remoteEx = d.rex || null; G.ex = d.ex || defaultEx(); G.dir = d.dir === 'rev' ? 'rev' : 'fwd'; if (d.targetKn) G.targetKn = Number(d.targetKn); G.crewClock = d.clockMs; if (d.wx) G.weather = d.wx; if (d.moon) G.moon = d.moon; if (d.ws != null) { G.windFrom = Number(d.wf) || 0; G.windSpeed = Number(d.ws) || 0; }
     if (fogOk(d.fog)) applyFog(Number(d.fog));   // sama näkyvyys kuin ruorimiehellä (1.1.2027)
     startRun();
   }
@@ -21105,6 +21745,16 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     root.__sim.onCollision = onCollision;
     root.__sim.applyBoatMode = applyBoatMode;   // testikoukku (vaihe 3o): satamat Google-tilassa
     root.__sim.boatsAt = boatsAt; root.__sim.loadBoats = loadBoats;
+    root.__sim.alue = ALUE; root.__sim.vene = VENE;   // valittu alue ja käytössä oleva vene (alue.js)
+    // Lähellä olevien siltojen alikulkukorkeudet tarkistusta varten (2.1.2027): konsolissa __sim.sillat(). Rivillä on sillan nimi, paikka, alikulkukorkeus
+    // vedenpinnasta, lähde (taulukko = Väyläviraston tieto tai alueen oma rivi, arvio = piirretyn kannen korkeus), etäisyys aluksesta, veneen korkeus ja tieto,
+    // pysäyttääkö silta veneen (este). Korkeus annettuna (esim. __sim.sillat(3.46)) näyttää tuloksen sen korkuiselle veneelle.
+    root.__sim.sillat = function (korkeus) {
+      var h = korkeus > 0 ? Number(korkeus) : root.Tormays.boatHeight(), est = root.Tormays.useEstimates(), l = G.bridges && G.bridges.clearances ? G.bridges.clearances() : [];
+      l.forEach(function (b) { b.veneenKorkeus = h; b.este = b.alikulku != null && (b.lahde === 'taulukko' || est) && b.alikulku < h; });
+      if (root.console && console.table) console.table(l);
+      return l;
+    };
     root.__sim.setBoats = function (on) { G.boatsOn = !!on; applyBoatMode(); };   // testikoukku: veneet päälle tai pois (suorituskykymittaus)   // testikoukku: kutsutaan osumalla { kind, type, kn, x, y }
     if (qs.get('alku') === '1') startRun();
   }

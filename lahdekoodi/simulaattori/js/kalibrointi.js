@@ -6,7 +6,7 @@
  * Kun ristit eivät osu Googlen kuvan kohteisiin, käyttäjä valitsee kohteen, painaa Osoita ja napauttaa kohteen oikean paikan Googlen kuvassa. Kahdesta kolmeen osoitusta riittää
  * sovittamaan oman kameran suunnan, nousukulman ja kuvakulman Googlen todelliseen kameraan (pienimmän neliösumman sovitus, google3d.js fitCalibration). Tulos tallentuu selaimen muistiin
  * (sim.googleKalib) ja tulee heti käyttöön. Hyväksymisraja on 0,5 astetta vaakasuunnassa ja 0,3 astetta pystysuunnassa.
- * Työkalu ei lähetä mitään verkkoon. */
+ * Työkalu ei lähetä mitään verkkoon. Tunnetut kohteet ja katselupaikat ovat Näsijärvellä, joten työkalu on käytössä vain Näsijärven alueella (alue.js, kenttä kalibrointi). */
 (function (root) {
   'use strict';
   var RAD = Math.PI / 180;
@@ -34,7 +34,7 @@
       var S = G.S, v = G.view, s = v.settings, hr = S.hdg * RAD, fw = s.eyeX - s.pivotX, sb = s.eyeY;
       var look = S.hdg + v.getGazeNow(), r = cv.getBoundingClientRect(), cal = Gg.getCalib();
       return {
-        eyeE: S.x + G.origin.e + Math.sin(hr) * fw + Math.cos(hr) * sb, eyeN: S.y + G.origin.n + Math.cos(hr) * fw - Math.sin(hr) * sb, eyeZ: 95.5 + v.eyeAboveWaterM() + (cal.altOffsetM || 0),
+        eyeE: S.x + G.origin.e + Math.sin(hr) * fw + Math.cos(hr) * sb, eyeN: S.y + G.origin.n + Math.cos(hr) * fw - Math.sin(hr) * sb, eyeZ: root.Paikka.LAKE_Z + v.eyeAboveWaterM() + (cal.altOffsetM || 0),
         look: look, vfov: v.vfovRequested(), w: r.width, h: r.height, cal: cal
       };
     }

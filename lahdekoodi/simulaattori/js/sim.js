@@ -4,21 +4,23 @@
  * ja kuljettajan näkymä vaihtavat päänäkymää napilla, tutka ja plotteri vaihtuvat toisiinsa mittarin omalla napilla. Leveällä näytöllä (vähintään
  * 1024 px) mittari ja 3D ovat rinnakkain, ja vähintään 1440 px leveällä näytöllä plotteri, 3D ja tutka ovat kolmena ruutuna.
  * Simulaatio etenee 0,1 s:n kiinteillä askelilla, joten tallenne ja automaattiohjaus ovat samat nopeutuksesta riippumatta.
- * URL-parametrit (kehitys ja testit): aineisto (paketin osoite), harjoitus (h1, free, rk1, rk2 ... tai Reittikartan reitin tunniste), suunta=kaanteinen (lähtö viimeisestä pisteestä), auto (automaattiohjauksen tavoitenopeus kn),
+ * Alue (Näsijärvi tai Pyhäjärvi) ja käytössä oleva vene tulevat moduulista alue.js. Alue on kiinteä koko sivun eliniän, ja vaihto lataa sivun uudelleen.
+ * URL-parametrit (kehitys ja testit): alue (nasijarvi tai pyhajarvi, ohittaa muistin), aineisto (paketin osoite), harjoitus (h1, free, rk1, rk2 ... tai Reittikartan reitin tunniste), suunta=kaanteinen (lähtö viimeisestä pisteestä), auto (automaattiohjauksen tavoitenopeus kn),
  * ff (aikakerroin), t (alkuhetki ISO-muodossa), nopeus (tavoitenopeus), naytot (plot, radar tai both), alku=1 (ohita aloitusnäyttö), laatu (kevyt tai täysi), veneet=ei (ei laituriveneitä),
  * venelahde=laituri (ei ilmakuvan veneitä, vain laiturialgoritmi), veneettiedosto (veneet.json-tiedoston osoite, ohittaa paketin), googlesatama (oma tai google, vaihe 3o). */
 (function (root) {
   'use strict';
   var P = root.Paikka, L = root.Liike, H = root.Harjoitus, KN = L.KN, RAD = Math.PI / 180;
+  var AL = root.Alue, ALUE = AL.nyt(), VENE = AL.vene();   // valittu alue ja käytössä oleva vene (alue.js): Pyhäjärvellä Repa, kunnes Turvan malli on valmis
   var doc = document;
   function $(id) { return doc.getElementById(id); }
   var qs = new URLSearchParams(location.search);
   var cfgBase = qs.get('aineisto');
-  root.Aineisto.setBase(cfgBase || root.Aineisto.DEFAULT_URL);
+  root.Aineisto.setBase(cfgBase || ALUE.aineistoUrl);   // valitun alueen aineistopaketti
 
   var G = {
     S: null, view: null, pl: null, route: null, auto: null, rec: null, mode: 'start', main: 'plot', origin: { e: 0, n: 0 },
-    ex: 'h1', dir: 'fwd', stored: [], showRk: { legBrg: true, turnTicks: true }, targetKn: 30, weather: 'puoli', moon: 'auto', windFrom: 225, windSpeed: 3, wxLive: false, liveData: null, liveT: 0, eye: 'nav', clockMode: 'custom', clockStr: '12:00', dateStr: '', running: false, frozen: false, acc: 0, lastT: 0,
+    ex: ALUE.harjoitus ? 'h1' : 'free', dir: 'fwd', stored: [], showRk: { legBrg: true, turnTicks: true }, targetKn: 30, weather: 'puoli', moon: 'auto', windFrom: 225, windSpeed: 3, wxLive: false, liveData: null, liveT: 0, eye: 'nav', clockMode: 'custom', clockStr: '12:00', dateStr: '', running: false, frozen: false, acc: 0, lastT: 0,
     plotterOn: true, lastPlotT: 0, lastTrailT: 0, trail: [], gazeKey: 0, lastMerkitLoad: { x: 1e9, y: 1e9 }, lastVis: -1e9,
     speedSteps: [1, 2, 5, 10], speedIdx: 0, seated: false, ground: null, lastConvT: -1e9, loadedLandmarks: false, ready: false,
     layout: { land: false, wide: false, tri: false, tp: false }, fwKnown: 0, lastPohjaT: 0, endTimer: null, dbPl: null, finishedAt: null,
@@ -94,19 +96,30 @@
     });
   }
   // Reittikartan reitit (localStorage reittikartta.v1) luetaan aloitusnäytön avautuessa ja aina, kun toinen välilehti muuttaa niitä.
+  // Reitti kuuluu valittuun alueeseen, jos sen ensimmäinen piste on alueen järvellä (alue.js, Alue.kuuluu). Omat reitit ovat yhteisessä muistissa,
+  // mutta Näsijärven reittiä ei voi ajaa Pyhäjärven aineistolla eikä päinvastoin, joten lista näyttää vain valitun alueen reitit.
+  function routeHere(ex) {
+    var p0 = ex && ex.route && ex.route[0]; if (!p0) return true;
+    var ll = P.enToLonLat(p0.e, p0.n); return AL.kuuluu(ll.lon, ll.lat);
+  }
+  function defaultEx() { return ALUE.harjoitus ? 'h1' : 'free'; }   // demoreitti on vain alueella, jolla se sijaitsee
   function refreshStored() {
     // GPX-kopio, joka vastaa Reittikartassa olevaa reittiä (sama nimi ja pisteet), jätetään pois: Reittikartan reitti on ajantasainen ja sisältää
     // sivuutukset ja nuotit, joita vanhoissa GPX-tuonneissa ei ollut (28.10.2026).
     var rk = H.listStored(), sig = function (e) { return e.nimi + '|' + e.route.map(function (q) { return Math.round(q.e) + ',' + Math.round(q.n); }).join(';'); }, have = {};
     rk.forEach(function (e) { have[sig(e)] = true; });
-    G.stored = rk.concat(H.listImported().filter(function (e) { return !have[sig(e)]; })); G.showRk = H.storedShow();
+    var all = rk.concat(H.listImported().filter(function (e) { return !have[sig(e)]; }));
+    G.stored = all.filter(routeHere); G.storedElsewhere = all.length - G.stored.length; G.showRk = H.storedShow();
     if (G.remoteEx && isNav()) G.stored = G.stored.filter(function (x) { return x.id !== G.remoteEx.id; }).concat([G.remoteEx]);   // miehistötila: ruorimiehen reitti
-    if (G.ex !== 'h1' && G.ex !== 'free' && !G.stored.some(function (x) { return x.id === G.ex; })) G.ex = 'h1';
+    if (G.ex === 'h1' && !ALUE.harjoitus) G.ex = 'free';
+    if (G.ex !== 'h1' && G.ex !== 'free' && !G.stored.some(function (x) { return x.id === G.ex; })) G.ex = defaultEx();
     renderExList();
   }
   function statusText(ex) { return (ex.status === 'approved' ? 'hyväksytty' : 'luonnos') + (ex.tuotu ? ' · GPX' : ''); }
   function renderExList() {
     var seg = $('segEx'), freeBtn = seg.querySelector('button[data-v="free"]');
+    seg.querySelector('button[data-v="h1"]').hidden = !ALUE.harjoitus;   // demoreitti vain alueella, jolla se on
+    setText($('freeSmall'), ALUE.lahto.mista + ', ei reittiä');
     Array.prototype.slice.call(seg.querySelectorAll('button[data-rk]')).forEach(function (b) { seg.removeChild(b); });
     G.stored.forEach(function (ex) {
       var b = doc.createElement('button'), sm = doc.createElement('small');
@@ -123,19 +136,21 @@
     hint.appendChild(doc.createTextNode('Oma reitti: '));
     a.textContent = 'suunnittele se Reittikartassa'; hint.appendChild(a);
     hint.appendChild(doc.createTextNode(', vie reitin valikosta GPX-tiedostoksi ja tuo tiedosto tähän.'));
+    if (G.storedElsewhere > 0) hint.appendChild(doc.createTextNode(' ' + (G.storedElsewhere === 1 ? 'Yksi oma reitti on toisella alueella, ja se näkyy' : G.storedElsewhere + ' omaa reittiä on toisella alueella, ja ne näkyvät') + ', kun vaihdat alueen.'));
     $('gpxClear').hidden = !G.stored.some(function (x) { return x.tuotu; });
     updateBudgetHint();
   }
   // Valittu reitti (null = vapaa ajo), käänteisenä, jos lähtö on viimeisestä pisteestä
   function currentEx() {
     if (G.ex === 'free') return null;
-    var ex = G.ex === 'h1' ? H.EXERCISES.h1 : (G.stored.filter(function (x) { return x.id === G.ex; })[0] || H.EXERCISES.h1);
+    var ex = G.ex === 'h1' && ALUE.harjoitus ? H.EXERCISES.h1 : (G.stored.filter(function (x) { return x.id === G.ex; })[0] || (ALUE.harjoitus ? H.EXERCISES.h1 : null));
+    if (!ex) return null;   // alueella ei ole demoreittiä eikä valittua reittiä löydy: vapaa ajo
     return G.dir === 'rev' ? H.reversed(ex) : ex;
   }
   function updateBudgetHint() {
     var info = $('exInfo'), ex = currentEx();
     $('fldDir').hidden = !ex;
-    if (!ex) { info.textContent = 'Alus lähtee Mustalahdesta levosta, ei reittiä. Purku näyttää ajetun matkan, nopeudet, komennot ja etäisyydet rantaan ja matalikkoon.'; return; }
+    if (!ex) { info.textContent = 'Alus lähtee ' + ALUE.lahto.mista + ' levosta, ei reittiä. Purku näyttää ajetun matkan, nopeudet, komennot ja etäisyydet rantaan ja matalikkoon.'; return; }
     var rt = H.buildRoute(ex);
     if (ex.builtin) info.textContent = 'Reitti ' + fnum(rt.total / 1852, 1) + ' mpk. Alkaa levosta.';
     else {
@@ -188,9 +203,10 @@
     b.textContent = G.dateStr === todayHelsinki() ? 'oletus tänään 12.00' : 'oletus kesäpäivä 1.7. klo 12.00';
   }
   // ---- nykyinen sää (live, 29.10.2026) ----
-  // Open-Meteo (open-meteo.com, avoin, ei avainta, CC BY 4.0): tämänhetkinen tuuli 10 m:n korkeudella, puuskat, pilvisyys ja sääkoodi Näsijärven kohdalta.
+  // Open-Meteo (open-meteo.com, avoin, ei avainta, CC BY 4.0): tämänhetkinen tuuli 10 m:n korkeudella, puuskat, pilvisyys ja sääkoodi valitun alueen järven kohdalta.
   // Päivitetään aloitusnäytössä ja ajon aikana 10 minuutin välein. Jos haku ei onnistu, käytetään itse valittuja arvoja.
-  var LIVE_URL = 'https://api.open-meteo.com/v1/forecast?latitude=61.53&longitude=23.74&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,weather_code&wind_speed_unit=ms&timezone=Europe%2FHelsinki';
+  // Hakupaikka on alueen asetuksissa (alue.js, kenttä saa): Näsijärvellä järven eteläosa ja Pyhäjärvellä järven pohjoisosa.
+  var LIVE_URL = 'https://api.open-meteo.com/v1/forecast?latitude=' + ALUE.saa.lat + '&longitude=' + ALUE.saa.lon + '&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,weather_code&wind_speed_unit=ms&timezone=Europe%2FHelsinki';
   function fetchLive(cb) {
     var ctl = root.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 8000);
     fetch(LIVE_URL, ctl ? { signal: ctl.signal } : {}).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (j) {
@@ -272,7 +288,46 @@
     root.Google3D.fetchServerKey(function () { updateSceneHint(); });
     updateSceneHint();
   }
+  // ---------- alue (2.1.2027) ----------
+  // Aloitusnäytön aluevalinta. Valinta tallennetaan selaimen muistiin (sim.alue) ja sivu ladataan uudelleen, koska maasto, tutka, sillat ja valot lukevat
+  // alueen vedenpinnan ja aineistopaketin osoitteen latautuessaan. Näin toisen alueen ruutuja tai tilaa ei voi jäädä muistiin.
+  // Miehistötilassa rooli ja istuntokoodi viedään latauksen yli (sessionStorage, avain sim.alueJatko), jolloin laite palaa samaan istuntoon itse:
+  // ruorimies pitää koodinsa, ja navigoija tai kouluttaja, jonka alue vaihdettiin ruorimiehen alueeksi, liittyy uudelleen ilman käyttäjän toimia.
+  var JATKO = 'sim.alueJatko';
+  function switchArea(id) {
+    if (!AL.kelpaa(id) || id === ALUE.id) return false;
+    try {
+      if (G.crew.role !== 'solo' && G.crew.code) sessionStorage.setItem(JATKO, JSON.stringify({ role: G.crew.role, code: G.crew.code, voice: !!$('crewVoice').checked, alue: id, t: Date.now() }));
+      else sessionStorage.removeItem(JATKO);
+    } catch (e) {}
+    if (G.crew.link) { try { G.crew.link.close(); } catch (e) {} G.crew.link = null; }
+    return AL.vaihda(id);
+  }
+  function resumeCrew() {
+    var o = null;
+    try { o = JSON.parse(sessionStorage.getItem(JATKO) || 'null'); sessionStorage.removeItem(JATKO); } catch (e) {}
+    if (!o || !ROLE_NAMES[o.role] || !o.code || !(Date.now() - o.t < 60000)) return;
+    G.areaSwitchT = Date.now();   // jos alue ei tämänkään jälkeen täsmää ruorimiehen alueeseen, sivua ei ladata uudelleen toista kertaa (crewAreaOk)
+    $('crewVoice').checked = o.voice !== false;
+    Array.prototype.forEach.call($('segCrew').children, function (c) { c.classList.toggle('on', c.getAttribute('data-v') === o.role); });
+    setCrewRole(o.role, o.code);
+    if (o.role !== 'helm') { $('crewIn').value = o.code; crewOpen(o.code); }
+  }
+  function areaTexts() {
+    var av = AL.alueenVene(), seg = $('segArea');
+    Array.prototype.forEach.call(seg.children, function (c) {
+      var a = AL.ALUEET[c.getAttribute('data-v')], sm = c.querySelector('small');
+      c.classList.toggle('on', !!a && a.id === ALUE.id); if (a && sm) setText(sm, a.kuvaus);
+    });
+    setText($('subText'), VENE.nimi + ' ' + ALUE.nimiAdessiivi + '. Navigointiharjoitus päivällä ja yöllä, yksin, kahdestaan tai kouluttajan kanssa.');
+    var t = AL.lista().map(function (a) { return a.kattavuus; }).join(' ja ') + '. Alueen vaihto lataa sivun uudelleen.';
+    if (!ALUE.harjoitus) t += ' ' + ALUE.nimiAdessiivi + ' ei ole demoreittiä. Valitse vapaa ajo tai oma reitti.';
+    if (av && av.id !== VENE.id) t += ' Alueen vene on ' + av.nimi + '. Kunnes sen malli on simulaattorissa, alueella ajetaan veneellä ' + VENE.nimi + '.';
+    setText($('areaHint'), t);
+  }
   function initStart() {
+    areaTexts();
+    segInit('segArea', function (v) { if (v !== ALUE.id) switchArea(v); });
     segInit('segEx', function (v) { G.ex = v; updateBudgetHint(); });
     segInit('segDir', function (v) { G.dir = v; updateBudgetHint(); });
     refreshStored();
@@ -287,12 +342,16 @@
         try { ids = H.importGpx(root.GPX.parse(String(rd.result || ''))); } catch (e) { gpxMsg(e.message || 'Tiedostoa ei voitu lukea.'); return; }
         if (!ids.length) { gpxMsg('Tiedostossa ei ollut reittiä (vähintään kaksi pistettä).'); return; }
         G.ex = ids[0]; refreshStored();
-        gpxMsg(ids.length === 1 ? 'Reitti tuotu ja valittu.' : ids.length + ' reittiä tuotu, ensimmäinen valittu.');
+        // tuotu reitti voi olla toisella alueella: se tallentuu, mutta näkyy listassa vasta, kun alue vaihdetaan
+        var here = ids.filter(function (id) { return G.stored.some(function (x) { return x.id === id; }); });
+        if (!here.length) { gpxMsg(ids.length === 1 ? 'Reitti tuotu, mutta se on toisella alueella. Se näkyy, kun vaihdat alueen.' : ids.length + ' reittiä tuotu, mutta ne ovat toisella alueella. Ne näkyvät, kun vaihdat alueen.'); return; }
+        if (G.ex !== here[0]) { G.ex = here[0]; renderExList(); }
+        gpxMsg(ids.length === 1 ? 'Reitti tuotu ja valittu.' : ids.length + ' reittiä tuotu, ensimmäinen valittu.' + (here.length < ids.length ? ' Osa reiteistä on toisella alueella.' : ''));
       };
       rd.onerror = function () { gpxMsg('Tiedostoa ei voitu lukea.'); };
       rd.readAsText(f);
     });
-    $('gpxClear').addEventListener('click', function () { H.clearImported(); refreshStored(); gpxMsg('Tuodut reitit poistettu.'); });
+    $('gpxClear').addEventListener('click', function () { H.clearImported(null, function (ex) { return !routeHere(ex); }); refreshStored(); gpxMsg('Tuodut reitit poistettu.'); });   // toisen alueen tuodut reitit säilyvät
     root.addEventListener('storage', function (e) { if (G.mode === 'start' && (!e.key || e.key === H.STORE_KEY)) refreshStored(); });
     root.addEventListener('focus', function () { if (G.mode === 'start') refreshStored(); }); root.addEventListener('pageshow', function () { if (G.mode === 'start') refreshStored(); });
     segInit('segEye', function (v) { G.eye = v; });
@@ -323,7 +382,7 @@
     updateClockHint();
     initGoogleKey();
     $('startBtn').addEventListener('click', startRun);
-    segInit('segCrew', setCrewRole);
+    segInit('segCrew', function (v) { setCrewRole(v); });
     $('crewJoin').addEventListener('click', crewJoin);
     $('crewIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); crewJoin(); } });
     var dq = qs.get('naytot');
@@ -332,6 +391,7 @@
       Array.prototype.forEach.call($('segDisp').children, function (c) { c.classList.toggle('on', c.getAttribute('data-v') === dq); });
     }
     updateDispHint();
+    resumeCrew();   // alueen vaihdon jälkeen: paluu samaan miehistöistuntoon
     root.Aineisto.meta().then(function (m) { if (m && m.lahdemerkinta_yhteensa) $('srcText').textContent = m.lahdemerkinta_yhteensa; }, function () {}).then(loadBoatFile).then(addBoatSource);   // vaihe 3o: ilmakuvan veneiden lähdemerkintä
   }
 
@@ -342,7 +402,7 @@
     G.pl.setRasterVisible(G.raster); G.pl.setVectorIdx(G.vecIdx); G.pl.setEV(G.evOn, true);
     G.view = root.Nakyma.create($('v3'), { preserve: !!qs.get('preserve'), settings: { hfovDeg: G.fovDeg } });
     G.g3 = root.Google3D.create($('v3'), { onFail: g3Fail, onStatus: g3Status, initial: g3Params });
-    if (qs.get('kalibrointi') === '1' && root.Kalibrointi) root.Kalibrointi.attach({ G: G, P: P, L: L, doc: doc, setExtView: setExtView, toast: toast });
+    if (qs.get('kalibrointi') === '1' && root.Kalibrointi && ALUE.kalibrointi) root.Kalibrointi.attach({ G: G, P: P, L: L, doc: doc, setExtView: setExtView, toast: toast });
     root.__view = G.view; root.__pl = G.pl;
     G.bridges = root.Sillat3D ? root.Sillat3D.attach(G.view) : null;   // sillat (vaihe 3i): piirto joka kuvalla view.render-kutsun yhteydessä, rebase addExtra-kautta
     G.view.setQuality(gfxNow()); G.view.setFogKm(G.fogKm);   // näkyvyys myös omassa näkymässä (31.12.2026)
@@ -417,6 +477,8 @@
     G.boatFileP = addr.then(function (u) {
       if (!u) return null;
       return fetch(u).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
+        // Tyhjä lista (uuden alueen paketissa ei vielä ole ilmakuvan veneitä) ei ole virhe: veneet sijoittaa laiturialgoritmi
+        if ((Array.isArray(d) && !d.length) || (d && Array.isArray(d.veneet) && !d.veneet.length)) { G.boatFile = { url: u, veneita: 0 }; return null; }
         if (!d || !Array.isArray(d.veneet) || !d.veneet.length || (d.koordinaatisto && d.koordinaatisto !== 'EPSG:3067')) { G.boatFile = { virhe: 'tiedoston rakenne ei kelpaa' }; return null; }
         G.boatFile = { url: u, lahde: d.lahde || '', lahdemerkinta: d.lahdemerkinta || '', lisenssi: d.lisenssi || '', veneita: d.veneet.length };
         return d;
@@ -620,7 +682,8 @@
   // Reitin lyhyt tunniste URL-parametrista: h1, free, rk1 (Reittikartan ensimmäinen reitti) tai reitin oma tunniste
   function exFromParam(v) {
     if (!v) return null;
-    if (v === 'h1' || v === 'free') return v;
+    if (v === 'h1') return ALUE.harjoitus ? 'h1' : null;
+    if (v === 'free') return v;
     var m = /^rk(\d+)$/.exec(v);
     if (m && G.stored[Number(m[1]) - 1]) return G.stored[Number(m[1]) - 1].id;
     var id = v.indexOf('rk:') === 0 ? v : 'rk:' + v;
@@ -650,17 +713,18 @@
     if (G.ext === 'google') setExtView(false);
     var ex = currentEx();
     G.route = ex ? H.buildRoute(ex) : null;
-    // maailmakoordinaatiston origo: harjoituksessa reitin keskipiste, vapaassa ajossa Mustalahti
+    // maailmakoordinaatiston origo: harjoituksessa reitin keskipiste, vapaassa ajossa alueen lähtöpaikka (alue.js: Näsijärvellä Mustalahti, Pyhäjärvellä Laukontori)
+    var lahto = AL.lahto(P);
     if (G.route) {
       var es = G.route.pts.map(function (p) { return p.e; }), ns = G.route.pts.map(function (p) { return p.n; });
       G.origin.e = Math.round((Math.min.apply(null, es) + Math.max.apply(null, es)) / 2); G.origin.n = Math.round((Math.min.apply(null, ns) + Math.max.apply(null, ns)) / 2);
-    } else { G.origin.e = 327184; G.origin.n = 6823553; }
+    } else { G.origin.e = lahto.e; G.origin.n = lahto.n; }
     P.setOrigin(G.origin.e, G.origin.n);
     root.Merkit.clear(); root.Pohja.clear(); root.Tormays.clear();
     root.Tormays.setBridgeSource(function () { return G.bridges ? G.bridges.spans() : null; });
     root.Tormays.setBoatSource(boatsAt);   // veneet esteinä (vaihe 3l)
     G.collision = null; G.lastTouch = null; G.collMs = { n: 0, sum: 0, max: 0 }; G.lastTorE = G.lastTorN = 1e9; $('groundGo').hidden = true; $('groundTitle').textContent = 'Pohjakosketus';
-    var st = G.route ? { e: G.route.pts[0].e, n: G.route.pts[0].n, brg: G.route.legs[0].brg } : { e: 327184, n: 6823553, brg: 350 };
+    var st = G.route ? { e: G.route.pts[0].e, n: G.route.pts[0].n, brg: G.route.legs[0].brg } : { e: lahto.e, n: lahto.n, brg: lahto.suunta };
     var w0 = P.enToWorld(st.e, st.n), ll = P.worldToLonLat(w0.x, w0.y), conv = P.convergenceDeg(ll.lon, ll.lat);
     G.S = L.create({ x: w0.x, y: w0.y, hdg: st.brg, conv: conv, clockMs: startClockMs() });
     G.S.speedFactor = 1; G.speedIdx = 0; $('speedBtn').textContent = '1×';
@@ -678,7 +742,7 @@
     G.night.lastT = -1e9; G.night.dusk = null; G.night.plotNight = null; G.spotSel = null; if (G.valot) { ['helm', 'nav'].forEach(function (id) { G.valot.asetaHeitin(id, false); G.valot.asetaSuunta(id, 0); }); spotUi(); }
     G.view.setEye(6.1, G.eye === 'helm' ? G.view.settings.helmEyeY : -0.75);
     G.view.setGaze(0); if (G.view.isBino()) { G.view.setBinoculars(false); binoUi(false); }
-    $('exName').textContent = G.route ? G.route.nimi + (G.route.kuvaus ? ': ' + G.route.kuvaus : '') + (G.route.reverse ? ' (käänteinen)' : '') : 'Vapaa ajo, Mustalahti';
+    $('exName').textContent = G.route ? G.route.nimi + (G.route.kuvaus ? ': ' + G.route.kuvaus : '') + (G.route.reverse ? ' (käänteinen)' : '') : 'Vapaa ajo, ' + lahto.nimi;
     setPlotterRoute(G.pl, G.route);
     G.pl.setTrail([]); G.pl.clearExtra();
     G.pl.setRangeNm(1); G.pl.recenter();      // ajo alkaa aina seurannassa ja 1 mpk korkeudella, zoomia ja seurantaa ei tallenneta
@@ -1068,12 +1132,18 @@
   // Palauttaa true, kun ajo pysähtyi.
   function onCollision(hit) {
     var S = G.S, kind = hit.kind, text = H.collisionText(hit.type, { kind: kind, kn: hit.kn });
+    if (kind === 'silta' && hit.clear != null) {   // liian matala silta: kerrotaan sillan alikulkukorkeus ja aluksen korkeus, ja kirjataan ne konsoliin tarkistusta varten
+      var bh = root.Tormays.boatHeight();
+      text += '. Sillan' + (hit.name ? ' (' + hit.name + ')' : '') + ' alikulkukorkeus on ' + (hit.src === 'arvio' ? 'arviolta ' : '') + fnum(hit.clear, 1) + ' m ja aluksen korkeus vesiviivasta ' + fnum(bh, 2) + ' m';
+      if (root.console && console.info) console.info('Osuma sillan kanteen: ' + (hit.name || 'nimetön silta') + ', E ' + Math.round(hit.e) + ' N ' + Math.round(hit.n) + ', alikulkukorkeus ' + hit.clear + ' m (' + hit.src + '), veneen korkeus ' + bh + ' m');
+    }
     L.halt(S);
     // tuuli painaa paikallaan olevaa alusta samaa estettä vasten: toistuva hiljainen kosketus (alle 0,3 kn, sama este 30 m:n sisällä, alle 20 s edellisestä) ei kirjaudu uudelleen
     var lt = G.lastTouch;
     if (hit.type === 'kosketus' && hit.kn < 0.3 && lt && lt.kind === kind && S.t - lt.t < 20 && Math.hypot(hit.x - lt.x, hit.y - lt.y) < 30) { lt.t = S.t; return false; }
     G.lastTouch = { t: S.t, kind: kind, x: hit.x, y: hit.y };
     var ev = { t: S.t, x: hit.x, y: hit.y, e: hit.x + G.origin.e, n: hit.y + G.origin.n, kind: kind, type: hit.type, kn: hit.kn };
+    if (kind === 'silta') { ev.clear = hit.clear; ev.name = hit.name || ''; }
     if (G.rec) G.rec.collisions.push(ev);
     S.cmdLog.push({ t: S.t, clockMs: S.clockMs, kind: hit.type, value: { kind: kind, kn: hit.kn }, x: S.x, y: S.y, hdg: S.hdg, hdgTrue: L.trueHdg(S), v: hit.kn * KN });
     if (hit.type === 'kosketus') { toast(text, 2200); return false; }
@@ -1347,6 +1417,22 @@
     root.Merkit.rebase(); G.view.rebase(); G.pl.rebase(); root.Pohja.clear(); G.lastMerkitLoad = { x: 0, y: 0 }; G.lastBoatLoad = { x: 0, y: 0 };
   }
 
+  // Vedenpinnan tarkistus (2.1.2027): alueen vedenpinta (alue.js) verrataan paketin korkeusmalliin aluksen lähtöpaikassa, joka on vedessä.
+  // Korkeusmallin pisteet, jotka ovat yli 0,25 m asetuksen yläpuolella, piirtyvät maana, joten liian matala asetus näkyisi järven päällä maana ja
+  // liian korkea asetus upottaisi rantaa. Tulos jää muuttujaan __sim.vedenpintaTarkistus, ja selvä ero kirjataan konsoliin (testiversiossa myös ruutuun).
+  function checkLakeLevel() {
+    G.vedenpintaTarkistus = null;
+    if (!G.view || !G.view.terrain || !G.view.terrain.demAt || !G.S) return;
+    G.view.terrain.demAt(G.S.x, G.S.y).then(function (h) {
+      var ok = h != null && h === h, ero = ok ? Math.round((h - ALUE.vedenpinta) * 100) / 100 : null;
+      G.vedenpintaTarkistus = { alue: ALUE.id, asetus: ALUE.vedenpinta, korkeusmalli: ok ? Math.round(h * 100) / 100 : null, ero: ero };
+      if (ero == null || (ero <= 0.15 && ero >= -0.5)) return;
+      var msg = 'Alueen ' + ALUE.nimi + ' vedenpinta asetuksissa on ' + ALUE.vedenpinta + ' m, mutta korkeusmallissa lähtöpaikan korkeus on ' + (Math.round(h * 100) / 100) + ' m (ero ' + ero + ' m). Korjaa arvo tiedostoon alue.js, jos lähtöpaikka on vedessä.';
+      if (root.console && console.warn) console.warn(msg);
+      if (!$('testBadge').hidden) toast(msg, 9000);
+    }, function () {});
+  }
+
   var frameN = 0;
   function loop(now) {
     if (G.mode === 'start' || G.mode === 'debrief' && $('game').hidden) { return; }
@@ -1371,6 +1457,7 @@
         else if (G.scene === 'google' && root.Google3D && root.Google3D.getKey() && qs.get('maisema') !== 'oma') setExtView(true);
         else { updateG3Badge(); if (G.scene === 'google' && qs.get('maisema') !== 'oma' && root.Google3D && !root.Google3D.getKey()) g3Note('eiavainta'); }
         loadAids(v.aids.settings.loadRadius);   // loistojen ja linjataulujen näkyvyysrajat ovat kilometrejä, joten kauempana olevat laitteet luetaan taustalla
+        checkLakeLevel();
       }
       return;
     }
@@ -1535,16 +1622,16 @@
     G.crew.link.send('hei', {});
     if (!G.crew.started) G.crew.helloT = setTimeout(crewHello, 2000);
   }
-  function setCrewRole(v) {
+  function setCrewRole(v, keepCode) {   // keepCode: ruorimiehen entinen istuntokoodi alueen vaihdon jälkeen (resumeCrew)
     if (G.crew.link) { if (isFollower()) G.crew.link.send('pois', {}); G.crew.link.close(); G.crew.link = null; }
     voiceClose();
     clearTimeout(G.crew.helloT);
     G.crew.role = v; G.crew.started = false; G.crew.peer = false; G.crew.conn = '';
     $('crewHelm').hidden = v !== 'helm'; $('crewNav').hidden = v !== 'nav' && v !== 'koul'; $('crewVoiceRow').hidden = v === 'solo';
-    setText($('crewNavHint'), v === 'koul' ? 'Kouluttaja seuraa ajoa navigoijan plotterilla, tutkalla ja 3D-näkymällä ilman säätöjä. Paneelista käynnistetään häiriöt, merkinnät purkuun ja tauko. Reitti, aika ja ajo tulevat ruorimiehen laitteelta.' :
-      'Navigoijalla ovat plotteri ja tutka säätöineen, komennot annetaan ruorimiehelle puheella. Reitti, aika ja ajo tulevat ruorimiehen laitteelta.');
+    setText($('crewNavHint'), v === 'koul' ? 'Kouluttaja seuraa ajoa navigoijan plotterilla, tutkalla ja 3D-näkymällä ilman säätöjä. Paneelista käynnistetään häiriöt, merkinnät purkuun ja tauko. Alue, reitti, aika ja ajo tulevat ruorimiehen laitteelta.' :
+      'Navigoijalla ovat plotteri ja tutka säätöineen, komennot annetaan ruorimiehelle puheella. Alue, reitti, aika ja ajo tulevat ruorimiehen laitteelta.');
     $('start').classList.toggle('crew-nav', v === 'nav' || v === 'koul'); $('start').classList.toggle('crew-helm', v === 'helm');
-    if (v === 'helm') { var code = root.Miehisto.newCode(); setText($('crewCode'), code); crewOpen(code); }
+    if (v === 'helm') { var code = keepCode ? root.Miehisto.cleanCode(keepCode) : root.Miehisto.newCode(); setText($('crewCode'), code); crewOpen(code); }
     if (v === 'nav' || v === 'koul') { crewStatus(''); try { $('crewIn').focus(); } catch (e) {} }
     updateCrewBadge(); voiceUi();
   }
@@ -1571,12 +1658,24 @@
     }
     setText(b, t); b.classList.toggle('warn', !live); b.hidden = false;
   }
+  // Alue miehistötilassa (2.1.2027): ruorimiehen alue kulkee tervetuloviestissä ('tervetuloa') ja ajon alkutiedoissa ('aloita'). Jos navigoijan tai
+  // kouluttajan laitteessa on toinen alue, laite vaihtaa alueen (sivu latautuu uudelleen) ja liittyy samaan istuntoon itse. Viesti ilman aluetta tulee
+  // vanhemmasta versiosta, jossa alue on aina Näsijärvi. Palauttaa true, kun alue on sama ja ajon voi aloittaa.
+  function crewAreaOk(d) {
+    var id = d && d.alue ? String(d.alue) : AL.OLETUS;
+    if (id === ALUE.id) return true;
+    if (!AL.kelpaa(id)) { crewStatus('Ruorimiehen alue (' + id + ') puuttuu tästä versiosta. Lataa sivu uudelleen ja liity uudelleen.'); return false; }
+    if (G.areaSwitchT && Date.now() - G.areaSwitchT < 20000) { crewStatus('Alueen vaihto ruorimiehen alueeksi (' + AL.ALUEET[id].nimi + ') ei onnistunut. Valitse alue aloitusnäytöltä yksin-tilassa ja liity sitten uudelleen.'); return false; }
+    crewStatus('Ruorimiehen alue on ' + AL.ALUEET[id].nimi + '. Vaihdetaan alue ja liitytään uudelleen…');
+    switchArea(id);
+    return false;
+  }
   // Ruorimies: ajon tiedot navigoijalle ja kouluttajalle (ajon alussa ja liityttäessä kesken ajon)
   function crewSendStart() {
     if (!isHelm() || !G.crew.link || !G.S) return;
     var rex = G.ex !== 'h1' && G.ex !== 'free' ? G.stored.filter(function (x) { return x.id === G.ex; })[0] || null : null;
     G.crew.logSent = 0;
-    G.crew.link.send('aloita', { id: G.crew.runId, ex: G.ex, rex: rex, dir: G.dir, targetKn: G.targetKn, clockMs: G.S.clockMs, wx: G.weather, moon: G.moon, wf: G.windFrom, ws: G.windSpeed, fog: G.fogKm });
+    G.crew.link.send('aloita', { id: G.crew.runId, alue: ALUE.id, ex: G.ex, rex: rex, dir: G.dir, targetKn: G.targetKn, clockMs: G.S.clockMs, wx: G.weather, moon: G.moon, wf: G.windFrom, ws: G.windSpeed, fog: G.fogKm });
   }
   function crewSnap() { var S = G.S, o = {}; for (var k in S) { var v = S[k]; if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string') o[k] = v; } return o; }
   function crewSendState(now) {
@@ -1598,13 +1697,13 @@
     if (m.t === 'rtc') { if (G.puhe) G.puhe.onSignal(m.r, m.d); return; }
     if (isHelm()) {
       if (m.r === 'koul') {
-        if (m.t === 'hei') { if (!c.koulRx) crewStatus('Kouluttaja liittyi.'); c.koulRx = now; c.link.send('tervetuloa', {}); if (G.mode === 'run' || G.mode === 'loading') crewSendStart(); }
+        if (m.t === 'hei') { if (!c.koulRx) crewStatus('Kouluttaja liittyi.'); c.koulRx = now; c.link.send('tervetuloa', { alue: ALUE.id }); if (G.mode === 'run' || G.mode === 'loading') crewSendStart(); }
         else if (m.t === 'pois') { c.koulRx = 0; crewStatus('Kouluttaja poistui istunnosta.'); }
         else { c.koulRx = now; onKoulMsg(m); }
         return;
       }
       c.lastRx = now;
-      if (m.t === 'hei') { if (!c.peer) crewStatus('Navigoija liittyi.'); c.peer = true; c.link.send('tervetuloa', {}); if (G.mode === 'run' || G.mode === 'loading') crewSendStart(); }
+      if (m.t === 'hei') { if (!c.peer) crewStatus('Navigoija liittyi.'); c.peer = true; c.link.send('tervetuloa', { alue: ALUE.id }); if (G.mode === 'run' || G.mode === 'loading') crewSendStart(); }
       else if (m.t === 'pois') { c.peer = false; c.lastRx = 0; crewStatus('Navigoija poistui istunnosta.'); }
       else if (m.t === 'mittarit') { c.peer = true; onCrewInstr(m.d); }
       else if (m.t === 'tutkapurku') mergeDebrief(m.d, null, m.d.r);
@@ -1613,7 +1712,7 @@
       if (m.r === 'nav') { if (isKoul() && m.t === 'mittarit') { c.navRx = now; onCrewInstr(m.d, 'nav'); } else if (isKoul() && m.t === 'tutkapurku') mergeDebrief(m.d, null, m.d.r); return; }   // kouluttaja peilaa navigoijan mittarit
       if (m.r === 'koul') { if (isNav() && m.t === 'hairio') onFaultMsg(m.d); return; }
       c.lastRx = now;
-      if (m.t === 'tervetuloa') { if (!c.started) crewStatus('Liitytty istuntoon ' + c.code + '. Odotetaan, että ruorimies aloittaa ajon.'); }
+      if (m.t === 'tervetuloa') { if (!crewAreaOk(m.d)) return; if (!c.started) crewStatus('Liitytty istuntoon ' + c.code + '. Odotetaan, että ruorimies aloittaa ajon.'); }
       else if (m.t === 'aloita') crewStartFrom(m.d);
       else if (m.t === 'purku') mergeDebrief(m.d, m.d.an, null);
       else if (m.t === 'tila' && m.d.id === c.runId && (G.mode === 'run' || G.mode === 'loading')) onCrewState(m.d);
@@ -1644,8 +1743,9 @@
   function crewStartFrom(d) {
     var c = G.crew;
     if (!d || (d.id === c.runId && (G.mode === 'run' || G.mode === 'loading'))) return;
+    if (!crewAreaOk(d)) return;   // eri alue: laite vaihtaa alueen ja liittyy uudelleen, ja ajo alkaa seuraavasta aloitusviestistä
     c.started = true; clearTimeout(c.helloT); c.runId = d.id;
-    G.remoteEx = d.rex || null; G.ex = d.ex || 'h1'; G.dir = d.dir === 'rev' ? 'rev' : 'fwd'; if (d.targetKn) G.targetKn = Number(d.targetKn); G.crewClock = d.clockMs; if (d.wx) G.weather = d.wx; if (d.moon) G.moon = d.moon; if (d.ws != null) { G.windFrom = Number(d.wf) || 0; G.windSpeed = Number(d.ws) || 0; }
+    G.remoteEx = d.rex || null; G.ex = d.ex || defaultEx(); G.dir = d.dir === 'rev' ? 'rev' : 'fwd'; if (d.targetKn) G.targetKn = Number(d.targetKn); G.crewClock = d.clockMs; if (d.wx) G.weather = d.wx; if (d.moon) G.moon = d.moon; if (d.ws != null) { G.windFrom = Number(d.wf) || 0; G.windSpeed = Number(d.ws) || 0; }
     if (fogOk(d.fog)) applyFog(Number(d.fog));   // sama näkyvyys kuin ruorimiehellä (1.1.2027)
     startRun();
   }
@@ -2036,6 +2136,16 @@
     root.__sim.onCollision = onCollision;
     root.__sim.applyBoatMode = applyBoatMode;   // testikoukku (vaihe 3o): satamat Google-tilassa
     root.__sim.boatsAt = boatsAt; root.__sim.loadBoats = loadBoats;
+    root.__sim.alue = ALUE; root.__sim.vene = VENE;   // valittu alue ja käytössä oleva vene (alue.js)
+    // Lähellä olevien siltojen alikulkukorkeudet tarkistusta varten (2.1.2027): konsolissa __sim.sillat(). Rivillä on sillan nimi, paikka, alikulkukorkeus
+    // vedenpinnasta, lähde (taulukko = Väyläviraston tieto tai alueen oma rivi, arvio = piirretyn kannen korkeus), etäisyys aluksesta, veneen korkeus ja tieto,
+    // pysäyttääkö silta veneen (este). Korkeus annettuna (esim. __sim.sillat(3.46)) näyttää tuloksen sen korkuiselle veneelle.
+    root.__sim.sillat = function (korkeus) {
+      var h = korkeus > 0 ? Number(korkeus) : root.Tormays.boatHeight(), est = root.Tormays.useEstimates(), l = G.bridges && G.bridges.clearances ? G.bridges.clearances() : [];
+      l.forEach(function (b) { b.veneenKorkeus = h; b.este = b.alikulku != null && (b.lahde === 'taulukko' || est) && b.alikulku < h; });
+      if (root.console && console.table) console.table(l);
+      return l;
+    };
     root.__sim.setBoats = function (on) { G.boatsOn = !!on; applyBoatMode(); };   // testikoukku: veneet päälle tai pois (suorituskykymittaus)   // testikoukku: kutsutaan osumalla { kind, type, kn, x, y }
     if (qs.get('alku') === '1') startRun();
   }

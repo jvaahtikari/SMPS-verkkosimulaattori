@@ -1,4 +1,4 @@
-/* Veneet3D: venemallit, laituripaikat ja instanssipiirto Näsijärven simulaattoriin (three.js r128).
+/* Veneet3D: venemallit, laituripaikat ja instanssipiirto simulaattoriin (three.js r128).
  *
  * Käyttö:  var veneet = Veneet3D.luoVeneet(scene, asetukset);
  *          veneet.asetaLaiturit(vesiesteTiilet, Paikka.getOrigin(), { onVesi: vesiTesti });

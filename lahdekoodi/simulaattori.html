@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  Simulaattori – Pv417 Repa Näsijärvellä, päivänavigointi
+  Simulaattori – Pv417 Repa Näsijärvellä ja Pyhäjärvellä, navigointi päivällä ja yöllä
   Copyright 2026 Jussi Vaahtikari
   Lisenssi: PolyForm Noncommercial 1.0.0
   https://polyformproject.org/licenses/noncommercial/1.0.0
@@ -31,7 +31,17 @@
   <div class="start-inner">
     <h1>Simulaattori</h1>
     <div class="warn" id="testBadge" hidden><b>Testiversio.</b> Kouluttaja ja puheyhteys ovat kokeiltavana. Tuotantoversio on erikseen.</div>
-    <p class="sub">Pv417 Repa Näsijärvellä. Navigointiharjoitus päivällä ja yöllä, yksin, kahdestaan tai kouluttajan kanssa.</p>
+    <p class="sub" id="subText">Pv417 Repa Näsijärvellä. Navigointiharjoitus päivällä ja yöllä, yksin, kahdestaan tai kouluttajan kanssa.</p>
+
+    <!-- Alue (2.1.2027): Näsijärvi tai Pyhäjärvi. Tekstit tulevat alueiden asetuksista (alue.js), ja vaihto lataa sivun uudelleen. -->
+    <div class="field crew-hide" role="group" aria-labelledby="lblArea">
+      <div class="lbl" id="lblArea">Alue</div>
+      <div class="seg" id="segArea">
+        <button type="button" data-v="nasijarvi" class="on">Näsijärvi<small>Tampereelta Muroleen kanavalle</small></button>
+        <button type="button" data-v="pyhajarvi">Pyhäjärvi<small>Ratinan suvannosta Lempäälän kanavalle</small></button>
+      </div>
+      <div class="hint" id="areaHint">Näsijärvi on mukana Muroleen kanavalle asti ja Pyhäjärvi Ratinan suvannosta Lempäälän kanavalle ja lännessä Nokialle. Alueen vaihto lataa sivun uudelleen.</div>
+    </div>
 
     <div class="field" role="group" aria-labelledby="lblCrew">
       <div class="lbl" id="lblCrew">Miehistö</div>
@@ -50,7 +60,7 @@
         <input type="text" id="crewIn" class="keyin" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Istuntokoodi" aria-label="Istuntokoodi">
         <button type="button" id="crewJoin" class="big primary">Liity</button>
         <div class="hint" id="crewNavSt"></div>
-        <div class="hint" id="crewNavHint">Navigoijalla ovat plotteri ja tutka säätöineen, komennot annetaan ruorimiehelle puheella. Reitti, aika ja ajo tulevat ruorimiehen laitteelta.</div>
+        <div class="hint" id="crewNavHint">Navigoijalla ovat plotteri ja tutka säätöineen, komennot annetaan ruorimiehelle puheella. Alue, reitti, aika ja ajo tulevat ruorimiehen laitteelta.</div>
       </div>
       <!-- puheyhteys (testiversio): ääni kulkee laitteiden välillä suoraan, mikrofonilupa pyydetään liityttäessä -->
       <div id="crewVoiceRow" class="crew-box" hidden>
@@ -64,7 +74,7 @@
       <div class="lbl" id="lblEx">Reitti</div>
       <div class="seg list" id="segEx">
         <button type="button" data-v="h1" class="on">Demoreitti<small>Esimerkkireitti Reittikartasta</small></button>
-        <button type="button" data-v="free">Vapaa ajo<small>Mustalahdesta, ei reittiä</small></button>
+        <button type="button" data-v="free">Vapaa ajo<small id="freeSmall">Mustalahdesta, ei reittiä</small></button>
       </div>
       <div class="hint" id="exInfo"></div>
       <div class="hint" id="routeHint"></div>
@@ -371,6 +381,7 @@
 <script src="js/signs.js"></script>
 <script src="js/geo.js"></script>
 <script src="js/gpx.js"></script>
+<script src="simulaattori/js/alue.js"></script>
 <script src="simulaattori/js/paikka.js"></script>
 <script src="simulaattori/js/liike.js"></script>
 <script src="simulaattori/js/mvt.js"></script>
@@ -379,6 +390,7 @@
 <script src="simulaattori/js/runko.js"></script>
 <script src="simulaattori/js/loistot.js"></script>
 <script src="simulaattori/js/paivatunnukset.js"></script>
+<script src="simulaattori/js/sillat.js"></script>
 <script src="simulaattori/js/merkit.js"></script>
 <script src="simulaattori/js/merimerkit3d.js"></script>
 <script src="simulaattori/js/merkit3d.js"></script>

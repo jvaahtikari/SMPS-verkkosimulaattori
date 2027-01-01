@@ -11,7 +11,7 @@
  * Kamera: Map3DElementin kamera kiertää keskipistettä (center) etäisyydeltä range. Vaakasuoraan katsova silmäpiste saadaan asettamalla tilt 90 astetta
  * (0 = suoraan alas), jolloin kamera on keskipisteen kanssa samalla korkeudella range metriä keskipisteen takana. Keskipiste lasketaan siis silmäpisteestä
  * katseen suuntaan range metrin päähän. Korkeus on metreinä keskimerenpinnan yläpuolella (Googlen ohje: ABSOLUTE = EGM96-keskimerenpinta), eli
- * järven pinta 95,5 m N2000 plus silmän korkeus vedenpinnasta. N2000:n ja EGM96:n ero on Suomessa alle noin metrin (arvio, ei varmennettu),
+ * järven pinta (valitun alueen vedenpinta, alue.js: Näsijärvi 95,5 m N2000) plus silmän korkeus vedenpinnasta. N2000:n ja EGM96:n ero on Suomessa alle noin metrin (arvio, ei varmennettu),
  * ja korjaus on asetus altOffsetM (selaimen muisti sim.googleAltOffset).
  *
  * Vaihe 3n: Map3DElement on #v3-ruudun alin kerros ja oma three.js-kangas (läpinäkyvä tausta) on sen päällä, joten kartta ei enää piilota omaa näkymää.
@@ -23,9 +23,10 @@
 (function (root) {
   'use strict';
   var RAD = Math.PI / 180;
+  var AL = root.Alue || (typeof require !== 'undefined' ? require('./alue.js') : null), ALUE = AL ? AL.nyt() : null;   // valittu alue: vedenpinta ja kameran varapaikka
 
   var SETTINGS = {
-    waterN2000M: 95.5,        // järven pinta, m N2000 (sama kuin Paikka.LAKE_Z)
+    waterN2000M: ALUE ? ALUE.vedenpinta : 95.5,   // järven pinta, m N2000 (sama kuin Paikka.LAKE_Z, alueen asetuksista)
     altOffsetM: 0,            // lisäkorjaus korkeuteen (m), jos N2000:n ja Googlen keskimerenpinnan ero näkyy
     eyeFwdM: 1.1,             // silmä aluksen kääntöpisteen edessä (nakyma.js: eyeX 6,1 - pivotX 5,0)
     eyeStbdM: -0.75,          // silmä kääntöpisteen oikealla puolella (negatiivinen = vasemmalla, navigoijan paikka)

@@ -1,6 +1,6 @@
 /* Simulaattori – sillat 3D-näkymään (three.js).
  *
- * Lähde on aineistopaketin kerros tie (nasijarvi.pmtiles) ja sen kenttä taso (MML:n tasosijainti). Silta on tieosuus, jonka taso on suurempi kuin 0.
+ * Lähde on aineistopaketin kerros tie (alueen vektoriruudut) ja sen kenttä taso (MML:n tasosijainti). Silta on tieosuus, jonka taso on suurempi kuin 0.
  * Veden päällä oleva osa tunnistetaan saman ruudun maastokuvioista (jarvi ja virtavesi). Piirretään alle 2 500 m:n päässä aluksesta:
  *  - siltaosuus = veden päällä oleva osa + 15 m maalle kummassakin päässä (rajattuna taso > 0 -osuuteen), ruutujen rajalla katkenneet osat ommellaan yhteen
  *  - kansi: leveys tieluokan mukaan (valtatie ja kantatie 12 m, muu autotie 8 m, kevyen liikenteen väylä 4 m, rautatie 5 m), paksuus 1,2 m,
@@ -11,22 +11,39 @@
  * Ruudut luetaan zoomilla 14: siltojen viivat ja vesialueet ovat samat kuin z16:ssa (vertailu: veden päällä olevan osan pituus eroaa alle 1 %), mutta ruutuja on noin 16 kertaa vähemmän.
  * Kaikki yhdeksi yhdistetyksi verkoksi (yksi piirtokutsu), joka rakennetaan uudelleen, kun alus on liikkunut yli 150 m, uusia ruutuja on tullut tai maasto on tarkentunut.
  * Siltaosuuden nimi (tieluokan nimi-kenttä) säilytetään tiedoissa (list ja info), mutta sitä ei piirretä.
+ *
+ * Alikulkukorkeus (2.1.2027). Tiekerroksessa ei ole sillan korkeutta, joten kannen alapinta on yleensä arvio (yllä). Sillalle, jolle Väyläviraston
+ * taulukossa (sillat.js: taitorakennerekisteri ja alikulkukorkeuden vesiliikennemerkit) on alikulkukorkeus, käytetään sitä (applyClearances):
+ *  - taulukon piste kuuluu siltaosuuteen, jos se on enintään 35 m osuuden viivasta. Usean pisteen sillalla käytetään pienintä korkeutta.
+ *  - kannen alapinta on veden päällä ilmoitetulla korkeudella vedenpinnasta ja nousee maalla päiden maanpinnan tasolle, jos maa on korkeammalla
+ *  - taulukon pisteen kohdalle jää kulkuaukko: pilaria ei tehdä 15 m lähemmäs pistettä sillan suunnassa (rekisterin piste on sillan keskikohta
+ *    ja merkki on kulkuaukon kohdalla)
+ *  - kansi on este alukselle, jonka korkeus vesiviivasta on suurempi kuin alikulkukorkeus (lowDecks, törmäys tormays.js:ssä)
+ * Avattavien siltojen rivejä (Muroleen kääntösilta) ei käytetä. Sillalla, jota ei ole taulukossa, alikulkukorkeus on arvio: piirretyn kannen alapinnan
+ * pienin korkeus veden päällä (clearEst). Alueen asetus (alue.js, kenttä sillat) päättää, onko arvioitu kansi este (arvioEste) ja mikä on arvion
+ * alaraja (arvioAlaraja). Näsijärvellä arvio ei ole este ja alaraja on 4 m kuten ennen, Pyhäjärvellä arvio on este ja alaraja on matalampi.
+ * Alueen omat alikulkukorkeudet (sillat.omat) lisätään taulukkoon, jos sillan todellinen korkeus tiedetään muualta.
+ * Jokaisen lähellä olevan sillan alikulkukorkeus ja sen lähde on luettavissa funktiolla clearances (simulaattorissa __sim.sillat()).
+ * Korkeudet ovat vedenpinnasta, ja vedenpinta on valitun alueen järven pinta (Paikka.LAKE_Z, alue.js).
  * Moduulin puhtaat funktiot (tileItems, assemble ja buildGeometry) toimivat myös Nodessa testejä varten. */
 (function (root) {
   'use strict';
   var THREE = root.THREE, P = root.Paikka, A = root.Aineisto;
+  var ALUE_SILLAT = root.Alue && root.Alue.nyt().sillat ? root.Alue.nyt().sillat : null;   // valitun alueen silta-asetukset (alue.js), null = oletukset (testit)
   var Z = 14, DEM_Z = 14, RADIUS = 2500, REBUILD_M = 150, MAX_ACTIVE = 4, MAX_TILES = 220, RAD = Math.PI / 180;
   var SET = {
     widthMajor: 12, widthRoad: 8, widthPath: 4, widthRail: 5,   // kannen leveys (m)
     deckT: 1.2,                                                    // kannen paksuus (m)
-    minClear: 4,                                                   // alapinnan vähimmäiskorkeus vedenpinnasta (m)
+    minClear: ALUE_SILLAT && ALUE_SILLAT.arvioAlaraja > 0 ? ALUE_SILLAT.arvioAlaraja : 4,   // arvioidun alapinnan vähimmäiskorkeus vedenpinnasta (m), alueen asetuksista (oletus 4)
     railH: 1.1, railW: 0.2,                                        // kaiteen korkeus ja paksuus (m)
     pierW: 1.5, pierStep: 25, pierBottom: -2.5,                    // pilarin leveys, väli ja alapää vedenpinnasta (m)
     landExt: 15,                                                   // maalle jäävä osa kummassakin päässä (m)
     step: 2,                                                       // veden tunnistuksen näytevälin (m)
     minWater: 10,                                                  // lyhyempää vesiylitystä (puro, lampi) ei piirretä (m): neljän metrin vähimmäiskorkeus tekisi siitä korkean laatikon
     rdpTol: 0.3,                                                   // kaarevan sillan yksinkertaistus (m)
-    stitchTol: 1.5                                                 // ruudun rajalla katkenneiden osien yhdistämistoleranssi (m)
+    stitchTol: 1.5,                                                // ruudun rajalla katkenneiden osien yhdistämistoleranssi (m)
+    clearMatchM: 35,                                               // alikulkukorkeuden taulukon piste kuuluu siltaan, jos se on enintään näin kaukana siltaviivasta (m)
+    openHalfM: 15                                                  // kulkuaukon puolileveys taulukon pisteen kohdalla sillan suunnassa (m): tälle välille ei tehdä pilaria
   };
   var C = {
     deck: [0.74, 0.74, 0.72], deckSide: [0.62, 0.62, 0.60], rail: [0.42, 0.42, 0.43], pier: [0.66, 0.66, 0.64],
@@ -218,6 +235,89 @@
     return spansOf(stitch(pcs));
   }
 
+  // ---------- alikulkukorkeus ----------
+  // Pisteen (e, n) lähin kohta siltaosuuden viivalla: { d: etäisyys (m), s: kaarenpituus osuuden alusta (m) }
+  function nearestOnSpan(sp, e, n) {
+    var best = { d: 1e18, s: 0 };
+    for (var i = 0; i + 1 < sp.E.length; i++) {
+      var ax = sp.E[i], ay = sp.N[i], dx = sp.E[i + 1] - ax, dy = sp.N[i + 1] - ay, l2 = dx * dx + dy * dy;
+      var t = l2 > 0 ? Math.max(0, Math.min(1, ((e - ax) * dx + (n - ay) * dy) / l2)) : 0, d = Math.hypot(ax + t * dx - e, ay + t * dy - n);
+      if (d < best.d) { best.d = d; best.s = sp.S[i] + (sp.S[i + 1] - sp.S[i]) * t; }
+    }
+    return best;
+  }
+  // Taulukon rivit (sillat.js: { lon, lat, alikulku, nimi, avattava }) TM35FIN-pisteiksi. Avattavien siltojen rivit jätetään pois.
+  function clearancePoints(list) {
+    var out = [];
+    (list || []).forEach(function (r) {
+      if (!r || r.avattava || !(Number(r.alikulku) > 0)) return;
+      var en = r.e != null && r.n != null ? { e: r.e, n: r.n } : P.lonlatToEN(r.lon, r.lat);
+      out.push({ e: en.e, n: en.n, alikulku: Number(r.alikulku), nimi: r.nimi || '' });
+    });
+    return out;
+  }
+  // Merkitsee siltaosuuksiin taulukon alikulkukorkeuden: sp.clear (m vedenpinnasta tai null, kun siltaa ei ole taulukossa), sp.clearName (taulukon nimi)
+  // ja sp.open (kulkuaukkojen kohdat kaarenpituuksina). points = clearancePoints-tulos. Palauttaa saman listan.
+  function applyClearances(spans, points) {
+    (spans || []).forEach(function (sp) {
+      sp.clear = null; sp.clearName = null; sp.open = [];
+      (points || []).forEach(function (p) {
+        var q = nearestOnSpan(sp, p.e, p.n);
+        if (q.d > SET.clearMatchM) return;
+        sp.open.push(q.s);
+        if (sp.clear == null || p.alikulku < sp.clear) { sp.clear = p.alikulku; sp.clearName = p.nimi; }
+      });
+    });
+    return spans;
+  }
+  // true, jos kaarenpituus s on siltaosuuden kulkuaukossa (pilaria ei tehdä). Sama sääntö 3D-verkossa (addSpan) ja törmäyksessä (tormays.js).
+  function inOpening(sp, s) {
+    var o = sp.open; if (!o || !o.length) return false;
+    for (var i = 0; i < o.length; i++) if (Math.abs(s - o[i]) < SET.openHalfM) return true;
+    return false;
+  }
+  // Kannen alapinnan korkeus vedenpinnasta kaarenpituudella s. hA ja hB = maanpinnan korkeus osuuden päissä (m vedenpinnasta).
+  //  - alikulkukorkeus tunnetaan: veden päällä ilmoitettu korkeus, maalle jäävissä päissä lineaarisesti pään maanpinnan tasolle, jos maa on korkeammalla
+  //  - muuten arvio: lineaarinen päiden maanpinnan korkeuksien välillä, vähintään minClear
+  function deckBottom(sp, s, hA, hB) {
+    var L = sp.L;
+    if (sp.clear != null) {
+      var c = sp.clear, swA = sp.sw0 > 1 ? sp.sw0 : 0, swB = sp.sw1 < L - 1 ? sp.sw1 : L;
+      if (swA > 0 && s < swA) return c + (Math.max(c, hA) - c) * (1 - s / swA);
+      if (swB < L && s > swB) return c + (Math.max(c, hB) - c) * ((s - swB) / (L - swB));
+      return c;
+    }
+    return Math.max(SET.minClear, hA + (hB - hA) * (L > 0 ? s / L : 0));
+  }
+  // Siltaosuuden alikulkukorkeus ja sen lähde: { m, src }. src = 'taulukko' (sillat.js tai alueen omat), 'arvio' (piirretyn kannen alapinnan pienin
+  // korkeus veden päällä, saadaan vasta kun päiden maanpinta on luettu korkeusmallista ja verkko rakennettu) tai null, kun korkeutta ei vielä ole.
+  function clearanceOf(sp) {
+    if (sp.clear != null) return { m: sp.clear, src: 'taulukko' };
+    if (sp.clearEst != null) return { m: sp.clearEst, src: 'arvio' };
+    return { m: null, src: null };
+  }
+  // Kannet, joiden ali alus ei mahdu: siltaosuudet, joiden alikulkukorkeus on pienempi kuin aluksen korkeus vesiviivasta (heightM).
+  // Taulukon korkeus on aina mukana, arvioitu korkeus vain kun useEst on tosi (alueen asetus arvioEste).
+  // Palauttaa kannen veden päällä olevat osat janoina [{ e0, n0, e1, n1, w (kannen leveys), clear, src, name }].
+  function lowDecks(spans, heightM, useEst) {
+    var out = [];
+    if (!(heightM > 0)) return out;
+    (spans || []).forEach(function (sp) {
+      var c = clearanceOf(sp);
+      if (c.m == null || (c.src === 'arvio' && !useEst) || !(c.m < heightM)) return;
+      var cp = { E: sp.E, N: sp.N, W: sp.W }, w = widthOf(sp.k), idx = rdp(sp.E, sp.N, SET.rdpTol);
+      (sp.runs && sp.runs.length ? sp.runs : [[sp.sw0, sp.sw1]]).forEach(function (r) {
+        var sv = [r[0]]; idx.forEach(function (i) { if (sp.S[i] > r[0] + 0.05 && sp.S[i] < r[1] - 0.05) sv.push(sp.S[i]); }); sv.push(r[1]);
+        for (var k = 0; k + 1 < sv.length; k++) {
+          var a = pointAt(cp, sp.S, sv[k]), b = pointAt(cp, sp.S, sv[k + 1]);
+          if (Math.hypot(b.e - a.e, b.n - a.n) < 0.05) continue;
+          out.push({ e0: a.e, n0: a.n, e1: b.e, n1: b.n, w: w, clear: c.m, src: c.src, name: sp.clearName || sp.name || '' });
+        }
+      });
+    });
+    return out;
+  }
+
   // ---------- geometria ----------
   function Acc() { this.pos = []; this.nor = []; this.col = []; this.tris = 0; }
   // Kolmio annetulla pinnan normaalilla: kärkien järjestys käännetään tarvittaessa vastapäivään normaalin suunnasta katsottuna (Lambert + kaksipuolinen pinta)
@@ -253,12 +353,14 @@
     var cDeck = rail ? C.railDeck : C.deck, cSide = rail ? shade(C.railDeck, 0.85) : C.deckSide, cRail = rail ? C.railRail : C.rail, cPier = rail ? C.railPier : C.pier;
     var gA = groundAt(sp.E[0], sp.N[0]), gB = groundAt(sp.E[sp.E.length - 1], sp.N[sp.N.length - 1]), unknown = (gA == null ? 1 : 0) + (gB == null ? 1 : 0);
     var hA = gA == null ? 0 : gA, hB = gB == null ? 0 : gB;
-    // alapinnan korkeus kaarenpituudella: lineaarinen päiden maanpinnan korkeuksien välillä, vähintään minClear
-    var hb = function (s) { return Math.max(SET.minClear, hA + (hB - hA) * (L > 0 ? s / L : 0)); };
+    // alapinnan korkeus kaarenpituudella: taulukon alikulkukorkeus, jos silta on taulukossa, muuten arvio (deckBottom)
+    var hb = function (s) { return deckBottom(sp, s, hA, hB); };
     // pisteet: Douglas-Peucker, lisäksi kohdat, joissa alapinnan viiva taittuu (minClear) ja joissa maalle jäävä pää alkaa
     var idx = rdp(sp.E, sp.N, SET.rdpTol), sv = idx.map(function (i) { return S[i]; });
-    if ((hA - SET.minClear) * (hB - SET.minClear) < 0) sv.push(L * (SET.minClear - hA) / (hB - hA));
+    if (sp.clear == null && (hA - SET.minClear) * (hB - SET.minClear) < 0) sv.push(L * (SET.minClear - hA) / (hB - hA));
     var swA = sp.sw0 > 1 ? sp.sw0 : 0, swB = sp.sw1 < L - 1 ? sp.sw1 : L;
+    // Arvioitu alikulkukorkeus: alapinnan pienin korkeus veden päällä (alapinta on suora, joten pienin arvo on vesiosuuden päässä). Vain kun päiden maanpinta tunnetaan.
+    sp.clearEst = sp.clear == null && unknown === 0 ? Math.min(hb(swA), hb(swB)) : null;
     if (swA > 0) sv.push(swA); if (swB < L) sv.push(swB);
     sv.sort(function (a, b) { return a - b; });
     var vs = []; sv.forEach(function (s) { if (!vs.length || s - vs[vs.length - 1] > 0.05) vs.push(s); });
@@ -308,7 +410,7 @@
     t1 = acc.tris;
     var ncol = hw * 2 >= 10 ? 3 : hw * 2 >= 7 ? 2 : 1, pw = SET.pierW / 2, piers = 0;
     for (var s = SET.pierStep / 2; s < L; s += SET.pierStep) {
-      var q = pointAt(cp, S, s); if (!q.w) continue;
+      var q = pointAt(cp, S, s); if (!q.w || inOpening(sp, s)) continue;   // kulkuaukkoon ei tehdä pilaria
       var q2 = pointAt(cp, S, Math.min(L, s + 1)), q1 = pointAt(cp, S, Math.max(0, s - 1)), tx = q2.e - q1.e, tz = -(q2.n - q1.n), tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
       var nx = -tz, nz = tx, top = hb(s) + 0.1, bot = SET.pierBottom, cx = q.e - oe, cz = -(q.n - on);
       for (var k = 0; k < ncol; k++) {
@@ -338,7 +440,10 @@
       for (var k in r.tris) st.tris[k] += r.tris[k];
       st.list.push({
         name: sp.name, num: sp.num, luokka: sp.luokka, k: sp.k, width: widthOf(sp.k), length: sp.L, waterM: sp.waterM, tris: r.total, piers: r.piers,
-        e0: sp.E[0], n0: sp.N[0], e1: sp.E[sp.E.length - 1], n1: sp.N[sp.N.length - 1], deckBottomA: r.deckBottomA, deckBottomB: r.deckBottomB, groundA: r.groundA, groundB: r.groundB
+        e0: sp.E[0], n0: sp.N[0], e1: sp.E[sp.E.length - 1], n1: sp.N[sp.N.length - 1], deckBottomA: r.deckBottomA, deckBottomB: r.deckBottomB, groundA: r.groundA, groundB: r.groundB,
+        clear: sp.clear == null ? null : sp.clear, clearName: sp.clearName || null,   // taulukon alikulkukorkeus (null = arvioitu kansi)
+        clearance: clearanceOf(sp).m, clearSrc: clearanceOf(sp).src, sw0: sp.sw0, sw1: sp.sw1,   // käytetty alikulkukorkeus ja sen lähde
+        wE: pointAt({ E: sp.E, N: sp.N, W: sp.W }, sp.S, (sp.sw0 + sp.sw1) / 2).e, wN: pointAt({ E: sp.E, N: sp.N, W: sp.W }, sp.S, (sp.sw0 + sp.sw1) / 2).n   // vesiosuuden keskikohta
       });
     });
     var g = new THREE.BufferGeometry();
@@ -351,10 +456,14 @@
   }
 
   // ---------- 3D-kohde ----------
-  // opts: radius, groundAt(x, y) (valinnainen: maailmakoordinaatit -> maanpinnan korkeus vedenpinnasta tai null, oletuksena korkeusmalli z14)
+  // opts: radius, groundAt(x, y) (valinnainen: maailmakoordinaatit -> maanpinnan korkeus vedenpinnasta tai null, oletuksena korkeusmalli z14),
+  // clearances (valinnainen: alikulkukorkeuksien taulukko, oletuksena sillat.js eli root.Sillat.lista)
   function create(scene, opts) {
     opts = opts || {};
     var radius = opts.radius || RADIUS;
+    // alikulkukorkeudet: Väyläviraston taulukko (sillat.js) ja alueen omat lisäykset (alue.js, sillat.omat)
+    var clearPts = clearancePoints(opts.clearances || (root.Sillat ? root.Sillat.lista : []).concat(ALUE_SILLAT && ALUE_SILLAT.omat ? ALUE_SILLAT.omat : []));
+    var rev = 0;
     var mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     var mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); mesh.name = 'sillat'; mesh.frustumCulled = false; mesh.visible = false; mesh.matrixAutoUpdate = false;
     scene.add(mesh);
@@ -419,11 +528,12 @@
       var list = [], key = [];
       ts.forEach(function (t) { if (t.st === 2 && t.items) { list.push(t.items); if (t.items.pieces.length) key.push(t.key); } });
       key.sort(); var k = key.join('|') + '#' + ts.filter(function (t) { return t.st === 2; }).length, t0 = performance.now(), asmMs = 0;
-      if (k !== spansKey) { spans = assemble(list); spansKey = k; asmMs = performance.now() - t0; }
+      if (k !== spansKey) { spans = applyClearances(assemble(list), clearPts); spansKey = k; asmMs = performance.now() - t0; }
       var r = buildGeometry(spans, boat.x, boat.y, radius, P.getOrigin(), groundAtEN);
       r.stats.ms = performance.now() - t0; r.stats.asmMs = asmMs; msMax = Math.max(msMax, r.stats.ms); builds++;
       var old = mesh.geometry; mesh.geometry = r.geometry; old.dispose();
       mesh.visible = r.stats.total > 0; stats = r.stats;
+      spans.rev = ++rev;   // arvioidut alikulkukorkeudet (clearEst) päivittyvät rakennuksessa: törmäysmoduuli laskee esteet uudelleen, kun luku vaihtuu
       last.x = boat.x; last.y = boat.y; dirty = false;
     }
     function sync(x, y, force) {
@@ -438,14 +548,25 @@
     function idle() { var busy = false; tiles.forEach(function (t) { if (t.st < 2) busy = true; }); return !busy && !dirty && !demPending; }
     function info() { return { tiles: tiles.size, loaded: Array.from(tiles.values()).filter(function (t) { return t.st === 2; }).length, stats: stats, visible: mesh.visible, dem: dem.size, builds: builds, msMax: msMax }; }
     function list() { return stats ? stats.list.slice() : []; }
-    return { mesh: mesh, sync: sync, rebase: rebase, reset: reset, idle: idle, info: info, list: list, spans: function () { return spans; }, settings: SET };
+    // Lähellä olevien siltojen alikulkukorkeudet tarkistusta varten: [{ nimi, luokka, laji, leveys, vesiM, e, n, lon, lat (vesiosuuden keskikohta),
+    // alikulku (m vedenpinnasta), lahde ('taulukko' tai 'arvio'), etaisyys (m aluksesta) }], lähin ensin.
+    function clearances() {
+      var o = P.getOrigin(), bx = boat.x + o.e, by = boat.y + o.n;
+      return list().map(function (b) {
+        var ll = P.enToLonLat(b.wE, b.wN);
+        return { nimi: b.clearName || b.name || '', luokka: b.luokka, laji: b.k, leveys: b.width, vesiM: Math.round(b.waterM), e: Math.round(b.wE), n: Math.round(b.wN),
+          lon: Math.round(ll.lon * 1e5) / 1e5, lat: Math.round(ll.lat * 1e5) / 1e5, alikulku: b.clearance == null ? null : Math.round(b.clearance * 100) / 100, lahde: b.clearSrc,
+          etaisyys: Math.round(Math.hypot(b.wE - bx, b.wN - by)) };
+      }).sort(function (a, b) { return a.etaisyys - b.etaisyys; });
+    }
+    return { mesh: mesh, sync: sync, rebase: rebase, reset: reset, idle: idle, info: info, list: list, clearances: clearances, spans: function () { return spans; }, settings: SET };
   }
 
   // Liittää sillat näkymään (Nakyma.create-tulos): sillat piirtyvät joka kuvalla ennen render-kutsua ja seuraavat origon siirtoa (addExtra).
   // Maanpinnan korkeus luetaan korkeusmallista (maasto.pmtiles) samalla näytteistyksellä kuin maastoverkko.
   function attach(view, opts) {
     opts = opts || {};
-    var b = create(view.scene, { radius: opts.radius, groundAt: opts.groundAt });
+    var b = create(view.scene, { radius: opts.radius, groundAt: opts.groundAt, clearances: opts.clearances });
     var r0 = view.render;
     view.render = function (st) { b.sync(st.x, st.y); return r0.apply(view, arguments); };
     if (view.addExtra) view.addExtra(b);
@@ -453,6 +574,7 @@
     return b;
   }
 
-  var api = { create: create, attach: attach, tileItems: tileItems, assemble: assemble, stitch: stitch, spansOf: spansOf, buildGeometry: buildGeometry, kindOf: kindOf, widthOf: widthOf, SETTINGS: SET, RADIUS: RADIUS, COLORS: C, Z: Z };
+  var api = { create: create, attach: attach, tileItems: tileItems, assemble: assemble, stitch: stitch, spansOf: spansOf, buildGeometry: buildGeometry, kindOf: kindOf, widthOf: widthOf, SETTINGS: SET, RADIUS: RADIUS, COLORS: C, Z: Z,
+    clearancePoints: clearancePoints, applyClearances: applyClearances, nearestOnSpan: nearestOnSpan, inOpening: inOpening, deckBottom: deckBottom, clearanceOf: clearanceOf, lowDecks: lowDecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sillat3D = api;
 })(typeof window !== 'undefined' ? window : globalThis);

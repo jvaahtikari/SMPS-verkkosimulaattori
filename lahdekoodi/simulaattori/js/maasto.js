@@ -2,8 +2,9 @@
  *
  * Maasto on nelipuu: juuret ovat z12-ruutuja, ja aluksen lähellä ruutu jaetaan neljään aina z16:een asti.
  * Jokainen solmu on yksi korkeuskenttäverkko (CELLS x CELLS ruutua) ja yksi peiteteksturi.
- * Maanpinta on aina pelkkä korkeusmalli (maasto.pmtiles). Järven pinta on 95,5 m N2000 ja kuvassa y = 0, joten maailman y = korkeus - 95,5.
- * Lähdeaineiston vesialueet (korkeus alle 95,75 m) painetaan veden alle, jotta vesitaso peittää ne.
+ * Maanpinta on aina pelkkä korkeusmalli (maasto.pmtiles). Järven pinta (LAKE = Paikka.LAKE_Z, valitun alueen vedenpinta: Näsijärvi 95,5 m ja Pyhäjärvi noin 77,2 m N2000)
+ * on kuvassa y = 0, joten maailman y = korkeus - LAKE. Lähdeaineiston vesialueet (korkeus enintään LAKE + 0,25 m) painetaan veden alle, jotta vesitaso peittää ne.
+ * Samasta syystä muut vedenpinnat näkyvät oikein vain, jos ne ovat alempana: ylempi allas (esimerkiksi Lempäälän kanavan sulun yläpuoli) piirtyy maana.
  *
  * Vaihe 3j (ulkoasu):
  *  - Maanpinnan väri lasketaan pikseleittäin: maastokuvion luokka, puuston peittävyys ja lajisekoitus (lehtipuuosuus), pintakohina, jyrkät rinteet (yli 30 astetta)

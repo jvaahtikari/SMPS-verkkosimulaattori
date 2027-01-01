@@ -1,6 +1,6 @@
 /* Simulaattori – valaistut turvalaitteet (loistot ja valoviitat) koko alueelta.
  * Tiedosto on tuotettu skriptillä lahdekoodi/tyokalut/loistot_vaylavirasto.py, älä muokkaa käsin.
- * Lähde: Väylävirasto, vesiväylätiedot (turvalaitteet, loistot, valosektorit), CC BY 4.0, haettu 31.12.2026.
+ * Lähde: Väylävirasto, vesiväylätiedot (turvalaitteet, loistot, valosektorit), CC BY 4.0, haettu 2.1.2027.
  * tarkka = [välähdysten määrä, välähdys (s), tauko (s), jakson lopun pimeä (s)], kantama = optinen kantama (M), h = valon korkeus vedestä (m),
  * sektorit = [alkukulma, loppukulma, väri] suuntimina mereltä valoa kohti. */
 (function (root) {
@@ -24,6 +24,6 @@
     {"numero":"28848","nimi":"Savisaari","tyyppi":"Sektoriloisto","nl":99,"lon":23.711777,"lat":62.162404,"h":4.9,"kantama":2.8,"tunnus":"VQ (2) 3 s","tarkka":[2,0.2,0.3,2.0],"sektorit":[[151.0,312.0,"k"],[312.0,352.0,"vi"],[352.0,357.0,"v"],[357.0,82.0,"p"]]},
     {"numero":"28849","nimi":"Koronranta","tyyppi":"Apuloisto","nl":99,"lon":23.652549,"lat":62.214947,"h":4.1,"kantama":3.8,"tunnus":"VQ (5) 6 s","tarkka":[5,0.2,0.25,3.75],"sektorit":[[214.0,352.0,"k"]]}
   ];
-  var api = { lahde: 'Väylävirasto, vesiväylätiedot, CC BY 4.0, haettu 31.12.2026', lista: LISTA, numerolla: function (n) { for (var i = 0; i < LISTA.length; i++) if (LISTA[i].numero === String(n)) return LISTA[i]; return null; } };
+  var api = { lahde: 'Väylävirasto, vesiväylätiedot, CC BY 4.0, haettu 2.1.2027', lista: LISTA, numerolla: function (n) { for (var i = 0; i < LISTA.length; i++) if (LISTA[i].numero === String(n)) return LISTA[i]; return null; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Loistot = api;
 })(typeof window !== 'undefined' ? window : globalThis);

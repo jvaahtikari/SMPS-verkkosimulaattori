@@ -1,4 +1,4 @@
-/* Simulaattori – törmäykset laitureihin, aallonmurtajiin, vesikiviin ja siltojen pilareihin (vaihe 3k).
+/* Simulaattori – törmäykset laitureihin, aallonmurtajiin, vesikiviin, siltojen pilareihin ja liian mataliin siltoihin (vaihe 3k, sillan kansi 2.1.2027).
  *
  * Aluksen runkopolygoni (hull_offsets.json: kansiviiva, keula ja uimataso, yhteensä 13,5 m x 4,41 m, kääntöpiste mallin x = 5,0 m eli sama kuin 3D-näkymän runko)
  * tarkistetaan joka askeleella esteitä vastaan:
@@ -7,6 +7,12 @@
  *  - vesikivi_pinnassa ja vesikivi_pinnan_ylapuolella ympyränä, jonka halkaisija on 1,5 m
  *  - sillan pilarit 1,5 m neliöinä (sama sijoittelu kuin sillat3d.js:ssä: 25 m välein veden päällä, leveällä kannella 2-3 rinnakkain)
  *  - laitureihin kiinnitetyt veneet (vaihe 3l): veneen suorakulmio (pituus x leveys, ruutusuunta) Veneet3D.lahella-rajapinnasta, jota kysytään vain aluksen ympäriltä. Veneet eivät liiku törmäyksessä.
+ *  - sillan kansi (2.1.2027): silta, jonka alikulkukorkeus on pienempi kuin käytössä olevan veneen korkeus vesiviivasta masto ylhäällä
+ *    (alue.js: Alue.vene().korkeusVedesta), on este kannen leveydeltä veden päällä, kuten mikä tahansa muu este. Mastoa ei kaadeta. Korkeampi silta päästää läpi.
+ *    Alikulkukorkeus on Väyläviraston taulukosta (sillat.js) tai, jos alueen asetus sallii (alue.js, sillat.arvioEste), piirretyn kannen arvio (sillat3d.js).
+ *    Näsijärvellä arvioitu kansi ei ole este, joten siellä vain taulukon sillat voivat pysäyttää aluksen. Jokainen esteeksi tullut silta kirjataan kerran
+ *    selaimen konsoliin (nimi, paikka, alikulkukorkeus, lähde ja veneen korkeus), ja luettelo on funktiossa lowBridges.
+ *    Yksinkertaistus: este koskee koko runkoa, joten alus pysähtyy, kun keula tulee kannen reunaan, vaikka korkein kohta (masto) on keulasta taaempana.
  * Esteet luetaan z16-ruuduista (vesieste-kerros, Laiturit3D.tileItems) alle 300 m:n päästä aluksesta ja pidetään TM35FIN-koordinaateissa (E, N), joten maailmakoordinaatiston
  * origon siirto ei vaikuta niihin. Sillat saadaan Sillat3D-moduulilta (spans), jotta vain 3D-näkymässä piirretyt pilarit ovat esteitä.
  *
@@ -17,8 +23,8 @@
   var Z = 16, MAX_TILES = 120, RADIUS = 300, ROCK_R = 0.75, EXT_CUT = 0.05, PIVOT_X = 5.0, TOUCH_KN = 1.0;
   var WIDTH = { narrow: 2, wide: 5, brk: 4 };   // laiturit3d.js:n SET-leveydet, päivitetään moduulista, jos se on ladattu
   var PIER = { w: 1.5, step: 25 };               // sillat3d.js:n pierW ja pierStep
-  var KIND_NAME = { laituri: 'Laituri', aallonmurtaja: 'Aallonmurtaja', kivi: 'Vesikivi', pilari: 'Sillan pilari', vene: 'Vene' };
-  var KIND_ACC = { laituri: 'laituriin', aallonmurtaja: 'aallonmurtajaan', kivi: 'vesikiveen', pilari: 'sillan pilariin', vene: 'veneeseen' };
+  var KIND_NAME = { laituri: 'Laituri', aallonmurtaja: 'Aallonmurtaja', kivi: 'Vesikivi', pilari: 'Sillan pilari', vene: 'Vene', silta: 'Sillan kansi' };
+  var KIND_ACC = { laituri: 'laituriin', aallonmurtaja: 'aallonmurtajaan', kivi: 'vesikiveen', pilari: 'sillan pilariin', vene: 'veneeseen', silta: 'sillan kanteen' };
   var BOAT_MARGIN = 14;   // veneiden haun lisäsäde (m) rungon kehän säteen yli: veneen suorakulmion puolikas lävistäjä on enintään noin 5,3 m
 
   // ---------- runkopolygoni ----------
@@ -125,6 +131,7 @@
       var hw = widthOf(sp.k) / 2, ncol = hw * 2 >= 10 ? 3 : hw * 2 >= 7 ? 2 : 1, L = sp.L;
       for (var s = step / 2; s < L; s += step) {
         var q = pointAt(sp, s); if (!q.w) continue;
+        if (root.Sillat3D && root.Sillat3D.inOpening && root.Sillat3D.inOpening(sp, s)) continue;   // kulkuaukossa ei ole pilaria (sama sääntö kuin sillat3d.js:ssä)
         var q2 = pointAt(sp, Math.min(L, s + 1)), q1 = pointAt(sp, Math.max(0, s - 1)), tx = q2.e - q1.e, ty = q2.n - q1.n, tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
         var nx = ty, ny = -tx;                                   // oikea normaali (sama kuin sillat3d.js:n (nx, nz) = (-tz, tx) kun z = -N)
         for (var k = 0; k < ncol; k++) {
@@ -132,6 +139,37 @@
           out.push({ t: 'r', kind: 'pilari', cx: q.e + nx * off, cy: q.n + ny * off, ux: tx, uy: ty, a: pw, b: pw, rad: pw * Math.SQRT2 });
         }
       }
+    });
+    return out;
+  }
+
+  // Sillan kansi esteenä (2.1.2027): sillat, joiden alikulkukorkeus on pienempi kuin aluksen korkeus vesiviivasta (heightM). Kannen veden päällä olevat
+  // osat ovat suorakulmioita kannen leveydeltä (Sillat3D.lowDecks). useEst = myös arvioitu alikulkukorkeus kelpaa (alueen asetus sillat.arvioEste).
+  // Esteessä on mukana sillan nimi, alikulkukorkeus ja sen lähde ilmoitusta varten.
+  function deckObstacles(spans, heightM, useEst) {
+    var out = [], S3 = root.Sillat3D;
+    if (!S3 || !S3.lowDecks) return out;
+    S3.lowDecks(spans, heightM, useEst).forEach(function (d) {
+      var r = rectFrom(d.e0, d.n0, d.e1, d.n1, d.w, 0, 0, 'silta');
+      if (r) { r.clear = d.clear; r.src = d.src; r.name = d.name; out.push(r); }
+    });
+    return out;
+  }
+  // Esteeksi tulleet sillat luettelona: [{ nimi, e, n, lon, lat, alikulku, lahde, veneenKorkeus }]. Lähekkäiset kannen osat (saman sillan rinnakkaiset
+  // ajoradat ja kevyen liikenteen väylät, alle 60 m) ovat yksi rivi, paikka = osien keskipiste.
+  function lowBridgeList(obs, heightM) {
+    var groups = [], out = [];
+    obs.forEach(function (o) {
+      if (o.kind !== 'silta') return;
+      var g = null;
+      for (var i = 0; i < groups.length && !g; i++) { var q = groups[i]; if (q.nimi === (o.name || '') && q.alikulku === o.clear && Math.hypot(q.se / q.n - o.cx, q.sn / q.n - o.cy) < 60) g = q; }
+      if (!g) { g = { nimi: o.name || '', alikulku: o.clear, lahde: o.src, se: 0, sn: 0, n: 0 }; groups.push(g); }
+      g.se += o.cx; g.sn += o.cy; g.n++;
+    });
+    groups.forEach(function (g) {
+      var e = g.se / g.n, n = g.sn / g.n, ll = root.Paikka ? root.Paikka.enToLonLat(e, n) : null;
+      out.push({ nimi: g.nimi, e: Math.round(e), n: Math.round(n), lon: ll ? Math.round(ll.lon * 1e5) / 1e5 : null, lat: ll ? Math.round(ll.lat * 1e5) / 1e5 : null,
+        alikulku: Math.round(g.alikulku * 100) / 100, lahde: g.lahde, veneenKorkeus: heightM });
     });
     return out;
   }
@@ -226,13 +264,31 @@
       var ob = list[q], dx = ob.cx - e, dy = ob.cy - n, rr = HULL_R + ob.rad;
       if (dx * dx + dy * dy > rr * rr) continue;
       var h = hitObstacle(H, ob);
-      if (h && (!best || h.pen > best.pen)) best = { kind: ob.kind, pen: h.pen, e: h.e, n: h.n };
+      if (h && (!best || h.pen > best.pen)) { best = { kind: ob.kind, pen: h.pen, e: h.e, n: h.n }; if (ob.kind === 'silta') { best.clear = ob.clear; best.src = ob.src; best.name = ob.name; } }
     }
     return best;
   }
 
   // ---------- ruudut ja tila ----------
-  var tiles = new Map(), pending = new Set(), bridgeSrc = null, boatSrc = null, bridgeCache = { spans: null, obs: [] }, scratch = new Float64Array(NH * 2);
+  var tiles = new Map(), pending = new Set(), bridgeSrc = null, boatSrc = null, bridgeCache = { spans: null, rev: null, h: null, est: null, obs: [], low: [] }, scratch = new Float64Array(NH * 2);
+  var boatH = null, estOn = null, lowLogged = {};
+  function alue() { return root.Alue || (typeof require !== 'undefined' ? require('./alue.js') : null); }
+  // Aluksen korkeus vesiviivasta (m) siltojen alikulkusääntöä varten: käytössä olevan veneen korkeus masto ylhäällä veneiden taulukosta (alue.js, Alue.vene()).
+  // Pyhäjärvellä vene on Turva vasta, kun sen malli on valmis (malliValmis), siihen asti Repa. Testi voi antaa korkeuden itse (setBoatHeight, null palauttaa
+  // taulukon arvon). Ilman aluemoduulia (yksittäiset testisivut) korkeutta ei tunneta, eikä sillan kansi ole este.
+  function boatHeight() {
+    if (boatH != null) return boatH;
+    var AL = alue(), v = AL ? AL.vene() : null;
+    return v && v.korkeusVedesta > 0 ? v.korkeusVedesta : 0;
+  }
+  function setBoatHeight(m) { boatH = m == null ? null : Number(m); }
+  // Onko arvioitu kansi este: alueen asetus sillat.arvioEste (Näsijärvi ei, Pyhäjärvi kyllä). Testi voi ohittaa asetuksen (setUseEstimates, null palauttaa asetuksen).
+  function useEstimates() {
+    if (estOn != null) return estOn;
+    var AL = alue(), a = AL ? AL.nyt() : null;
+    return !!(a && a.sillat && a.sillat.arvioEste);
+  }
+  function setUseEstimates(on) { estOn = on == null ? null : !!on; }
   function P() { return root.Paikka; }
   function tileOfEN(e, n) {
     var ll = P().enToLonLat(e, n), t = P().lonlatToTile(ll.lon, ll.lat, Z);
@@ -264,18 +320,27 @@
     var o = orig || P().getOrigin(), c = tileOfEN(x + o.e, y + o.n);
     return tiles.has(c.tx + '/' + c.ty);
   }
-  function clear() { tiles.clear(); pending.clear(); bridgeCache = { spans: null, obs: [] }; }
+  function clear() { tiles.clear(); pending.clear(); bridgeCache = { spans: null, rev: null, h: null, est: null, obs: [], low: [] }; }
   // Sillat: lähde palauttaa Sillat3D-kohteen spans()-listan. Pilarit lasketaan uudelleen vain, kun lista vaihtuu.
   function setBridgeSource(fn) { bridgeSrc = fn; }
   // Veneet (vaihe 3l): lähde palauttaa veneet pisteen (e, n) ympäriltä TM35FIN-koordinaateissa (null = ei veneitä). Veneet haetaan joka tarkistuksella vain rungon ympäriltä.
   function setBoatSource(fn) { boatSrc = fn; }
   function bridgeObs() {
-    var sp = bridgeSrc ? bridgeSrc() : null;
-    if (sp !== bridgeCache.spans) {
-      bridgeCache = { spans: sp, obs: sp && root.Sillat3D ? pierObstacles(sp, root.Sillat3D.widthOf) : [] };
+    var sp = bridgeSrc ? bridgeSrc() : null, h = boatHeight(), est = useEstimates(), rev = sp ? sp.rev : null;
+    if (sp !== bridgeCache.spans || rev !== bridgeCache.rev || h !== bridgeCache.h || est !== bridgeCache.est) {
+      var obs = sp && root.Sillat3D ? pierObstacles(sp, root.Sillat3D.widthOf).concat(deckObstacles(sp, h, est)) : [];
+      bridgeCache = { spans: sp, rev: rev, h: h, est: est, obs: obs, low: lowBridgeList(obs, h) };
+      // Näkyvyys: jokainen silta, jonka ali vene ei säännön mukaan mahdu, kirjataan kerran konsoliin, jotta sen voi tarkistaa todellista siltaa vasten.
+      bridgeCache.low.forEach(function (b) {
+        var k = b.nimi + '|' + b.alikulku + '|' + b.veneenKorkeus + '|' + Math.round(b.e / 50) + '|' + Math.round(b.n / 50);
+        if (lowLogged[k]) return; lowLogged[k] = 1;
+        if (typeof console !== 'undefined' && console.info) console.info('Silta on este: ' + (b.nimi || 'nimetön silta') + ' (E ' + b.e + ', N ' + b.n + (b.lat != null ? ', ' + b.lat + ' N ' + b.lon + ' E' : '') + '), alikulkukorkeus ' + b.alikulku + ' m (' + b.lahde + '), veneen korkeus vesiviivasta ' + b.veneenKorkeus + ' m');
+      });
     }
     return bridgeCache.obs;
   }
+  // Sillat, joiden ali käytössä oleva vene ei mahdu (ladattujen siltojen joukosta): [{ nimi, e, n, lon, lat, alikulku, lahde, veneenKorkeus }]
+  function lowBridges() { bridgeObs(); return bridgeCache.low.slice(); }
   // Lisää esteet käsin (testit): avain ja Laiturit3D.tileItems-tulos. Avain '*' tarkistetaan aina, muuten avain on ruudun x/y
   function addItems(key, items) { tiles.set(key, { obs: buildTile(items), ok: true }); }
   function addObstacles(key, obs) { tiles.set(key, { obs: obs, ok: true }); }
@@ -309,7 +374,8 @@
   }
   var api = {
     check: check, resolve: resolve, preload: preload, preloadEN: preloadEN, idle: idle, ready: ready, clear: clear, setBridgeSource: setBridgeSource, setBoatSource: setBoatSource, boatObstacles: boatObstacles, addItems: addItems, addObstacles: addObstacles,
-    hullPolygon: hullPolygon, worldHull: worldHull, rectFrom: rectFrom, buildTile: buildTile, pierObstacles: pierObstacles, intersectHull: intersectHull, hitObstacle: hitObstacle,
+    hullPolygon: hullPolygon, worldHull: worldHull, rectFrom: rectFrom, buildTile: buildTile, pierObstacles: pierObstacles, deckObstacles: deckObstacles, boatHeight: boatHeight, setBoatHeight: setBoatHeight,
+    useEstimates: useEstimates, setUseEstimates: setUseEstimates, lowBridges: lowBridges, intersectHull: intersectHull, hitObstacle: hitObstacle,
     TOUCH_KN: TOUCH_KN, RADIUS: RADIUS, ROCK_R: ROCK_R, HULL_R: HULL_R, KIND_NAME: KIND_NAME, KIND_ACC: KIND_ACC, info: function () { return { tiles: tiles.size, pending: pending.size, obstacles: Array.from(tiles.values()).reduce(function (a, t) { return a + t.obs.length; }, 0) }; }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Tormays = api;

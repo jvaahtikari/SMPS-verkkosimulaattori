@@ -147,6 +147,7 @@
         var seen = {}; lights.forEach(function (l) { seen[String(l.numero)] = 1; });
         root.Loistot.lista.forEach(function (a) {
           if (seen[a.numero]) return;
+          if (root.Alue && !root.Alue.kuuluu(a.lon, a.lat)) return;   // taulukossa ovat molempien alueiden valot: vain valitun alueen järven valot (toisen järven pinta on 18 m eri tasolla)
           var w = root.Paikka.lonlatToWorld(a.lon, a.lat), d = Math.hypot(w.x - x, w.y - y);
           if (d > S.lightRadius) return;   // myös lähellä oleva valo, jonka turvalaiteruutua ei ole vielä luettu, näkyy heti taulukosta
           lights.push({ numero: a.numero, nimi: a.nimi, tyyppi: a.tyyppi, x: w.x, y: w.y, maanpinta: 0, valoKorkeus: a.h, valotunnus: a.tunnus, nakyvyys: a.kantama, valaistu: true, kaukana: true, tarkka: a.tarkka,

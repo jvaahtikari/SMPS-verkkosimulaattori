@@ -1,6 +1,6 @@
 /* Simulaattori – kiinteiden turvalaitteiden päivätunnukset (kummelit, loistot, linjamerkit) koko alueelta.
  * Tiedosto on tuotettu skriptillä lahdekoodi/tyokalut/paivatunnukset_vaylavirasto.py, älä muokkaa käsin.
- * Lähde: Väylävirasto, vesiväylätiedot (turvalaitteet, päivätunnukset, navigointilinjat), CC BY 4.0, haettu 1.1.2027.
+ * Lähde: Väylävirasto, vesiväylätiedot (turvalaitteet, päivätunnukset, navigointilinjat), CC BY 4.0, haettu 2.1.2027.
  * Rivi: turvalaitenumero → [muoto, värit, väritys, korkeus (m), leveys (m), huipun korkeus maasta (m), huipun korkeus vedestä (m), kummelin tunnus,
  * suunta]. Suunta (asteina pohjoisesta myötäpäivään) on vain levymäisillä kummeleilla, ja se on laskettu lähimmän navigointilinjan lähimpään
  * pisteeseen: aineistossa suuntaa ei ole. Puuttuva tieto on null. */
@@ -10,6 +10,9 @@
     "28074":["koju",["w"],"yksi",null,null,3.4,7.0,null,null],
     "28075":["suorakaide",["w"],"yksi",0.5,0.5,null,1.6,null,247],
     "28076":["suorakaide",["w"],"yksi",null,null,1.6,2.4,null,324],
+    "28101":["suorakaide",["w"],"yksi",1.8,1.3,2.4,3.8,null,117],
+    "28102":["suorakaide",["w"],"yksi",1.8,1.3,2.4,3.6,null,117],
+    "28106":["suorakaide",["w"],"yksi",2.4,1.2,3.15,4.8,"K",102],
     "28122":["suorakaide",["w"],"yksi",3.0,1.5,3.5,4.9,"J",36],
     "28125":["pylvas",["harmaa"],"yksi",null,null,4.65,6.18,null,null],
     "28126":["pylvas",["harmaa"],"yksi",null,null,2.37,3.74,null,null],
@@ -24,6 +27,8 @@
     "28848":["koju",["w"],"yksi",null,null,null,null,null,null],
     "28849":["kartio",["w"],"yksi",null,null,null,null,null,null],
     "29183":["kartio",["r","w"],"ruudut",5.3,2.0,9.2,11.5,null,null],
+    "29328":["kartio",["w"],"yksi",null,null,3.6,5.7,null,null],
+    "31820":["suorakaide",["w"],"yksi",2.4,1.2,3.9,4.3,"H",118],
     "33758":["kartio",["w"],"yksi",null,null,2.8,4.6,null,null],
     "33761":["kartio",["w"],"yksi",null,null,3.15,3.75,null,null],
     "33768":["suorakaide",["r","w"],"ylaala",null,null,4.25,4.91,null,83],
@@ -78,6 +83,41 @@
     "34790":["kartio",["w"],"yksi",null,null,1.7,4.2,null,null],
     "34793":["pyorea",["w"],"yksi",null,null,1.4,2.0,null,null],
     "34794":["kartio",["w"],"yksi",null,null,1.5,2.5,null,null],
+    "34795":["nelio",["w"],"yksi",null,null,3.0,3.7,null,295],
+    "34796":["lierio",["w"],"yksi",null,null,1.5,2.3,null,null],
+    "34797":["suorakaide",["w"],"yksi",null,null,1.8,2.5,null,81],
+    "34798":["pyorea",["w"],"yksi",null,null,3.2,3.7,null,null],
+    "34799":["muu",["w"],"yksi",null,null,3.2,3.8,null,null],
+    "34800":["lierio",["w"],"yksi",null,null,1.8,2.8,null,null],
+    "34802":["nelio",["w"],"yksi",null,null,2.5,3.7,null,20],
+    "34804":["pylvas",["r"],"yksi",null,null,2.4,3.6,null,null],
+    "34805":["lierio",["w"],"yksi",null,null,2.0,2.6,null,null],
+    "34806":["lierio",["w"],"yksi",null,null,1.6,2.1,null,null],
+    "34807":["kolmio",["w"],"yksi",null,null,1.6,4.13,null,null],
+    "34808":["kolmio",["w"],"yksi",null,null,1.8,2.53,null,null],
+    "34809":["suorakaide",["w"],"yksi",1.8,1.8,null,2.8,null,235],
+    "36514":["pylvas",["w","r"],"ylaala",null,0.2,1.5,2.0,null,null],
+    "36516":["kolmio",["w"],"yksi",1.6,1.5,null,3.4,null,123],
+    "36519":["kolmio",["w"],"yksi",1.6,1.5,2.9,3.6,null,339],
+    "36528":["suorakaide",["w"],"yksi",null,null,null,2.0,null,171],
+    "36530":["lierio",["w"],"yksi",null,null,null,2.8,null,null],
+    "36532":["kartio",["w"],"yksi",null,null,1.6,2.3,null,null],
+    "36534":["kartio",["w"],"yksi",null,null,1.65,2.95,null,null],
+    "36559":["nelio",["w"],"yksi",null,null,2.95,3.6,null,116],
+    "36560":["salmiakki",["w"],"yksi",null,null,3.35,5.0,null,250],
+    "36612":["suorakaide",["w"],"yksi",null,null,2.2,3.9,null,56],
+    "36616":["pyorea",["w"],"yksi",null,null,2.3,3.7,null,null],
+    "36617":["suorakaide",["w"],"yksi",null,1.5,2.0,2.5,null,305],
+    "36618":["kartio",["w"],"yksi",null,null,3.25,3.4,null,null],
+    "36619":["pylvas",["r","w","r"],"vaaka",null,null,1.7,2.4,null,null],
+    "36620":["nelio",["w"],"yksi",null,null,2.3,3.8,null,320],
+    "36621":["suorakaide",["w"],"yksi",null,null,2.6,4.5,null,329],
+    "36622":["muu",["w"],"yksi",null,2.1,3.4,4.1,null,null],
+    "36623":["kartio",["w"],"yksi",null,null,2.3,3.0,null,null],
+    "36624":["suorakaide",["w"],"yksi",null,null,1.4,2.9,null,280],
+    "36746":["pyorea",["w"],"yksi",null,null,null,3.0,null,null],
+    "36750":["suorakaide",["w"],"yksi",2.1,2.0,4.35,4.5,null,151],
+    "36759":["muu",["w"],"yksi",null,null,2.35,3.9,null,null],
     "36761":["kartio",["w"],"yksi",null,null,1.75,2.8,null,null],
     "36762":["muu",["w"],"yksi",null,null,3.75,5.5,null,null],
     "36763":["kolmio",["w"],"yksi",1.6,1.6,2.75,3.25,null,null],
@@ -111,6 +151,18 @@
     "37290":["muu",["w"],"yksi",null,null,2.9,4.8,null,null],
     "37291":["kolmio",["w"],"yksi",2.0,2.0,2.4,3.0,null,null],
     "37292":["kolmio",["w"],"yksi",3.2,3.0,5.5,6.0,null,null],
+    "37308":["pylvas",["harmaa","w"],"ylaala",null,null,2.1,2.8,null,null],
+    "37320":["lierio",["w"],"yksi",null,null,2.3,2.8,null,null],
+    "37322":["nelio",["w"],"yksi",null,1.2,1.8,2.35,null,30],
+    "37323":["nelio",["w"],"yksi",4.0,3.2,4.0,5.2,null,349],
+    "37324":["suorakaide",["w"],"yksi",null,null,null,null,null,114],
+    "37325":["lierio",["w"],"yksi",null,null,2.75,4.6,null,null],
+    "37326":["suorakaide",["w"],"yksi",null,null,1.5,1.5,null,177],
+    "37328":["suorakaide",["w"],"yksi",null,null,1.8,3.0,null,288],
+    "37329":["lierio",["w"],"yksi",null,null,2.7,4.0,null,null],
+    "37330":["muu",["w"],"yksi",null,null,2.7,4.3,null,null],
+    "37331":["kartio",["w"],"yksi",null,1.1,2.2,3.6,null,null],
+    "37332":["muu",["w"],"yksi",null,null,2.2,3.3,null,null],
     "38068":["lierio",["w"],"yksi",null,null,2.4,3.0,null,null],
     "38069":["lierio",["w"],"yksi",null,null,2.0,3.9,null,null],
     "38070":["lierio",["w"],"yksi",null,null,2.2,3.8,null,null],
@@ -200,6 +252,6 @@
     var r = T[String(n)]; if (!r) return null;
     return { muoto: r[0], varit: r[1], kuvio: r[2], korkeus: r[3], leveys: r[4], maasta: r[5], vedesta: r[6], tunnus: r[7], suunta: r[8] };
   }
-  var api = { lahde: 'Väylävirasto, vesiväylätiedot, CC BY 4.0, haettu 1.1.2027', taulu: T, numerolla: numerolla, lukumaara: 188 };
+  var api = { lahde: 'Väylävirasto, vesiväylätiedot, CC BY 4.0, haettu 2.1.2027', taulu: T, numerolla: numerolla, lukumaara: 240 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Paivatunnukset = api;
 })(typeof window !== 'undefined' ? window : globalThis);

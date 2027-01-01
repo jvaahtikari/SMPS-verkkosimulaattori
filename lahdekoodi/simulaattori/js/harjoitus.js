@@ -1,5 +1,6 @@
 /* Simulaattori – harjoitukset, automaattiohjaus, tallennus ja purku.
  *
+ * Sisäänrakennettu reitti (tunniste h1) on Näsijärvellä, joten simulaattori tarjoaa sen vain Näsijärven alueella (alue.js, kenttä harjoitus).
  * Harjoitus 1 on Mustalahti–Siilinkari–Aitolahti virallista väylää pitkin. Reittipisteet ovat Väyläviraston navigointilinjojen
  * taitepisteitä (9235 Naistenlahti–Tervalahti, 9220 Olkahisten väylä, 9225 Aitolahden väylä), ja Mustalahden satamasta
  * Naistenlahden väylän alkuun on lyhyt avovesiosuus. Kaikki sijainnit ovat ETRS-TM35FIN-metrejä (E, N), joten tallenne ja purku eivät
@@ -132,7 +133,14 @@
     readImported(storage).forEach(function (r) { var ex = fromStored(r); if (ex) { ex.tuotu = true; out.push(ex); } });
     return out;
   }
-  function clearImported(storage) { try { (storage || localStorage).removeItem(IMPORT_KEY); } catch (e) {} }
+  // Poistaa tuodut reitit. keep(ex) = valinnainen ehto: reitit, joille se palauttaa true, säilytetään (simulaattori säilyttää toisen alueen reitit).
+  function clearImported(storage, keep) {
+    try {
+      storage = storage || localStorage;
+      var rest = keep ? readImported(storage).filter(function (r) { var ex = fromStored(r); return !!ex && !!keep(ex); }) : [];
+      if (rest.length) storage.setItem(IMPORT_KEY, JSON.stringify(rest)); else storage.removeItem(IMPORT_KEY);
+    } catch (e) {}
+  }
 
   // Reittikartan asetukset, jotka vaikuttavat reittimerkintöihin plotterilla (legin suunta ja matka, käännösmerkit)
   function storedShow(storage) {
@@ -402,7 +410,7 @@
   }
 
   // Esteeseen osuminen tekstinä: kosketus (alle 1,0 kn) tai törmäys, kohde, nopeus. value = { kind, kn }
-  var ACC = { laituri: 'laituriin', aallonmurtaja: 'aallonmurtajaan', kivi: 'vesikiveen', pilari: 'sillan pilariin', vene: 'veneeseen' };
+  var ACC = { laituri: 'laituriin', aallonmurtaja: 'aallonmurtajaan', kivi: 'vesikiveen', pilari: 'sillan pilariin', vene: 'veneeseen', silta: 'sillan kanteen' };
   function collisionText(type, v) {
     return (type === 'kosketus' ? 'Kosketus ' : 'Törmäys ') + (ACC[v && v.kind] || 'esteeseen') + ' ' + (Math.round((v ? v.kn : 0) * 10) / 10).toFixed(1).replace('.', ',') + ' kn';
   }
