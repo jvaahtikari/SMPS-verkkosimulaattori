@@ -461,8 +461,10 @@
   function create(scene, opts) {
     opts = opts || {};
     var radius = opts.radius || RADIUS;
-    // alikulkukorkeudet: Väyläviraston taulukko (sillat.js) ja alueen omat lisäykset (alue.js, sillat.omat)
-    var clearPts = clearancePoints(opts.clearances || (root.Sillat ? root.Sillat.lista : []).concat(ALUE_SILLAT && ALUE_SILLAT.omat ? ALUE_SILLAT.omat : []));
+    // alikulkukorkeudet: Väyläviraston taulukko (sillat.js) ja alueen omat lisäykset (alue.js, sillat.omat). Taulukossa ovat molempien alueiden sillat,
+    // ja niistä käytetään vain valitun alueen järven rivit (toisen järven sillat ovat aineistossa eri vedenpinnan tasolla eikä niille voi ajaa).
+    var taulu = (root.Sillat ? root.Sillat.lista : []).filter(function (r) { return !root.Alue || r.lon == null || root.Alue.kuuluu(r.lon, r.lat); });
+    var clearPts = clearancePoints(opts.clearances || taulu.concat(ALUE_SILLAT && ALUE_SILLAT.omat ? ALUE_SILLAT.omat : []));
     var rev = 0;
     var mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     var mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); mesh.name = 'sillat'; mesh.frustumCulled = false; mesh.visible = false; mesh.matrixAutoUpdate = false;

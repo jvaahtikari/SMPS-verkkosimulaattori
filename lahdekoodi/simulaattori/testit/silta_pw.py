@@ -7,6 +7,8 @@ Sivun Aineisto-moduulin ruutujen luku (layers ja png) korvataan testissä keksit
     Väyläviraston taulukosta (6 m ja 7 m), ja Vuolteenkatu, jota taulukossa ei ole (korkeus on arvio päiden maanpinnasta, 2,8 m)
 Testi tarkistaa, että vesi on vettä Pyhäjärven vedenpinnalla (ei pohjakosketusta lähdössä), että __sim.sillat() luettelee sillat korkeuksineen,
 että Repa ajaa Laukonsillan ali ja pysähtyy Vuolteenkadun sillan kanteen ja että 3,46 m korkean veneen pysäyttää kolmesta sillasta täsmälleen yksi.
+Lopuksi sama aineisto siirretään Mustalahden edustalle ja ajetaan Näsijärven alueella: siellä silloille ei ole taulukon riviä, kansi on arvion mukaan
+4 m:n korkeudella kuten ennen, eikä se pysäytä Repaa.
 Keksitty aineisto ei kerro mitään oikeiden siltojen korkeuksista: se osoittaa vain, että sääntö toimii simulaattorissa päästä päähän."""
 import asyncio, json, os, sys
 from playwright.async_api import async_playwright
@@ -21,13 +23,13 @@ def ok(c, t):
         virheet.append(t)
 
 
-AINEISTO = r'''() => {
-  var P = Paikka, LAKE = P.LAKE_Z, EXT = 4096;
-  var W = { e0: 327380, e1: 327740, n0: 6821700, n1: 6822450 };   // vesialue (TM35FIN)
+AINEISTO = r'''(siirto) => {
+  var P = Paikka, LAKE = P.LAKE_Z, EXT = 4096, dE = siirto[0], dN = siirto[1];   // siirto: sama aineisto toiseen paikkaan (Näsijärven koe)
+  var W = { e0: 327380 + dE, e1: 327740 + dE, n0: 6821700 + dN, n1: 6822450 + dN };   // vesialue (TM35FIN)
   var TIET = [
-    { nimi: 'Laukonsilta', luokka: 12314, n: 6822066, e0: 327340, e1: 327780 },
-    { nimi: 'Tampereen valtatie', luokka: 12111, n: 6821793, e0: 327340, e1: 327780 },
-    { nimi: 'Vuolteenkatu', luokka: 12121, n: 6822400, e0: 327340, e1: 327780 }
+    { nimi: 'Laukonsilta', luokka: 12314, n: 6822066 + dN, e0: 327340 + dE, e1: 327780 + dE },
+    { nimi: 'Tampereen valtatie', luokka: 12111, n: 6821793 + dN, e0: 327340 + dE, e1: 327780 + dE },
+    { nimi: 'Vuolteenkatu', luokka: 12121, n: 6822400 + dN, e0: 327340 + dE, e1: 327780 + dE }
   ];
   function ruutuun(z, x, y, e, n) { var ll = P.enToLonLat(e, n), t = P.lonlatToTile(ll.lon, ll.lat, z); return [Math.round((t.x - x) * EXT), Math.round((t.y - y) * EXT)]; }
   window.__synt = { layers: 0, png: 0, W: W, TIET: TIET };
@@ -75,7 +77,7 @@ async def main():
         await page.route('**/jvaahtikari.github.io/**', lambda r: r.abort())
         await page.route('**/api/**', lambda r: r.abort())
         await page.goto(SIM + '?maisema=oma&alue=pyhajarvi&veneet=ei'); await page.wait_for_timeout(1000)
-        await page.evaluate(AINEISTO)
+        await page.evaluate(AINEISTO, [0, 0])
         await page.evaluate('''() => { document.querySelector('#segScene button[data-v="own"]').click(); document.getElementById('startBtn').click(); }''')
         for _ in range(120):
             if await page.evaluate('__sim.mode') == 'run':
@@ -149,6 +151,45 @@ async def main():
         ok(st['n'] < 6822020 and not st['jaa'], '3,46 m korkea vene ajaa Laukonsillan ali')
         print('ERRS', errs[:6])
         ok(len(errs) == 0, 'ei sivuvirheitä')
+        await ctx.close()
+
+        # ---------- Näsijärvi: sama aineisto Mustalahden edustalla, ei taulukon rivejä, arvioitu kansi ei ole este ----------
+        print('--- Näsijärvi: silta ilman taulukon riviä toimii kuten ennen')
+        dE, dN = 327184 - 327687, 6823553 - 6822260   # Pyhäjärven lähtöpaikasta Näsijärven lähtöpaikkaan
+        ctx = await b.new_context(viewport={'width': 1100, 'height': 760})
+        errs, loki = [], []
+        page = await ctx.new_page()
+        page.on('pageerror', lambda e: errs.append('PAGEERR ' + str(e)[:300]))
+        page.on('console', lambda m: loki.append(m.text) if ('Silta on este' in m.text or 'sillan kanteen' in m.text) else None)
+        await page.route('**/jvaahtikari.github.io/**', lambda r: r.abort())
+        await page.route('**/api/**', lambda r: r.abort())
+        await page.goto(SIM + '?maisema=oma&alue=nasijarvi&veneet=ei'); await page.wait_for_timeout(1000)
+        await page.evaluate(AINEISTO, [dE, dN])
+        await page.evaluate('''() => { document.querySelector('#segScene button[data-v="own"]').click(); document.querySelector('#segEx button[data-v="free"]').click(); document.getElementById('startBtn').click(); }''')
+        for _ in range(120):
+            if await page.evaluate('__sim.mode') == 'run':
+                break
+            await page.wait_for_timeout(1000)
+        ok(await page.evaluate('__sim.mode') == 'run', 'Näsijärvi: ajo käynnistyy keksityllä aineistolla')
+        await page.wait_for_timeout(4000)
+        st = await page.evaluate(PAIKKA)
+        tark = await page.evaluate('__sim.vedenpintaTarkistus')
+        ok(st['pohja'] is None and not st['jaa'] and tark is not None and tark['korkeusmalli'] == 95.5 and tark['ero'] == 0, 'Näsijärvi: ei pohjakosketusta, korkeusmalli 95,5 m vastaa asetusta')
+        sillat = await page.evaluate('__sim.sillat()')
+        for s in sillat:
+            print('  silta', json.dumps(s, ensure_ascii=False))
+        ok(len(sillat) == 3 and all(s['lahde'] == 'arvio' and s['alikulku'] == 4 and s['este'] is False for s in sillat), 'Näsijärvi: kolme siltaa, kaikilla arvioitu kansi 4 m (alaraja kuten ennen), eikä yksikään ole este')
+        ok(await page.evaluate('Tormays.useEstimates()') is False and await page.evaluate('Tormays.lowBridges().length') == 0 and await page.evaluate('Tormays.boatHeight()') == 5.24, 'Näsijärvi: arvioitu kansi ei ole este Repalle (5,24 m)')
+        await page.evaluate(AJA, [327687 + dE, 6822330 + dN, 0])
+        for _ in range(80):
+            st = await page.evaluate(PAIKKA)
+            if st['jaa'] or st['n'] > 6822420 + dN:   # 20 m sillan linjan ohi: perä on kannen alta pois (keksitty ranta on 50 m sillasta)
+                break
+            await page.wait_for_timeout(250)
+        ok(st['n'] > 6822420 + dN and st['osumia'] == 0 and st['osuma'] is None, 'Näsijärvi: Repa ajaa arvioidun sillan ali kuten ennen (N %.0f, sillan linja %d)' % (st['n'], 6822400 + dN))
+        ok(not loki, 'Näsijärvi: yhtään siltaa ei kirjattu esteeksi')
+        print('ERRS', errs[:6])
+        ok(len(errs) == 0, 'Näsijärvi: ei sivuvirheitä')
         await b.close()
     print('VIRHEITÄ %d' % len(virheet) if virheet else 'siltojen alikulku selaimessa: kaikki läpi')
     sys.exit(1 if virheet else 0)
