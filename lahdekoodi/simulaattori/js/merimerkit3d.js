@@ -808,21 +808,24 @@
     return { malli: 'apuloisto_mustalahti', korkeus: Ht + 0.2, halkaisija: 2 * r0, huippumerkki: false, valoZ: Ht,
       osat: ['punavalkoruutuinen kartio ' + fmtLuku(2 * r0) + ' x ' + fmtLuku(hk) + ' m (kaksi ruuturiviä, punainen kärki)', 'punavalkoinen masto ' + fmtLuku(zM - hk) + ' m', 'valolaite (valon korkeus ' + Ht.toFixed(1) + ' m mallin juuresta)'] };
   }
-  // Loistokoju: pieni koppi, jonka seinissä on valoaukko valon korkeudella. Kopin korkeus päivätunnuksesta (huippu maasta), muuten 3,0 m.
-  // Jos valo on kopin omaa korkeutta ylempänä, koppi seisoo jalustalla.
+  // Loistokoju: valkoinen koppi, jonka seinissä on valoaukko valon korkeudella. Kopin korkeus päivätunnuksesta (huippu maasta). Jos sitä ei ole,
+  // koppi on niin korkea, että valoaukko mahtuu räystään alle (3,0-6,0 m: aineiston kojut ovat 3,4 ja 6,0 m korkeita). Jos valo on vielä ylempänä
+  // (aineiston korkeus ja maastomalli eri mieltä), koppi seisoo vaalealla betonijalustalla.
   function malliLoistokoju(B, p, a, laji) {
-    var pt = p.pt, Ht = valonKorkeus(p, 5.0, 2.5), Hk = pt.maasta || 3.0, w = pt.leveys || Math.max(1.6, Math.min(2.4, 0.62 * Hk));
+    var pt = p.pt, Ht = valonKorkeus(p, 5.0, 2.5), Hk = pt.maasta || Math.max(3.0, Math.min(6.0, Ht + 0.45)), w = pt.leveys || Math.max(1.6, Math.min(2.4, 0.62 * Hk));
     var zTop = Math.max(Hk, Ht + 0.45), zAla = zTop - Hk, vr = pt.varit.map(function (k) { return ptVari(k, false); });
     var kaksi = vr.length > 1 && (pt.kuvio === 'ylaala' || pt.kuvio === 'vaaka');
     B.minPx = a.minPx;
-    if (zAla > 0.05) B.prisma(0, 0, 0, zAla, w * 0.8, w * 0.8, 0, V.harmaa);
-    if (kaksi) { var zm = zAla + Hk / 2; B.prisma(0, 0, zAla, zm, w, w, 0, vr[1]); B.prisma(0, 0, zm, zTop, w, w, 0, vr[0]); }
-    else B.prisma(0, 0, zAla, zTop, w, w, 0, vr[0]);
-    B.pyramidi(0, 0, zTop, w * 1.12, 0.3 * w, 0, V.tummaHarmaa);
+    var wY = w * (Hk > 4 ? 0.86 : 1), wK = function (z) { return w + (wY - w) * (z - zAla) / Hk; };   // korkea koju kapenee hieman ylöspäin
+    if (zAla > 0.05) B.prisma(0, 0, 0, zAla, w * 0.85, w * 0.85, 0, [V.kiviValk[0] * 0.8, V.kiviValk[1] * 0.8, V.kiviValk[2] * 0.8]);
+    if (kaksi) { var zm = zAla + Hk / 2; B.prisma(0, 0, zAla, zm, w, wK(zm), 0, vr[1]); B.prisma(0, 0, zm, zTop, wK(zm), wY, 0, vr[0]); }
+    else B.prisma(0, 0, zAla, zTop, w, wY, 0, vr[0]);
+    B.pyramidi(0, 0, zTop, wY * 1.12, 0.3 * wY, 0, V.tummaHarmaa);
     B.valo = 1;
     [0, 90, 180, 270].forEach(function (s) {
       var th = s * Math.PI / 180;
-      B.taulu({ cx: Math.sin(th) * w / 2, cy: Math.cos(th) * w / 2, z0: Ht - 0.25, w: w * 0.5, h: 0.5, suunta: s, vari: [[1, V.lasi]], takaVari: V.lasi, paksuus: 0.02 });
+      var wv = wK(Ht);
+      B.taulu({ cx: Math.sin(th) * wv / 2, cy: Math.cos(th) * wv / 2, z0: Ht - 0.25, w: wv * 0.5, h: 0.5, suunta: s, vari: [[1, V.lasi]], takaVari: V.lasi, paksuus: 0.03 });
     });
     B.valo = 0; B.minPx = 0;
     return { malli: laji + '_koju', korkeus: zTop + 0.3 * w, halkaisija: w, huippumerkki: false, valoZ: Ht,
