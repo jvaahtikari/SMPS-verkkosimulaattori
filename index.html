@@ -22159,6 +22159,9 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
   }
   function renderDebriefMap(an) {
     var rec = G.rec, rt = G.route;
+    // Ajo voi loppua ennen kuin tallenteessa on kolmea näytettä (lopetus heti alussa): analyysi on silloin vajaa ({ ok: false }),
+    // joten kartta piirtää vain sen, mitä tallenteessa on, eikä oleta analyysin kenttiä olemassa oleviksi.
+    if (!rec || !an) return;
     if (!G.dbPl) G.dbPl = root.Plotteri.create($('dbPlot'), { interactive: false, fixedHeadUp: true, noOwnLines: true });
     var pl = G.dbPl; pl.resize();
     var es = rt ? rec.e.concat(rt.pts.map(function (p) { return p.e; })) : rec.e.slice(), ns = rt ? rec.n.concat(rt.pts.map(function (p) { return p.n; })) : rec.n.slice();
@@ -22179,13 +22182,13 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     pin(rec.e[0], rec.n[0], 'Alku', '#2a7a48');
     pin(rec.e[rec.e.length - 1], rec.n[rec.n.length - 1], an.finished ? 'Perillä' : 'Loppu', '#222');
     if (rt) {
-      pin(an.maxDev.e, an.maxDev.n, 'Maks. poikkeama ' + Math.round(an.maxDev.m) + ' m', '#a06a00');
-      an.turns.forEach(function (t) { if (t.startE != null) pin(t.startE, t.startN, 'K' + t.no, '#6a3d9a'); });
+      if (an.maxDev) pin(an.maxDev.e, an.maxDev.n, 'Maks. poikkeama ' + Math.round(an.maxDev.m) + ' m', '#a06a00');
+      (an.turns || []).forEach(function (t) { if (t.startE != null) pin(t.startE, t.startN, 'K' + t.no, '#6a3d9a'); });
     } else {
       if (an.minShore) pin(an.minShore.e, an.minShore.n, 'Lähin ranta ' + Math.round(an.minShore.m) + ' m', '#6a3d9a');
       if (an.minShoal) pin(an.minShoal.e, an.minShoal.n, 'Lähin matalikko ' + Math.round(an.minShoal.m) + ' m', '#a06a00');
     }
-    an.groundings.forEach(function (g) { pin(g.e, g.n, '✕ Pohjakosketus', '#c00'); });
+    (an.groundings || []).forEach(function (g) { pin(g.e, g.n, '✕ Pohjakosketus', '#c00'); });
     (an.collisions || []).forEach(function (c) { pin(c.e, c.n, c.type === 'tormays' ? '✕ Törmäys ' + fnum(c.kn, 1) + ' kn' : 'Kosketus ' + fnum(c.kn, 1) + ' kn', c.type === 'tormays' ? '#c00' : '#a06a00'); });
     pl.syncAids(0, 0, true);
     // keskitys: update siirtää keskipistettä aluksen suunnassa 20 % alaspäin, joten korjataan siirto
