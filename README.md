@@ -1,6 +1,6 @@
 # SMPS-verkkosimulaattori
 
-Selaimessa toimiva navigointisimulaattori meripelastajien koulutukseen. Harjoitusalus on Meripelastusseuran Pv417 Repa. Alueita on kaksi: Näsijärvi Tampereelta Muroleen kanavalle ja Pyhäjärvi Ratinan suvannosta Lempäälän kanavalle. Navigoija antaa käskyt SARNavin näköisen plotterin ja tutkan avulla, ja simuloitu ruorimies toteuttaa ne. Mukana on Reittikartta, jolla reitti luonnostellaan ja tuodaan simulaattoriin.
+Selaimessa toimiva navigointisimulaattori meripelastajien koulutukseen. Alueita on kaksi, ja kummallakin on oma harjoitusaluksensa: Näsijärvi Tampereelta Muroleen kanavalle (Meripelastusseuran Pv417 Repa) ja Pyhäjärvi Ratinan suvannosta Lempäälän kanavalle (Pv135 Turva). Navigoija antaa käskyt SARNavin näköisen plotterin ja tutkan avulla, ja simuloitu ruorimies toteuttaa ne. Mukana on Reittikartta, jolla reitti luonnostellaan ja tuodaan simulaattoriin.
 
 Simulaattori toimii tietokoneella, tabletilla ja puhelimella ilman asennusta ja tunnuksia.
 
@@ -32,9 +32,10 @@ Simulaattori toimii tietokoneella, tabletilla ja puhelimella ilman asennusta ja 
 **Alueet**
 
 - Aloitusnäytöllä valitaan alue: Näsijärvi (Tampereelta Muroleen kanavalle) tai Pyhäjärvi (Ratinan suvannosta Lempäälän kanavalle ja lännessä Nokialle). Valinta muistetaan, ja alueen vaihto lataa sivun uudelleen. Miehistötilassa alue tulee ruorimiehen laitteelta.
-- Näsijärvellä vapaa ajo lähtee Mustalahdesta ja Pyhäjärvellä Laukontorilta Ratinan suvannosta. Demoreitti on vain Näsijärvellä. Omat reitit näkyvät sillä alueella, jonka järvellä ne alkavat.
-- Pyhäjärven vene on Pv135 Turva. Kunnes sen malli ja liikemalli on liitetty, Pyhäjärvelläkin ajetaan Repalla.
-- Sillat: silta, jonka alikulkukorkeus on pienempi kuin veneen korkeus vesiviivasta, pysäyttää veneen. Korkeus on Väyläviraston tiedoista, jos silta on niissä, ja muuten Pyhäjärvellä arvio sillan päiden maanpinnasta. Näsijärvellä arvioitu silta ei pysäytä venettä.
+- Näsijärvellä vapaa ajo lähtee Mustalahdesta ja Pyhäjärvellä avovedestä Ratinan suvannon itäosasta, keula kohti Laukon sillan kulkuaukkoa. Demoreitti on vain Näsijärvellä. Omat reitit näkyvät sillä alueella, jonka järvellä ne alkavat.
+- Näsijärven vene on Pv417 Repa (Mobimar 14 Guardian, ohjaamo, kaksi vesisuihkua) ja Pyhäjärven vene Pv135 Turva (HTECH A25 SAR, avovene, keskikonsoli, targakaari, yksi vesisuihku). Turvassa ruorimies on vasemmalla etuistuimella ohjauspyörän takana ja navigoija oikealla. Silmäpiste on oletuksena seisten, ja valikosta sen saa istuen.
+- Turvan liikemalli on sovitettu merikoeajon lukuihin: huippunopeus 32 kn, matkanopeus 28 kn, liukuun nousu 12-20 kn:n välillä keula ylhäällä, crash stop noin 13 m ja pienin kääntösäde liu'ussa 15 m. Yhdellä vesisuihkulla keula kääntyy ratin suuntaan myös peruutettaessa, eikä vene pysy sivutuulessa paikallaan: nopeuskäskyllä 0 ruorimies pitää keulan suunnan ja paikan pituussuunnassa, mutta vene ajelehtii sivulle.
+- Sillat: silta, jonka alikulkukorkeus on pienempi kuin veneen korkeus vesiviivasta, pysäyttää veneen. Korkeus on Väyläviraston tiedoista, jos silta on niissä, ja muuten Pyhäjärvellä arvio sillan päiden maanpinnasta. Näsijärvellä arvioitu silta ei pysäytä venettä. Ratinan suvannossa 3,46 m korkea Turva mahtuu Laukon sillan (6 m) ja Ratinan sillan (7 m) ali mutta ei Vuolteen sillan ali. Vuolteen sillan 3,0 m on oletettu yläraja, ei mitattu arvo.
 
 **Harjoitus ja reitit**
 
@@ -135,7 +136,7 @@ Reittikartan oma kuvaus on tiedostossa [docs/REITTIKARTTA.md](docs/REITTIKARTTA.
 | `reittikartta.html` | Reittikartta yhtenä tiedostona (tuotettu) |
 | `simulaattori.webmanifest` | Kotivalikkoon lisätyn sivun asetukset |
 | `api/` | Vercelin palvelinfunktiot: `google.js` (Google-avain), `simu.js` (miehistötilan Supabase-avain), `mml.js` (Maanmittauslaitoksen välityspalvelu Reittikartalle), `herays.js` (Supabase-projektin päivittäinen herätyskutsu, ajastus `vercel.json`: ilmaistason projekti pysähtyy viikon käyttämättömyyden jälkeen, jolloin miehistötila ja puheyhteys eivät toimi) |
-| `mallit/` | Repan 3D-malli `Pv417_Repa.glb` (kopio `lahdekoodi/simulaattori/mallit/`-hakemistosta, `build.py` kopioi) |
+| `mallit/` | Veneiden 3D-mallit `Pv417_Repa.glb` ja `Pv135_Turva.glb` (kopiot `lahdekoodi/simulaattori/mallit/`-hakemistosta, `build.py` kopioi) |
 | `lahdekoodi/simulaattori.html` | Simulaattorin lähdesivu |
 | `lahdekoodi/simulaattori/js/` | Simulaattorin moduulit (alla) |
 | `lahdekoodi/simulaattori/lib/` | three.js r128, sen GLTFLoader ja supabase-js |
@@ -163,7 +164,8 @@ Simulaattorin moduulit:
 | `google3d.js`, `vesimaski3d.js`, `kalibrointi.js` | Google 3D -maisema, oma vesi sen päällä ja kalibrointityökalu (`?kalibrointi=1`) |
 | `miehisto.js` | Miehistötilan yhteys (Supabase Realtime, paikallisesti BroadcastChannel) |
 | `puhe.js` | Miehistötilan puheyhteys (WebRTC) |
-| `alue.js` | Alueet (Näsijärvi ja Pyhäjärvi) ja veneet: aineistopaketin osoite, vedenpinnan korkeus, lähtöpaikka, siltojen asetukset, veneiden mitat ja kytkin, jolla Pyhäjärven vene vaihtuu Repasta Turvaan |
+| `alue.js` | Alueet (Näsijärvi ja Pyhäjärvi) ja veneet: aineistopaketin osoite, vedenpinnan korkeus, lähtöpaikka, siltojen asetukset ja veneiden taulukko. Veneen rivillä ovat mitat ja veneestä riippuvat simulaattorin osat (`malli`, `runko`, `liike`, `aallot`, `tutka`, `tekstit`), jotka moduulit lukevat funktiolla `Alue.veneenOsa`. Repan rivillä osia ei ole: moduulien omat oletukset ovat Repan arvot. Uusi vene lisätään tekemällä sille rivi kaikkine osineen ja viemällä GLB-malli hakemistoon `mallit/` |
+| `venemalli.js` | Veneen GLB-mallin mittaus nimetyistä osista latauksen jälkeen: silmäpisteet istuimista ja ohjauspyörästä, valonheittimet, tutka-antenni ja korkein kohta. Uusi malliversio samalla tiedostonimellä toimii ilman koodimuutoksia, kunhan osien nimet säilyvät. Työkalu `lahdekoodi/tyokalut/turva_mitat.js` tulostaa mallin mitat ja vertaa niitä taulukkoon |
 | `aineisto.js`, `mvt.js`, `paikka.js` | Aineistopaketin luku (PMTiles, MVT, Terrain-RGB) ja koordinaatit |
 | `loistot.js`, `paivatunnukset.js`, `sillat.js` | Väyläviraston taulukot: valot, päivätunnukset ja siltojen alikulkukorkeudet. Tuotetaan hakemiston `lahdekoodi/tyokalut/` skripteillä, ei muokata käsin |
 | `runko.js` | Repan runkomalli mittataulukosta: rungon kuori, kansikorkeudet ja mitat törmäykseen, pohjakosketukseen ja valoihin; näkyvä vene on GLB-malli `mallit/Pv417_Repa.glb` (Repa vaihe 3g, valokuvien ja piirustusten mukaan), jonka `nakyma.js` lataa ajon alussa, ja runko.js:n malli on varalla, jos lataus epäonnistuu |

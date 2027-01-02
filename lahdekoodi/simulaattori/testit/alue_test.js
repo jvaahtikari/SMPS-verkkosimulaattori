@@ -173,5 +173,34 @@ ok(M.Pk.LAKE_Z === 95.5 && M.Ai.DEFAULT_URL === N.aineistoUrl && M.Ai.FILES.vec 
   ok(win2.Aineisto && win2.Aineisto.FILES.vec === 'nasijarvi.pmtiles' && win2.Aineisto.DEFAULT_URL === N.aineistoUrl, 'aineisto.js toimii ilman aluemoduulia Näsijärven paketilla');
 })();
 
+// ---------- 7. vesiluokat (2.1.2027): jarvi ja virtavesi ovat vettä, virtavesi_padon_takana ei ----------
+// Pyhäjärven paketissa Ratinan suvanto on luokkaa virtavesi, ja Tammerkoski alimman padon yläpuolella on luokkaa virtavesi_padon_takana, joka ei ole kulkukelpoista vettä.
+(function () {
+  const lue = (f) => fs.readFileSync(js(f), 'utf8'), UUSI = 'virtavesi_padon_takana';
+  // toiminnallinen koe: veneiden vesitesti (veneet3d.js) kolmella vierekkäisellä neliöllä samassa z16-ruudussa
+  const Pk = globalThis.Paikka, V3 = require(js('veneet3d.js')), Z = 16, t0 = Pk.lonlatToTile(23.7647, 61.4942, Z), tx = Math.floor(t0.x), ty = Math.floor(t0.y);
+  const nelio = (u0, luokka) => ({ type: 3, props: { luokka: luokka }, parts: [[u0, 1000, u0 + 800, 1000, u0 + 800, 1800, u0, 1800, u0, 1000]] });
+  const kerros = { extent: 4096, features: [nelio(500, 'jarvi'), nelio(1500, 'virtavesi'), nelio(2500, UUSI)] };
+  const onVesi = V3.luoVesiTesti([{ z: Z, x: tx, y: ty, layer: kerros }]);
+  const piste = (u, v) => { const ll = Pk.tileLonLat(Z, tx, ty, u / 4096, v / 4096), en = Pk.lonlatToEN(ll.lon, ll.lat); return onVesi(en.e, en.n); };
+  ok(piste(900, 1400) === true && piste(1900, 1400) === true && piste(2900, 1400) === false && piste(3700, 1400) === false, 'veneiden vesitesti: jarvi ja virtavesi ovat vettä, virtavesi_padon_takana ja luokaton alue eivät');
+  // siltojen vesialueet (sillat3d.js tileItems): tie tasolla 1 kaikkien kolmen yli, veden päällä vain kahden ensimmäisen kohdalla
+  const S3 = require(js('sillat3d.js'));
+  const it = S3.tileItems(Z, tx, ty, { tie: { extent: 4096, features: [{ type: 2, props: { luokka: 12121, taso: 1, nimi: 'koe' }, parts: [[300, 1400, 3500, 1400]] }] }, maastokuvio: kerros });
+  const vesi = []; (it.pieces || []).forEach((q) => { for (let i = 0; i < q.W.length; i++) if (q.W[i]) vesi.push(q.E[i]); });
+  const eOf = (u) => { const ll = Pk.tileLonLat(Z, tx, ty, u / 4096, 1400 / 4096); return Pk.lonlatToEN(ll.lon, ll.lat).e; };
+  ok(vesi.length > 0 && Math.min.apply(null, vesi) >= eOf(500) - 1 && Math.max.apply(null, vesi) <= eOf(2300) + 1 && vesi.some((e) => e > eOf(1500)), 'siltojen vesialueet: silta on veden päällä luokkien jarvi ja virtavesi kohdalla, ei luokan virtavesi_padon_takana kohdalla');
+  // luokkalistat lähdekoodissa: kaikissa vesitesteissä ovat jarvi ja virtavesi, eikä uutta luokkaa ole missään vesiluokkien listassa
+  const ms = lue('maasto.js'), hex = (k) => { const m = new RegExp(k + ": '#([0-9a-f]{6})'").exec(ms); return m ? m[1] : null; };
+  const rgb = (h) => [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16)], vesiVari = (h) => { const c = rgb(h); return c[2] > c[0] + 10; };
+  ok(hex('jarvi') && hex('jarvi') === hex('virtavesi') && vesiVari(hex('jarvi')), 'maasto: jarvi ja virtavesi saavat saman veden värin (sininen pohjaväri = vesipikseli)');
+  ok(hex(UUSI) && !vesiVari(hex(UUSI)), 'maasto: ' + UUSI + ' saa maan värin (#' + hex(UUSI) + ', sininen kanava enintään punainen + 10), joten se on maata korkeusmallin korkeudella eikä metsän värinen');
+  ok(/classes: \{ jarvi: 1, virtavesi: 1 \}/.test(lue('vesimaski3d.js')), 'vesimaski: luokat jarvi ja virtavesi');
+  ok((lue('tutka.js').match(/luokka !== 'jarvi' && f\.props\.luokka !== 'virtavesi'|lk !== 'jarvi' && lk !== 'virtavesi'/g) || []).length === 2, 'tutka: vesialueet ovat jarvi ja virtavesi (kaikumalli ja vertailurenkaat), muu on maata');
+  ok(/luokka === 'jarvi' \|\| f\.props\.luokka === 'virtavesi'/.test(lue('plotteri.js')), 'plotteri: vetenä piirretään jarvi ja virtavesi');
+  ok(['vesimaski3d.js', 'tutka.js', 'sillat3d.js', 'veneet3d.js', 'plotteri.js', 'pohja.js', 'aallot.js', 'tormays.js'].every((f) => lue(f).indexOf(UUSI) < 0), 'luokkaa ' + UUSI + ' ei ole yhdessäkään vesiluokkien listassa (vesimaski, tutka, sillat, veneet, plotteri)');
+  ok(lue('pohja.js').indexOf('maastokuvio') < 0, 'pohjakosketus ei käytä maastokuviota: se perustuu syvyysalueisiin ja korkeusmallin maanpintaan, joten padon yläpuolinen uoma on maata korkeutensa vuoksi');
+})();
+
 console.log(fails ? 'VIRHEITÄ ' + fails : 'Kaikki aluetestit läpi');
 process.exit(fails ? 1 : 0);

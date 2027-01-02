@@ -190,8 +190,9 @@ async def main():
             print('  silta', json.dumps(s, ensure_ascii=False))
         ok(len(sillat) == 3 and all(s['lahde'] == 'arvio' and s['alikulku'] == 4 and s['este'] is False for s in sillat), 'Näsijärvi: kolme siltaa, kaikilla arvioitu kansi 4 m (alaraja kuten ennen), eikä yksikään ole este')
         ok(await page.evaluate('Tormays.useEstimates()') is False and await page.evaluate('Tormays.lowBridges().length') == 0 and await page.evaluate('Tormays.boatHeight()') == 5.24, 'Näsijärvi: arvioitu kansi ei ole este Repalle (5,24 m)')
-        await page.evaluate(AJA, [327816 + dE, 6822180 + dN, 0])
-        for _ in range(80):
+        # Näsijärvellä silloilla ei ole taulukon riviä eikä siis kulkuaukkoa: pilarit ovat 25 m:n välein koko matkalla (yksi kohdassa E 327816), joten ajolinja on pilarien puolivälissä
+        await page.evaluate(AJA, [327803 + dE, 6822180 + dN, 0])
+        for _ in range(120):
             st = await page.evaluate(PAIKKA)
             if st['jaa'] or st['n'] > 6822265 + dN:   # 20 m sillan linjan ohi: perä on kannen alta pois
                 break
