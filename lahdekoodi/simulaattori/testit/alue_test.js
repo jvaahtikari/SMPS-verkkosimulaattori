@@ -1,6 +1,6 @@
 /* Alueiden ja veneiden asetusten (alue.js) yksikkötesti Nodessa:  node testit/alue_test.js
  * Tarkistaa alueiden kentät, valinnan (osoiteparametri, muisti, oletus), alueen vaihdon osoitteen, vedenjakajan tunnetuilla pisteillä, veneiden taulukon
- * ja varaveneen, sekä sen, että muut moduulit (paikka, aineisto, tutka, Google 3D, kaupungin valot, sillat) lukevat arvonsa valitusta alueesta.
+ * ja varaveneen (Turvan osat, liikemalli ja malli ovat testissä turva_test.js), sekä sen, että muut moduulit (paikka, aineisto, tutka, Google 3D, kaupungin valot, sillat) lukevat arvonsa valitusta alueesta.
  * Verkkoa ei tarvita. */
 'use strict';
 const path = require('path'), fs = require('fs');
@@ -25,7 +25,7 @@ ok(N.vedenpinta === 95.5 && PY.vedenpinta === 77.2, 'vedenpinta: Näsijärvi 95,
 ok(N.harjoitus === true && PY.harjoitus === false, 'demoreitti on vain Näsijärvellä');
 ok(N.kalibrointi === true && PY.kalibrointi === false, 'Google 3D -kalibrointityökalu on vain Näsijärvellä');
 ok(N.lahto.e === 327184 && N.lahto.n === 6823553 && N.lahto.suunta === 350, 'Näsijärven vapaan ajon lähtö on ennallaan (Mustalahti E 327184, N 6823553, suunta 350)');
-ok(PY.lahto.lon === 23.7626 && PY.lahto.lat === 61.4955 && PY.lahto.nimi === 'Laukontori', 'Pyhäjärven lähtö on Laukontori (23,7626 E, 61,4955 N)');
+ok(PY.lahto.lon === 23.764682 && PY.lahto.lat === 61.494183 && PY.lahto.nimi === 'Ratinan suvanto' && PY.lahto.mista === 'Ratinan suvannosta', 'Pyhäjärven lähtö on avovedessä Ratinan suvannon itäosassa (23,764682 E, 61,494183 N)');
 ok(N.saa.lat === 61.53 && N.saa.lon === 23.74, 'Näsijärven sään hakupaikka on ennallaan');
 ok(N.sillat.arvioEste === false && N.sillat.arvioAlaraja === 4, 'Näsijärvi: arvioitu sillan kansi ei ole este ja alaraja on 4 m kuten ennen');
 ok(PY.sillat.arvioEste === true && PY.sillat.arvioAlaraja < 3.46, 'Pyhäjärvi: arvioitu kansi on este ja alaraja alle Turvan korkeuden');
@@ -56,7 +56,7 @@ ok(heitti && A.nyt() === N, 'aseta hylkää tuntemattoman alueen');
 const pisteet = [
   ['Mustalahden apuloisto', 23.750366, 61.506053, 'nasijarvi'], ['Santalahden apuloisto', 23.707024, 61.508851, 'nasijarvi'], ['Naistenlahti läntinen', 23.768553, 61.509397, 'nasijarvi'],
   ['Siilinkari', 23.753916, 61.517582, 'nasijarvi'], ['Muroleen kanava', 23.9068, 61.8554, 'nasijarvi'], ['Virrat (Koronranta)', 23.652549, 62.214947, 'nasijarvi'],
-  ['Laukontori (lähtö)', 23.7626, 61.4955, 'pyhajarvi'], ['Laukon silta', 23.760502, 61.493706, 'pyhajarvi'], ['Ratinan silta', 23.758094, 61.491196, 'pyhajarvi'],
+  ['Laukontori', 23.7626, 61.4955, 'pyhajarvi'], ['Ratinan suvanto (lähtö)', 23.764682, 61.494183, 'pyhajarvi'], ['Vuolteen silta', 23.76504, 61.49542, 'pyhajarvi'], ['Laukon silta', 23.760502, 61.493706, 'pyhajarvi'], ['Ratinan silta', 23.758094, 61.491196, 'pyhajarvi'],
   ['Ratinan kummeli', 23.75356, 61.48972, 'pyhajarvi'], ['Rajasalmen silta', 23.593505, 61.472317, 'pyhajarvi'], ['Nokia, Sotkanvirta', 23.4869, 61.4440, 'pyhajarvi'],
   ['Lempäälän kanavan silta', 23.751682, 61.30727, 'pyhajarvi'], ['Vesilahti', 23.61, 61.32, 'pyhajarvi'],
   ['Kulovesi (Siuro)', 23.331, 61.472, 'nasijarvi'], ['Mallasvesi (Valkeakoski)', 24.03, 61.265, 'nasijarvi'], ['Kangasala, Pelisalmi', 24.2112, 61.4675, 'nasijarvi']
@@ -74,15 +74,16 @@ ok(valotN === Loistot.lista.length, 'kaikki taulukon valot ovat Näsijärven alu
 // ---------- 4. veneet ----------
 const Repa = A.VENEET.repa, Turva = A.VENEET.turva;
 ok(N.vene === 'repa' && PY.vene === 'turva', 'alueiden veneet: Näsijärvi Repa ja Pyhäjärvi Turva');
-ok(Repa.malliValmis === true && Turva.malliValmis === false, 'kytkin malliValmis: Repa valmis, Turva ei vielä');
+ok(Repa.malliValmis === true && Turva.malliValmis === true, 'kytkin malliValmis: Repa ja Turva ovat valmiit (Turva liitetty 2.1.2027)');
 ok(A.vene('nasijarvi') === Repa && A.alueenVene('pyhajarvi') === Turva, 'alueenVene palauttaa alueelle määritellyn veneen');
-ok(A.vene('pyhajarvi') === Repa && A.VARAVENE === 'repa', 'Pyhäjärvellä käytössä oleva vene on Repa, kunnes Turvan malli on valmis');
-Turva.malliValmis = true; ok(A.vene('pyhajarvi') === Turva && A.vene('nasijarvi') === Repa, 'kun kytkin käännetään, Pyhäjärven vene on Turva ja Näsijärven edelleen Repa'); Turva.malliValmis = false;
+ok(A.vene('pyhajarvi') === Turva && A.vene('nasijarvi') === Repa && A.VARAVENE === 'repa', 'Pyhäjärvellä käytössä oleva vene on Turva ja Näsijärvellä Repa');
+ok(A.veneenOsa('liike', 'pyhajarvi') === Turva.liike && A.veneenOsa('liike', 'nasijarvi') === null && A.veneenOsa('malli') === null, 'veneenOsa palauttaa käytössä olevan veneen osan: Turvalla osat, Repalla null (moduulien oletukset)');
+Turva.malliValmis = false; ok(A.vene('pyhajarvi') === Repa && A.veneenOsa('liike', 'pyhajarvi') === null && A.vene('nasijarvi') === Repa, 'jos kytkin käännetään pois, Pyhäjärvellä ajetaan varaveneellä Repa eikä Turvan osia käytetä'); Turva.malliValmis = true;
 ok(Turva.pituus === 7.95 && Turva.leveys === 2.85 && Turva.syvays === 0.45 && Turva.korkeusVedesta === 3.46 && Turva.korkeusMastoAlhaalla === 1.75 && Turva.uppouma === 3.3, 'Turvan mitat yleisjärjestelypiirustuksesta');
 const aj = Turva.ajo;
 ok(aj.huippunopeusKn === 32 && aj.matkanopeusKn === 28 && aj.uppoumanopeusAlleKn === 6 && aj.liukuunNousuKn[0] === 10 && aj.liukuunNousuKn[1] === 20 && aj.kiihtyvyys.nopeuteenKn === 31 && aj.kiihtyvyys.sekuntia === 26.5 &&
   aj.crashStopM[0] === 12 && aj.crashStopM[1] === 15 && aj.kaantosadeLiukuM === 15 && aj.tyhjakayntiKn === 2.3 && aj.koeajopainoKg === 3016 && aj.taysiKuormaKg === 3400 && aj.vesisuihkuja === 1 && aj.keulaKaantyyRatinSuuntaan === true,
-  'Turvan ajo-ominaisuuksien lähtöarvot ovat taulukossa (ei vielä käytössä)');
+  'Turvan ajo-ominaisuuksien mitatut luvut ovat taulukossa (liikemalli on sovitettu niihin, testi turva_test.js)');
 // Repan luvut ovat samat kuin muualla koodissa
 const Liike = require(js('liike.js')), Runko = require(js('runko.js'));
 const wl = Number(/waterlineZ:\s*([\d.]+)/.exec(fs.readFileSync(js('nakyma.js'), 'utf8'))[1]);
@@ -107,6 +108,13 @@ const Sillat = require(js('sillat.js'));
   console.log(A.ALUEET[t[0]].nimi + ', ' + t[1].nimi + ' (' + t[1].korkeusVedesta + ' m): taulukon rivejä ' + rivit.length + ', liian matalia ' + (nimet.length ? nimet.join('; ') : 'ei yhtään'));
   if (t[0] === 'pyhajarvi') ok(matalat.length === 0, 'Pyhäjärven taulukon sillat (pienin ' + Math.min.apply(null, rivit.map((r) => r.alikulku)) + ' m) eivät pysäytä venettä ' + t[1].nimi);
 });
+// Alueen omat alikulkukorkeudet (sillat.omat): Vuolteen silta on oletettu yläraja, ja varauma on kirjattu asetuksen kommenttiin
+const omat = PY.sillat.omat, alueSrc = fs.readFileSync(js('alue.js'), 'utf8');
+ok(omat.length === 1 && omat[0].nimi === 'Vuolteen silta' && omat[0].lon === 23.76504 && omat[0].lat === 61.49542 && omat[0].alikulku === 3.0 && N.sillat.omat.length === 0, 'Pyhäjärven omat alikulkukorkeudet: Vuolteen silta 3,0 m (61,49542 N, 23,76504 E), Näsijärvellä ei omia rivejä');
+ok(omat[0].alikulku < Turva.korkeusVedesta && omat[0].alikulku >= PY.sillat.arvioAlaraja && A.alueKohdassa(omat[0].lon, omat[0].lat) === 'pyhajarvi' && !Sillat.lista.some((r) => /Vuolteen/.test(r.nimi)),
+  'Vuolteen silta pysäyttää 3,46 m korkean Turvan (3,0 m), on Pyhäjärven alueella eikä ole Väyläviraston taulukossa');
+ok(/Vuolteen silta[^\n]*\n[^\n]*OLETETTU YLÄRAJA/.test(alueSrc.replace(/\r/g, '')) || (/OLETETTU YLÄRAJA/.test(alueSrc) && /2\.1\.2027, että 3,46 m korkea vene/.test(alueSrc) && /tilaajan on vielä vahvistettava/.test(alueSrc)),
+  'asetuksen kommentti kertoo, että 3,0 m on oletettu yläraja tilaajan ilmoituksesta 2.1.2027 ja että kolmannen sillan henkilöllisyys on vahvistamatta');
 const suvanto = Sillat.lista.filter((r) => /Laukon silta|Ratinan silta/.test(r.nimi) && r.lahde === 'rekisteri').map((r) => r.nimi + ' ' + r.alikulku).sort().join(', ');
 ok(suvanto === 'Laukon silta 6, Ratinan silta 7', 'Ratinan suvannon sillat taulukossa: ' + suvanto + ' m');
 ok(Sillat.lista.filter((r) => /Murole/.test(r.nimi)).every((r) => r.avattava === true), 'Muroleen kääntösilta on merkitty avattavaksi, eikä sen 1 m:n korkeutta käytetä');
@@ -116,7 +124,17 @@ ok(Sillat.lista.filter((r) => !r.avattava && A.alueKohdassa(r.lon, r.lat) === 'n
 const P0 = globalThis.Paikka;
 const ln = A.lahto(P0, 'nasijarvi'), lp = A.lahto(P0, 'pyhajarvi'), llp = P0.enToLonLat(lp.e, lp.n);
 ok(ln.e === 327184 && ln.n === 6823553 && ln.suunta === 350 && ln.nimi === 'Mustalahti', 'lahto(nasijarvi) palauttaa Mustalahden täsmälleen');
-ok(Number.isInteger(lp.e) && Number.isInteger(lp.n) && near(llp.lon, 23.7626, 2e-5) && near(llp.lat, 61.4955, 1e-5) && lp.suunta === 210, 'lahto(pyhajarvi) muuntaa asteet TM35FIN-metreiksi (E ' + lp.e + ', N ' + lp.n + ')');
+ok(Number.isInteger(lp.e) && Number.isInteger(lp.n) && near(llp.lon, 23.764682, 2e-5) && near(llp.lat, 61.494183, 1e-5) && lp.suunta === 262 && lp.nimi === 'Ratinan suvanto', 'lahto(pyhajarvi) muuntaa asteet TM35FIN-metreiksi (E ' + lp.e + ', N ' + lp.n + ')');
+// Lähtösuunta osoittaa avovettä pitkin Laukon sillan kulkuaukkoon (taulukon merkin ja keskipisteen väliin), ei laituriin eikä muihin siltoihin
+(function () {
+  const suunta = (lon, lat) => { const q = P0.lonlatToEN(lon, lat); return { s: ((Math.atan2(q.e - lp.e, q.n - lp.n) * 180 / Math.PI) + 360) % 360, d: Math.hypot(q.e - lp.e, q.n - lp.n) }; };
+  const ero = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+  const lau = Sillat.lista.filter((r) => r.nimi === 'Laukon silta').map((r) => suunta(r.lon, r.lat)), vu = suunta(omat[0].lon, omat[0].lat), ra = suunta(23.758094, 61.491196), laituri = suunta(23.7626, 61.4955);
+  const lo = Math.min(lau[0].s, lau[1].s), hi = Math.max(lau[0].s, lau[1].s);
+  console.log('lähtö: Laukon sillan pisteet ruutusuunnissa ' + lau.map((q) => q.s.toFixed(1) + '° (' + q.d.toFixed(0) + ' m)').join(' ja ') + ', Vuolteen silta ' + vu.s.toFixed(0) + '° (' + vu.d.toFixed(0) + ' m), Ratinan silta ' + ra.s.toFixed(0) + '° (' + ra.d.toFixed(0) + ' m), Laukontorin laituri ' + laituri.s.toFixed(0) + '° (' + laituri.d.toFixed(0) + ' m)');
+  ok(lp.suunta >= lo && lp.suunta <= hi && lau.every((q) => q.d > 200), 'lähtösuunta ' + lp.suunta + '° on Laukon sillan taulukon pisteiden välissä (kulkuaukko), ja sillalle on yli 200 m');
+  ok(ero(lp.suunta, vu.s) > 60 && ero(lp.suunta, laituri.s) > 45 && vu.d > 100 && near(laituri.d, 190, 15), 'lähtösuunta ei osoita Vuolteen siltaan eikä Laukontorin laituriin, joka on noin 190 m luoteessa (' + laituri.d.toFixed(0) + ' m)');
+})();
 ok(A.alueKohdassa(llp.lon, llp.lat) === 'pyhajarvi', 'Pyhäjärven lähtöpaikka on Pyhäjärven alueella');
 const Hj = require(js('harjoitus.js'));
 const h1 = P0.enToLonLat(Hj.EXERCISES.h1.route[0].e, Hj.EXERCISES.h1.route[0].n);
@@ -140,8 +158,8 @@ ok(M.Ai.DEFAULT_URL === PY.aineistoUrl && M.Ai.getBase() === PY.aineistoUrl && M
 ok(M.G3.SETTINGS.waterN2000M === 77.2 && near(M.G3.camera({ lat: 61.49, lon: 23.76, hdgTrue: 0, lookDeg: 0, vfovDeg: 45 }).eye.altitude, 77.2 + M.G3.SETTINGS.eyeStandM, 1e-9), 'Pyhäjärvi: Google 3D -kameran korkeus lasketaan 77,2 m:n vedenpinnasta');
 ok(M.Tu.LAKE_Z === 77.2, 'Pyhäjärvi: tutkan vedenpinta 77,2');
 ok(M.S3.SETTINGS.minClear === PY.sillat.arvioAlaraja && M.To.useEstimates() === true, 'Pyhäjärvi: siltojen arvion alaraja ' + M.S3.SETTINGS.minClear + ' m ja arvioitu kansi on este');
-ok(M.To.boatHeight() === Repa.korkeusVedesta, 'Pyhäjärvi: alikulkusääntö käyttää Repan korkeutta (' + M.To.boatHeight() + ' m), koska Turvan malli ei ole valmis');
-Turva.malliValmis = true; ok(M.To.boatHeight() === 3.46, 'Pyhäjärvi, kytkin käännettynä: alikulkusääntö käyttää Turvan korkeutta masto ylhäällä (3,46 m), ei kaadetun maston lukua 1,75 m'); Turva.malliValmis = false;
+ok(M.To.boatHeight() === 3.46, 'Pyhäjärvi: alikulkusääntö käyttää Turvan korkeutta masto ylhäällä (3,46 m), ei kaadetun maston lukua 1,75 m');
+Turva.malliValmis = false; ok(M.To.boatHeight() === Repa.korkeusVedesta, 'Pyhäjärvi, kytkin pois: alikulkusääntö käyttää varaveneen Repa korkeutta (' + M.To.boatHeight() + ' m)'); Turva.malliValmis = true;
 M = lataa('nasijarvi');
 ok(M.Pk.LAKE_Z === 95.5 && M.Ai.DEFAULT_URL === N.aineistoUrl && M.Ai.FILES.vec === 'nasijarvi.pmtiles' && M.G3.SETTINGS.waterN2000M === 95.5 && M.Tu.LAKE_Z === 95.5 && M.S3.SETTINGS.minClear === 4 && M.To.useEstimates() === false,
   'Näsijärvi: vedenpinta 95,5, paketti juuressa, nasijarvi.pmtiles, siltojen alaraja 4 m eikä arvioitu kansi ole este (kuten ennen)');

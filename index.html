@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  Simulaattori – Pv417 Repa Näsijärvellä ja Pyhäjärvellä, navigointi päivällä ja yöllä
+  Simulaattori – Pv417 Repa Näsijärvellä ja Pv135 Turva Pyhäjärvellä, navigointi päivällä ja yöllä
   Copyright 2026 Jussi Vaahtikari
   Lisenssi: PolyForm Noncommercial 1.0.0
   https://polyformproject.org/licenses/noncommercial/1.0.0
@@ -753,7 +753,7 @@ input[type=date]{margin-top:8px;min-height:48px;font-size:18px;padding:6px 10px;
     <button type="button" class="big" id="mPort">Satamat (Google 3D): omat veneet</button>
     <button type="button" class="big" id="mHelp">Näppäimet</button>
     <button type="button" class="big" id="mClose">Sulje</button>
-    <div id="helpText" class="hint" hidden>Nuolet vasen ja oikea: suunta 5° (Shift 10°), peruutuksessa perä vasen ja perä oikea. Ylös ja alas: nopeus 2 kn (alle nollan peruutus 2 ja 4 kn). L: loiva, peruutuksessa Suoraan. Välilyönti: crash stop. Q ja E: katse sivulle (pitkä painallus kääntää, lyhyt palauttaa eteen). Hiiren veto tai yhden sormen veto 3D-näkymässä kääntää katsetta, reunanapit kääntävät 60° ja napautus palauttaa eteen. Valonheittimet (hämärässä ja yöllä): katolla on oma valo navigoijan (vasen) ja ruorimiehen (oikea) yläpuolella. Yksin ajaessa napit Navi ja Ruori sytyttävät kumman tahansa, miehistötilassa kumpikin ohjaa omaansa ja näkee toisen valon. N: jetit vapaalle tai kytketyksi (kytkettynä nopeudella 0 ruorimies pitää aluksen paikallaan ja keulan suunnassa, vapaalla tuuli ja aallokko kuljettavat alusta, nopeus- tai suuntakäsky kytkee jetit). H: valittu valo päälle tai pois (Shift+H toinen valo), J ja K kääntävät sitä 10° (Shift 30°), suunta myös säätimellä. Keila osuessaan viitan, poijun tai kummelin heijastimeen saa sen välähtämään selkeällä säällä kauempaa kuin valo valaisee rantaa. B tai Kiikari-nappi: 7x50-kiikari (kuvakulma 7°, veto kääntää katsetta ja nostaa tai laskee sitä, napautus keskelle tai B poistaa kiikarin ja palauttaa entisen katseen). Tab: näkymän vaihto. Plotteri: veto siirtää karttaa (seuranta katkeaa) ja Keskitä-nappi tai C palauttaa aluksen paikalleen. Plus loitontaa ja miinus lähentää kuten SARNavissa (alue suuremmaksi tai pienemmäksi, 0,1 ... 12 mpk), samoin hiiren rulla ja kahden sormen nipistys. Vedetty kartta jää paikalleen, kunnes painat Keskitä-nappia tai C:tä. M: harppi (napautukset lisäävät pisteitä, Del poistaa edellisen, Esc lopettaa). Kun EBL/VRM eli suuntima on päällä, suuntimaviiva seuraa hiirtä, ja napautus tai klikkaus lukitsee EBL:n ja VRM:n napautettuun pisteeseen (Esc vapauttaa), pilkku ja piste säätävät EBL:ää (Shift 10°) ja hakasulut VRM:ää. V vaihtaa vektorin ajan. R: plotteri, tutka ja molemmat. P: tauko. 1, 2, 5 ja 0: aikakerroin 1×, 2×, 5×, 10×. Tutka: napautus tai veto asettaa EBL:n ja VRM:n, hiiren rulla ja hakasulut säätävät VRM:ää, O vaihtaa offsetin. S tai SEA-nappi: merivälkkeen vaimennus (pois, 1, 2, 3, AUTO): aallokossa veden välke peittää lähialueen, ja SEA vaimentaa lähikaikuja. Liian suuri SEA hävittää myös lähellä olevat poijut ja veneet.</div>
+    <div id="helpText" class="hint" hidden>Nuolet vasen ja oikea: suunta 5° (Shift 10°), peruutuksessa perä vasen ja perä oikea. Ylös ja alas: nopeus 2 kn (alle nollan peruutus 2 ja 4 kn). L: loiva, peruutuksessa Suoraan. Välilyönti: crash stop. Q ja E: katse sivulle (pitkä painallus kääntää, lyhyt palauttaa eteen). Hiiren veto tai yhden sormen veto 3D-näkymässä kääntää katsetta, reunanapit kääntävät 60° ja napautus palauttaa eteen. Valonheittimet (hämärässä ja yöllä): <span id="helpSpot">katolla on oma valo navigoijan (vasen) ja ruorimiehen (oikea) yläpuolella</span>. Yksin ajaessa napit Navi ja Ruori sytyttävät kumman tahansa, miehistötilassa kumpikin ohjaa omaansa ja näkee toisen valon. <span id="helpFree">N: jetit vapaalle tai kytketyksi (kytkettynä nopeudella 0 ruorimies pitää aluksen paikallaan ja keulan suunnassa, vapaalla tuuli ja aallokko kuljettavat alusta, nopeus- tai suuntakäsky kytkee jetit).</span> H: valittu valo päälle tai pois (Shift+H toinen valo), J ja K kääntävät sitä 10° (Shift 30°), suunta myös säätimellä. Keila osuessaan viitan, poijun tai kummelin heijastimeen saa sen välähtämään selkeällä säällä kauempaa kuin valo valaisee rantaa. B tai Kiikari-nappi: 7x50-kiikari (kuvakulma 7°, veto kääntää katsetta ja nostaa tai laskee sitä, napautus keskelle tai B poistaa kiikarin ja palauttaa entisen katseen). Tab: näkymän vaihto. Plotteri: veto siirtää karttaa (seuranta katkeaa) ja Keskitä-nappi tai C palauttaa aluksen paikalleen. Plus loitontaa ja miinus lähentää kuten SARNavissa (alue suuremmaksi tai pienemmäksi, 0,1 ... 12 mpk), samoin hiiren rulla ja kahden sormen nipistys. Vedetty kartta jää paikalleen, kunnes painat Keskitä-nappia tai C:tä. M: harppi (napautukset lisäävät pisteitä, Del poistaa edellisen, Esc lopettaa). Kun EBL/VRM eli suuntima on päällä, suuntimaviiva seuraa hiirtä, ja napautus tai klikkaus lukitsee EBL:n ja VRM:n napautettuun pisteeseen (Esc vapauttaa), pilkku ja piste säätävät EBL:ää (Shift 10°) ja hakasulut VRM:ää. V vaihtaa vektorin ajan. R: plotteri, tutka ja molemmat. P: tauko. 1, 2, 5 ja 0: aikakerroin 1×, 2×, 5×, 10×. Tutka: napautus tai veto asettaa EBL:n ja VRM:n, hiiren rulla ja hakasulut säätävät VRM:ää, O vaihtaa offsetin. S tai SEA-nappi: merivälkkeen vaimennus (pois, 1, 2, 3, AUTO): aallokossa veden välke peittää lähialueen, ja SEA vaimentaa lähikaikuja. Liian suuri SEA hävittää myös lähellä olevat poijut ja veneet.</div>
   </div>
 </div>
 
@@ -5117,7 +5117,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
  * sivun latautuessa. Eri alueiden paketit ovat eri osoitteissa, joten selaimen välimuistikaan ei sekoita niitä.
  *
  * Kaikki alueesta riippuva on tässä tiedostossa. Muut moduulit lukevat arvot funktiolla Alue.nyt(), eikä niissä ole alueen vakioita.
- * Veneen luvut, joita muu kuin piirto tarvitsee, ovat taulukossa VENEET, ja käytössä oleva vene luetaan funktiolla Alue.vene().
+ * Veneet ovat taulukossa VENEET, ja käytössä oleva vene luetaan funktiolla Alue.vene(). Veneestä riippuvat simulaattorin osat (3D-malli ja silmäpisteet,
+ * törmäysrunko, pohjakosketus, liikemalli, aallokon vaste, vanavesi ja roiske, valonheittimet, tutka-antenni ja tekstit) luetaan veneen riviltä
+ * funktiolla Alue.veneenOsa(nimi), ks. taulukon selitys.
  * Moduuli toimii selaimessa (window.Alue) ja Nodessa (module.exports), jossa alue on oletus, kunnes testi vaihtaa sen funktiolla aseta. */
 (function (root) {
   'use strict';
@@ -5133,9 +5135,26 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
    *   korkeusMastoAlhaalla  pienin alikulkukorkeus masto kaadettuna. Vain tiedoksi: simulaattorissa mastoa ei kaadeta, eikä Turvan mastoa ja targakaarta
    *                         kaadeta Ratinan suvannon siltojen alla oikeastikaan, joten alikulkusääntö käyttää aina kenttää korkeusVedesta.
    *   uppouma               uppouma täydessä kuormassa
-   *   ajo                   ajo-ominaisuuksien lähtöarvot myöhempää liikemallia varten (null = veneen liikemalli on jo liike.js:ssä). Ei vielä käytössä.
+   *   ajo                   ajo-ominaisuuksien mitatut tavoitearvot, joihin veneen liikemalli (osa liike) on sovitettu (null = Repa, jonka liikemalli
+   *                         lukuineen on tiedostossa liike.js). Testi testit/turva_test.js ajaa mallin ja vertaa tuloksia näihin.
    *   malliValmis           true, kun veneen 3D-malli, silmäpiste, törmäysrunko ja liikemalli ovat simulaattorissa. Kun arvo on false,
    *                         alueella ajetaan varaveneellä (VARAVENE), ja kaikki veneen lukuja käyttävä koodi saa varaveneen luvut funktiosta vene().
+   *
+   * Simulaattorin osat (2.1.2027). Jokainen veneestä riippuva moduuli lukee oman osansa käytössä olevan veneen riviltä (veneenOsa). Jos osaa ei ole
+   * (null), moduuli käyttää omia oletuksiaan, jotka ovat Pv417 Repan arvot. Repan rivillä osia ei siis ole: Repan luvut ovat moduuleissa täsmälleen
+   * kuten ennen, ja moduulit toimivat Repan arvoilla myös ilman tätä tiedostoa (yksittäiset testisivut). Uuden veneen rivillä on kaikki osat.
+   *   malli    nakyma.js: GLB-tiedosto (hakemistossa mallit/), ohjaamo (false = avovene, ei ohjaamon sisätilan käsittelyä), mallin nimettyjen osien
+   *            nimet (osat), joista silmäpisteet, valonheittimet, tutka-antenni ja korkein kohta mitataan latauksen jälkeen (venemalli.js), silmän
+   *            korkeus kannesta seisten ja istuintyynystä istuen sekä varalla olevat arvot (vara), joita käytetään, kunnes malli on ladattu tai
+   *            jos nimettyä osaa ei löydy. Koordinaatit: x = metriä peräpeilistä keulaan, y = oikealle (SB), z = ylös köliviivasta.
+   *   runko    kääntöpiste (pivotX) ja vesiviiva köliviivasta (vesiviivaZ), törmäysrungon ääriviiva (kansiviiva [[x, puolileveys], ...] perästä keulaan,
+   *            keulaX = keulan kärki, pera = peräkannen kulmat peräpeilin takana), pohjakosketuksen tarkistuspiste keulassa (pohjaPuolipituus, metriä
+   *            kääntöpisteestä) sekä vesiviivan muoto vanavettä ja roisketta varten (vesiviiva: pera ja keula kääntöpisteestä, puolileveys,
+   *            suoran osan loppu, keulan muodon eksponentti, vanaveden leveys ja roiskeen lähtöalue)
+   *   liike    liike.js: veneen parametrisarja, joka korvaa Liike.SETTINGS-olion arvot (kaikki veneen fysikaaliset luvut)
+   *   aallot   aallot.js: rungon vaste aallokossa (HULL-olion arvot)
+   *   tutka    tutka.js: antennin korkeus vedenpinnasta (antenniM)
+   *   tekstit  sim.js ja harjoitus.js: veneestä riippuvat sanamuodot (vesisuihkujen määrä, istuimet, valonheittimien paikka)
    *
    * Repan luvut ovat samat kuin muualla koodissa, ja testi testit/alue_test.js vertaa ne lähteisiinsä:
    *   pituus 13,5 m ja leveys 4,5 m: törmäysrunko (tormays.js, 13,52 m x 4,41 m uimatasoineen) ja runkomalli (runko.js, DATA.beam)
@@ -5146,14 +5165,30 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
    *   uppouma 15,5 t: Liike.SETTINGS.massKg
    * Turvan mitat ovat rakentajan yleisjärjestelypiirustuksesta (HTECH A25 SAR).
    * Turvan ajo-ominaisuudet (kenttä ajo) ovat projektin asiakirjasta Opetusohjelma/turva/AJO-OMINAISUUDET_turva.md (merikoeajo 9.6.2011 ja käyttäjän
-   * käsikirja). Ne ovat lähtöarvoja myöhempää liikemallin vaihetta varten, eikä mikään koodi vielä lue niitä. Varauma: luvut koskevat alkuperäistä
-   * 217 kW:n konetta. Veneessä on nyt tehokkaampi kone, joten luvut korvataan tilaajan omilla havainnoilla, kun ne ovat tiedossa. */
+   * käsikirja). Liikemallin parametrit (osa liike) on sovitettu niihin. Varauma: luvut koskevat alkuperäistä 217 kW:n konetta. Veneessä on nyt
+   * tehokkaampi kone, joten luvut ja sovitus korvataan tilaajan omilla havainnoilla, kun ne ovat tiedossa.
+   *
+   * Turvan osien lähteet:
+   *   malli ja runko: mitattu tiedostosta mallit/Pv135_Turva.glb (vaiheen 2a malli) työkalulla lahdekoodi/tyokalut/turva_mitat.js. Mallin mitat:
+   *     pituus 7,98 m (peräkannen takareunasta x -0,67 keulan kärkeen x 7,31), leveys ponttonin yli 2,72 m, köli y 0, kansi 0,68 m, ponttonin alareuna
+   *     0,50 m, mastovalon yläpää 3,92 m ja VHF-antennin kärki 4,14 m köliviivasta. Vesiviiva 0,45 m köliviivasta on suunnittelusyväys (piirustus), ja
+   *     sillä mastovalon yläpää on 3,47 m vedestä (taulukon 3,46 m). Vene on tasakölillä (trimmiä ei tunneta). Kääntöpiste 3,0 m peräpeilistä on valinta
+   *     (noin 40 % rungon pituudesta, kuten Repalla). Jos malli vaihtuu, testi testit/turva_test.js vertaa näitä lukuja uuteen tiedostoon.
+   *   Istuimet mallissa: kaksi satulaistuinta rinnakkain konsolin takana ja kolmas niiden takana keskellä. Ohjauspyörä on konsolin vasemmalla puolella,
+   *     joten ruorimies on vasemmalla etuistuimella ja navigoija oikealla (Furuno NavNet -näytön edessä). Kouluttaja katsoo navigoijan paikalta kuten
+   *     Repalla. Silmän korkeus seisten on 1,64 m kannesta (satulaistuimen yli hajareisin seisova 1,76 m pitkä henkilö) ja istuen 0,74 m istuintyynyn
+   *     yläpinnasta. Oletus on seisten, koska istuen silmä (2,11 m) jää tuulilasin yläreunan kädensijan (2,09 m) tasalle ja keula peittyy.
+   *   liike: sovitettu kentän ajo lukuihin, ks. osan kommentit ja testi testit/turva_test.js
+   *   aallot, tuulipinta-alat ja veden sivuvastus: arvioita veneen mitoista, mittauksia ei ole
+   *   tutka: antennin (radomin) keskikohta 3,01 m köliviivasta eli 2,56 m vedestä (mitattu mallista) */
   var VARAVENE = 'repa';
   var VENEET = {
     repa: {
       id: 'repa', nimi: 'Pv417 Repa', tyyppi: 'Mobimar 14 Guardian',
       pituus: 13.5, leveys: 4.5, syvays: 1.1, korkeusVedesta: 5.24, korkeusMastoAlhaalla: 3.5, uppouma: 15.5,
       ajo: null,           // Repan liikemalli ja sen luvut ovat tiedostossa liike.js (Liike.SETTINGS)
+      // Simulaattorin osat: null = moduulin omat oletukset, jotka ovat Repan arvot (nakyma.js, tormays.js, pohja.js, liike.js, aallot.js, valot3d.js, tutka.js, sim.js)
+      malli: null, runko: null, liike: null, aallot: null, tutka: null, tekstit: null,
       malliValmis: true
     },
     turva: {
@@ -5171,7 +5206,79 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         vesisuihkuja: 1, vesisuihku: 'Alamarin-Jet 288',
         keulaKaantyyRatinSuuntaan: true               // keula kääntyy aina ratin suuntaan kulkusuunnasta riippumatta (myös peruutettaessa)
       },
-      malliValmis: false   // KYTKIN: vaihda arvoksi true vasta, kun Turvan malli ja liikemalli on liitetty. Siihen asti Pyhäjärvellä ajetaan Repalla.
+      malli: {
+        tiedosto: 'Pv135_Turva.glb',
+        ohjaamo: false,
+        osat: { kansi: 'kansi', istuin: 'satulaistuin', tyyny: 'istuintyyny', ruori: 'ohjauspyörä', heitin: 'hakuvalo', tutka: 'tutka-antenni', masto: 'mastovalo' },
+        silmaSeistenM: 1.64, silmaIstuenM: 0.74,
+        vara: {                                       // mitattu vaiheen 2a mallista: käytössä, kunnes malli on ladattu tai jos nimettyä osaa ei löydy
+          silma: { helm: { x: 3.55, y: -0.39 }, nav: { x: 3.55, y: 0.39 }, seisten: 2.32, istuen: 2.11 },
+          heittimet: { helm: { x: 4.12, y: -0.40, z: 2.89 }, nav: { x: 4.12, y: 0.40, z: 2.89 } },
+          tutkaZ: 3.01, mastoZ: 3.92, huippuZ: 4.14
+        }
+      },
+      runko: {
+        pivotX: 3.0, vesiviivaZ: 0.45,
+        // ponttonin ulkoreuna ylhäältä katsoen (mallin viipaleet 0,25 m:n välein), perästä keulaan
+        kansiviiva: [[-0.27, 1.31], [-0.2, 1.355], [0.5, 1.36], [2.0, 1.35], [4.0, 1.342], [4.75, 1.334], [5.0, 1.314], [5.25, 1.277], [5.5, 1.225], [5.75, 1.157], [6.0, 1.071],
+          [6.25, 0.962], [6.5, 0.834], [6.75, 0.683], [7.0, 0.505], [7.2, 0.343], [7.3, 0.241]],
+        keulaX: 7.31,
+        pera: [[-0.30, 1.05], [-0.67, 0.35]],        // peräkansi (peräsiipi) peräpeilin takana
+        pohjaPuolipituus: 3.9,                        // keulan tarkistuspiste 3,9 m kääntöpisteen edessä (keulan kärki on 4,31 m, vesiviivan keulapää 3,65 m)
+        // vesiviivan muoto (y = 0,45 m): puolileveys 1,18 m peräpeilistä x 4,5:een, kapenee keulaan x 6,65. Etäisyydet kääntöpisteestä.
+        vesiviiva: { pera: -3.0, keula: 3.65, puolileveys: 1.18, suoraLoppu: 1.5, eksponentti: 0.35, vanaLeveys: 1.3, roiskeAlku: 1.6, roiskePituus: 1.9 }
+      },
+      // Liikemalli (liike.js). Sovitus kentän ajo lukuihin, massa 3 300 kg (noin 3,3 t):
+      //  - työntö ja vastus: vivun asento on työnnön osuus, ja merikoeajon kierroslukutaulukosta työntö on suhteessa kierrosluvun neliöön. Vastuskäyrä
+      //    kulkee taulukon vakaiden pisteiden kautta (10,3 kn vivulla 0,50 ja 20,6 kn vivulla 0,65) ja niiden välissä on liukukynnys: huippu 12 kn:ssa
+      //    (vipu 0,715) ja liu'un alku 20 kn:ssa (vipu 0,645). Välillä 12-20 kn tarvittava vipu pienenee nopeuden kasvaessa, joten sama vivun asento pitää
+      //    veneen joko kynnyksen alla tai liu'ussa. Huippunopeus 32 kn täydellä vivulla (rTopN = tMaxN x 0,65), matkanopeus 28 kn vivulla 0,84.
+      //  - tMaxN 8 860 N: kiihdytys 0 -> 31 kn kestää 26,5 s täydellä vivulla. Työntö pienenee nopeuden mukana 35 % huippunopeuteen (arvio vesisuihkulle).
+      //  - tyhjäkäynti: vipu 0,0236 = (650 / 4 230 rpm)², jolla nopeus asettuu 2,3 kn:iin
+      //  - crash stop: peruutustyöntö ja vastuskäyrä pysäyttäisivät 28 kn:sta noin 26 m:ssä, joten lisävastus crashDragNsPerM 1 600 N / (m/s) kuvaa kauhan
+      //    kääntämää suihkua ja liu'ulta putoavaa runkoa: pysähtymismatka 13,5 m (tavoite 12-15 m), suurin hidastuvuus alussa noin 1,0 g
+      //  - kääntösäde täydellä ruorilla: 15 m liu'un alussa (20 kn), suurempi suuremmalla nopeudella (sivuttaiskiihtyvyys noin 0,7 g), hitaassa ajossa 10 m (arvio)
+      //  - yksi vesisuihku: keula kääntyy ratin suuntaan myös peruutettaessa (reverseSteerSign 1), eikä sivuttaisvoimaa paikallaan pitoon ole (holdMaxFyN 0),
+      //    joten sivutuulessa vene ajelehtii sivulle, vaikka ruorimies pitää keulan suunnan ja paikan pituussuunnassa
+      //  - peruutusnopeuden raja 4 kn kuten Repalla (asiakirjassa ei ole muuta)
+      //  - pienen nopeuden lisävastusta (rLowN) ei ole, koska tyhjäkäyntinopeus ja kierroslukutaulukko sopivat neliölliseen vastukseen. Kevyt vene liukuisi
+      //    vivulla 0 minuutteja, joten nopeuskäskyllä 0 ruorimies jarruttaa peruutuskauhalla (stopLeverPerKn)
+      //  - arvioita ilman mittausta: paikallaan kääntyminen, peruutuksen kääntyminen, kallistus, trimmikäyrä, tuulipinta-alat, veden sivuvastus ja ohjauksen viiveet
+      liike: {
+        massKg: 3300,
+        tMaxN: 8860, thrustSpeedLoss: 0.35, thrustRefKn: 32,
+        rHumpN: 5500, humpKn: 12, rPlaneN: 4465, planeKn: 20, rTopN: 5759, topKn: 32, planeExp: 1.6, rLowN: 0,
+        reverseDragFactor: 2.5, crashLever: -1, crashEndMs: 0.15, crashDragNsPerM: 1600,
+        orderMaxKn: 32, reverseMaxKn: 4, reverseSteerSign: 1, reverseTurnFactor: 0.6, reverseTurnBlendKn: 0.5,
+        rudderMaxDeg: 30, rudderNormalDeg: 12, rudderGentleDeg: 6, sternTurnDeg: 12,
+        radiusPoints: [[0, 10], [6, 10], [20, 15], [32, 39]], radiusLowKn: 6, radiusLowM: 10, radiusHighKn: 32, radiusHighM: 39,
+        turnStaticDegPerSec: 8, draftM: 0.45, rudderLagSec: 0.3, yawLagSec: 0.5,
+        heelMaxDeg: 14, heelRefAccel: 5.0, heelLagSec: 0.5,
+        trimPoints: [[0, 0], [6, 0.5], [10, 3.0], [12, 5.5], [15, 6.0], [20, 4.5], [24, 3.5], [28, 3.0], [32, 2.8]], trimLagSec: 0.8,
+        windSideAreaM2: 10, windFrontAreaM2: 4.6, windCy: 1.0, windCx: 0.2,
+        latDragCd: 1.0, latAreaM2: 2.1, latLiftNs2: 250, latMassFactor: 1.3, windYawRadPerN: 1.4e-4, windYawFadeKn: 5,
+        holdLockMs: 0.03, holdLockMovingMs: 0.15, holdLeverKp: 0.012, holdLeverKd: 0.10, holdLeverMax: 0.2, holdFyKp: 0, holdFyKd: 0, holdFyKi: 30, holdMaxFyN: 0,
+        humpHuntLoKn: 12.5, humpHuntHiKn: 19.5,
+        idleLever: 0.0236,
+        stopLeverPerKn: 0.05, stopLeverMax: 0.3       // nopeuskäsky 0: ruorimies jarruttaa peruutuskauhalla (käsikirja: hitaassa ajossa nopeutta säädetään kauhalla), aikavakio noin 4 s
+      },
+      // Rungon vaste aallokossa (aallot.js): märkä pituus ja leveys vesiviivasta, ominaistaajuudet rungon pituuden mukaan (arvio, lyhyt vene vastaa nopeammin)
+      aallot: {
+        L: 6.65, B: 2.36, wetSlow: 6.0, wetPlane: 2.6, planeAft: -1.7,
+        heaveW: [4.6, 7.0], heaveZ: [0.34, 0.6], pitchW: [4.1, 6.5], pitchZ: [0.32, 0.45], rollW: [3.3, 4.2], rollZ: [0.30, 0.40],
+        rollGain: [0.8, 0.3], airPitch: -0.8, surge: [0.55, 0.15], addRes: [1.0, 2.5], yaw: [0.45, 0.08],
+        planeKn: [12, 20], humpKn: [9, 20], humpPeakKn: [12, 15], massKg: 3300
+      },
+      tutka: { antenniM: 2.56 },
+      tekstit: {
+        suihkut: 'Jetti',                             // "Jetti vapaalla", "Jetti vapaalle", "Jetti kytketty"
+        vapaaOhje: 'Jetti vapaalle tai kytketyksi (näppäin N). Kytkettynä ruorimies pitää keulan suunnan ja aluksen paikan pituussuunnassa, mutta yksi vesisuihku ei estä sivuttaista ajelehtimista tuulessa. Vapaalla alus ajelehtii.',
+        istuinNav: 'oikea satulaistuin', istuinHelm: 'vasen satulaistuin, ohjauspyörä',
+        puoliNav: 'oikea', puoliHelm: 'vasen',
+        heittimet: 'targakaaressa on oma valo ruorimiehen (vasen) ja navigoijan (oikea) puolella',
+        peitto: 'rungon, konsolin tai targakaaren'
+      },
+      malliValmis: true    // KYTKIN: Turvan malli, silmäpisteet, törmäysrunko ja liikemalli on liitetty 2.1.2027. Arvolla false Pyhäjärvellä ajetaan Repalla.
     }
   };
 
@@ -5221,14 +5328,21 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       aineistoUrl: PAKETTI + 'pyhajarvi/', vektoritiedosto: 'pyhajarvi.pmtiles',
       vedenpinta: 77.2,    // arvio: Lempäälän kanavan alavertaustasot ovat NN+76,60 ... 77,15 (Väylävirasto). Tarkistetaan paketin korkeusmallista.
       vene: 'turva',
-      lahto: { nimi: 'Laukontori', mista: 'Laukontorilta', lon: 23.7626, lat: 61.4955, suunta: 210 },   // Ratinan suvanto, keula kohti Laukonsillan aukkoa
+      // Lähtö avovedessä Ratinan suvannon itäosassa (2.1.2027, aineistopaketin alueanalyysi): syvyysalue 6-10 m, 47 m rannasta, noin 190 m Laukontorin
+      // laiturista kaakkoon. Laukontorin ponttonien edusta on matalikon reunalla, joten aiempi lähtöpaikka laiturin vieressä hylättiin. Keula osoittaa
+      // avovettä pitkin Laukon sillan kulkuaukkoon (vesiliikennemerkin ja sillan keskipisteen väliin, 228 m, ruutusuunta 262° eli tosisuunta 259°), ei laituriin
+      // eikä pilariin. Suunta on laskettu siltojen taulukosta (sillat.js), ei rantaviivasta.
+      lahto: { nimi: 'Ratinan suvanto', mista: 'Ratinan suvannosta', lon: 23.764682, lat: 61.494183, suunta: 262 },
       harjoitus: false,
       saa: { lat: 61.47, lon: 23.70 },
       kalibrointi: false,
       // Pyhäjärvellä jokainen silta on este sitä korkeammalle veneelle. Ratinan suvannon kolmesta sillasta Laukon silta (6 m) ja Ratinan silta (7 m) ovat
-      // taulukossa. Kolmannen sillan korkeutta ei ole avoimessa aineistossa, joten se on arvio (päiden maanpinnan korkeus, vähintään 2 m): tilaajan mukaan
-      // 3,46 m korkea Turva ei mahdu sen ali. Kun sillan todellinen korkeus tiedetään, se lisätään listaan omat. Arviot näkee ajossa funktiolla __sim.sillat().
-      sillat: { arvioEste: true, arvioAlaraja: 2, omat: [] },
+      // taulukossa (sillat.js). Muiden siltojen korkeus on arvio (päiden maanpinnan korkeus, vähintään 2 m), ja arviot näkee ajossa funktiolla __sim.sillat().
+      // Vuolteen silta (suvannon pohjoispäässä Tammerkosken suulla): alikulkukorkeus 3,0 m on OLETETTU YLÄRAJA, ei mitattu arvo. Se perustuu tilaajan
+      // ilmoitukseen 2.1.2027, että 3,46 m korkea vene (Turva, masto ylhäällä) ei mahdu suvannon kolmannen sillan ali. Sillan todellista alikulkukorkeutta
+      // ei ole avoimessa aineistossa (Väyläviraston taitorakennerekisteri ja vesiliikennemerkit), ja tilaajan on vielä vahvistettava, että kolmas silta
+      // on juuri Vuolteen silta. Kun todellinen korkeus tiedetään, luku korvataan.
+      sillat: { arvioEste: true, arvioAlaraja: 2, omat: [{ nimi: 'Vuolteen silta', lon: 23.76504, lat: 61.49542, alikulku: 3.0 }] },
       rajaus: { lonMin: 23.44, lonMax: 23.95, latMin: 61.25 }
     }
   };
@@ -5292,6 +5406,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function alueenVene(id) { return VENEET[ALUEET[id || nykyinen].vene]; }
   // Käytössä oleva vene: alueen vene, jos sen malli on valmis, muuten varavene (Repa). Kaikki veneen lukuja tarvitseva koodi kysyy veneen tästä.
   function vene(id) { var v = alueenVene(id); return v && v.malliValmis ? v : VENEET[VARAVENE]; }
+  // Käytössä olevan veneen osa (malli, runko, liike, aallot, tutka, tekstit) tai null, jolloin moduuli käyttää omia oletuksiaan (Repan arvot)
+  function veneenOsa(nimi, id) { var v = vene(id); return v && v[nimi] ? v[nimi] : null; }
 
   // Vapaan ajon lähtöpaikka TM35FIN-metreinä ja keulan ruutusuunta. Paikka = Paikka-moduuli (tarvitaan vain, kun lähtö on annettu asteina).
   function lahto(Paikka, id) {
@@ -5306,7 +5422,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   var api = {
     ALUEET: ALUEET, VENEET: VENEET, VARAVENE: VARAVENE, OLETUS: OLETUS, AVAIN: AVAIN, VEDENJAKAJA: VEDENJAKAJA,
     nyt: nyt, aseta: aseta, valittu: valittu, kelpaa: kelpaa, osoite: osoite, tallenna: tallenna, vaihda: vaihda,
-    vene: vene, alueenVene: alueenVene, lahto: lahto, alueKohdassa: alueKohdassa, kuuluu: kuuluu, jakoLat: jakoLat, lista: lista
+    vene: vene, alueenVene: alueenVene, veneenOsa: veneenOsa, lahto: lahto, alueKohdassa: alueKohdassa, kuuluu: kuuluu, jakoLat: jakoLat, lista: lista
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Alue = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -5457,6 +5573,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
  * suihkut eivät työnnä eivätkä ohjaa, joten tuuli ja aallokko kuljettavat ja kääntävät alusta vapaasti. Mikä tahansa nopeus- tai suuntakäsky
  * kytkee jetit. Tyynellä pysähtyneen aluksen paikka ei muutu, joten paikallaan pito ei muuta tyynen ajon tuloksia.
  *
+ * Veneet (2.1.2027): SETTINGS-olion arvot ovat Pv417 Repan. Toisen veneen oma parametrisarja on veneiden taulukossa (alue.js, VENEET[vene].liike),
+ * ja se korvaa Repan arvot, kun vene on käytössä (Alue.vene(), Pyhäjärvellä Pv135 Turva). Sarjassa on veneen kaikki fysikaaliset luvut, joten toisen
+ * veneen liike ei riipu Repan arvoista. Ruorimiehen toimintaa ja käskyjen askelia kuvaavat luvut ovat yhteiset, ellei sarja muuta niitä.
+ * Yhden vesisuihkun veneen erot ovat asetuksia: reverseSteerSign (keula kääntyy ratin suuntaan myös peruutettaessa), holdMaxFyN 0 (ei sivuttaisvoimaa
+ * paikallaan pitoon), crashDragNsPerM (crash stopin lisävastus), radiusPoints (kääntösäde taulukkona), orderMaxKn (suurin nopeuskäsky) ja
+ * stopLeverPerKn (ruorimies pysäyttää kevyen veneen peruutuskauhalla, kun nopeuskäsky on 0).
+ * Ilman aluemoduulia (yksittäinen testisivu) ja Näsijärvellä malli on täsmälleen sama kuin ennen veneiden taulukkoa.
+ *
  * Moduuli toimii selaimessa (window.Liike) ja Nodessa (module.exports). */
 (function (root) {
   'use strict';
@@ -5520,8 +5644,28 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     windYawFadeKn: 5,                         // kääntövaikutus vaimenee nopeuden mukana: 1 / (1 + (kn / 5)²)
     // paikallaan pito (jetit kytketty, nopeuskäsky 0): lukitus, kun nopeus alle holdLockMs, pitkittäin vipu (PD), sivuttain suihkujen voima (PID)
     holdLockMs: 0.03, holdLockMovingMs: 0.15, holdLeverKp: 0.012, holdLeverKd: 0.10, holdLeverMax: 0.2,
-    holdFyKp: 450, holdFyKd: 3500, holdFyKi: 30, holdMaxFyN: 4500
+    holdFyKp: 450, holdFyKd: 3500, holdFyKi: 30, holdMaxFyN: 4500,
+    // veneestä riippuvat mallin osat (2.1.2027). Nämä oletukset ovat Repan, ja niillä malli laskee täsmälleen kuten ennen.
+    orderMaxKn: 35,            // suurin nopeuskäsky (kn)
+    reverseSteerSign: -1,      // perä edellä liikuttaessa sama ruorin asento kääntää keulaa toiseen suuntaan (-1) tai samaan suuntaan kuin eteenpäin ajossa (+1)
+    crashDragNsPerM: 0,        // crash stopin lisävastus N / (m/s): peruutuskauhan kääntämä suihku ja liu'ulta putoava runko (0 = vain peruutustyöntö ja vastuskäyrä)
+    radiusPoints: null,        // kääntösäde täydellä ruorilla taulukkona [[kn, m], ...] (null = kahden pisteen suora radiusLow... ja radiusHigh...)
+    idleLever: 0,              // vivun asento, joka vastaa tyhjäkäyntiä kauha täysin edessä (0 = ei määritelty). Vain tiedoksi ja testeille, ruorimies ei käytä sitä.
+    stopLeverPerKn: 0, stopLeverMax: 0   // nopeuskäsky 0: ruorimies jarruttaa peruutuskauhalla, vipu = -stopLeverPerKn x nopeus (kn), enintään stopLeverMax (0 = vipu nollaan ja alus liukuu pysähdyksiin, Repa)
   };
+  var REPA = {}; (function () { for (var k in SETTINGS) REPA[k] = SETTINGS[k]; })();   // Repan arvot talteen: useBoat(null) palauttaa ne
+  // Veneen oma parametrisarja (alue.js, VENEET[vene].liike) korvaa oletukset. Ensin palautetaan Repan arvot, joten sarjojen vaihto ei jätä edellisen veneen lukuja voimaan.
+  function useBoat(set) {
+    var k;
+    for (k in SETTINGS) if (!(k in REPA)) delete SETTINGS[k];
+    for (k in REPA) SETTINGS[k] = REPA[k];
+    if (set) for (k in set) SETTINGS[k] = set[k];
+    return SETTINGS;
+  }
+  (function () {
+    var AL = root.Alue || (typeof require !== 'undefined' ? require('./alue.js') : null), v = AL && AL.vene ? AL.vene() : null;
+    if (v && v.liike) useBoat(v.liike);
+  })();
 
   function lerp(a, b, t) { return a + (b - a) * t; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -5552,7 +5696,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
   // Kääntösäde m nopeudella v (m/s): lineaarinen kahden pisteen välillä, alle alarajan vakio
   function turnRadius(v) {
-    var kn = Math.abs(v) / KN, S = SETTINGS;
+    var kn = Math.abs(v) / KN, S = SETTINGS, p = S.radiusPoints;
+    if (p) {   // taulukko [[kn, m], ...]: lineaarinen pisteiden välillä, päiden ulkopuolella vakio
+      if (kn <= p[0][0]) return p[0][1];
+      for (var i = 1; i < p.length; i++) if (kn <= p[i][0]) return lerp(p[i - 1][1], p[i][1], (kn - p[i - 1][0]) / (p[i][0] - p[i - 1][0]));
+      return p[p.length - 1][1];
+    }
     var r = S.radiusLowM + (kn - S.radiusLowKn) / (S.radiusHighKn - S.radiusLowKn) * (S.radiusHighM - S.radiusLowM);
     return Math.max(S.radiusLowM, r);
   }
@@ -5665,13 +5814,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     logCmd(s, 'gentle', s.gentleNext ? 1 : 0);
   }
   function orderSpeed(s, kn) {
-    kn = clamp(Math.round(kn), -SETTINGS.reverseMaxKn, 35);
+    kn = clamp(Math.round(kn), -SETTINGS.reverseMaxKn, SETTINGS.orderMaxKn);
     if (kn >= 0 && s.sternTurn) orderStraight(s);      // perän käsky päättyy, kun peruutus päättyy: ruorimies pitää senhetkisen suunnan
     s.orderSpeedKn = kn; logCmd(s, 'speed', kn); queue(s, 'speed', kn, false);
   }
   // Nopeuskäskyn askel (2 kn) toimii myös nollan alapuolella: 0 -> -2 -> -4 (ei alle -4) ja takaisin -2 -> 0 -> 2
   function stepSpeedOrder(s, dir) {
-    orderSpeed(s, clamp(s.orderSpeedKn + dir * SETTINGS.speedStepKn, -SETTINGS.reverseMaxKn, 35));
+    orderSpeed(s, clamp(s.orderSpeedKn + dir * SETTINGS.speedStepKn, -SETTINGS.reverseMaxKn, SETTINGS.orderMaxKn));
   }
   function orderReverse(s, kn) { orderSpeed(s, -Math.abs(kn)); }
   // Perän käsky peruutuksessa: dir 'vasen' (perä vasemmalle, keula oikealle, tosisuunta kasvaa) tai 'oikea'. Sama käsky uudestaan ei kirjaudu uudelleen.
@@ -5712,7 +5861,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   // Ruorimiehen suunnansäätö: ruorikulma -1..1
   // Ohjausmerkki: kun alus liikkuu perä edellä, sama ruorin asento kääntää alusta toisin päin kuin eteenpäin ajossa (vesisuihkun ohjausvoima ja virtaus kääntyvät).
   // Ruorimies kertoo säätimen tuloksen tällä merkillä, joten ruorin asennon seuraus keulasuuntaan on aina sama kuin käsketty (liike ja säädin käyttävät samaa funktiota).
-  function steerSign(s) { return s.v < -0.01 ? -1 : 1; }
+  // Yhden vesisuihkun veneessä (Turva) keula kääntyy aina ratin suuntaan kulkusuunnasta riippumatta (reverseSteerSign +1), jolloin merkki on aina 1.
+  function steerSign(s) { return s.v < -0.01 ? SETTINGS.reverseSteerSign : 1; }
   function helmRudder(s) {
     var S = SETTINGS, sg = steerSign(s);
     if (s.hmStern) {                                  // pidetty perän käsky: perä vasemmalle = keula oikealle = tosisuunta kasvaa
@@ -5738,7 +5888,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (!zone) s.hmHunt = false; else if (!s.hmHunt && Math.abs(vt - s.v / KN) < 1) s.hmHunt = true;   // hakeminen alkaa vasta, kun nopeus on ensin saavutettu (ei alun ylitystä)
     var hunt = zone && s.hmHunt;
     s.speedSense += (s.v / KN - s.speedSense) * (1 - Math.exp(-dt / (hunt ? S.humpSenseLagSec : S.speedSenseLagSec)));
-    if (vt === 0) { s.leverTrim = 0; return 0; }
+    if (vt === 0) {   // pysäytys: vipu nollaan. Kevyt vene, jonka vastus pienellä nopeudella on vähäinen, pysäytetään peruutuskauhalla (stopLeverPerKn), muuten se liukuisi minuutteja.
+      s.leverTrim = 0;
+      return S.stopLeverPerKn > 0 ? clamp(-S.stopLeverPerKn * s.v / KN, -S.stopLeverMax, S.stopLeverMax) : 0;
+    }
     var err = vt - s.speedSense;
     // liukukynnysalueella vene hakee tarkoituksella (koulutuksessa tärkeä: nopeutta ei voi pitää liukukynnyksellä)
     if (hunt) { s.leverTrim = clamp(s.leverTrim + S.leverKiPerKnSec * err * dt, -1, 1); return clamp(s.leverTrim + S.humpKpPerKn * err, -1, 1); }
@@ -5790,6 +5943,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     s.lever = lv;
     var windOn = s.windSpeed > 0 || s.vs !== 0 || s.holdFy !== 0, wf = windOn ? windForces(s) : null;
     var a = (thrust(lv, s.v) - resistance(s.v) + (wf ? wf.fx : 0) + (s.waveFx || 0)) / S.massKg, v0 = s.v;   // waveFx: aallokon lisävastus ja rinteen työntö (aallot.js)
+    if (s.crashActive && S.crashDragNsPerM > 0 && s.v > 0) a -= S.crashDragNsPerM * s.v / S.massKg;   // crash stopin lisävastus (vain veneillä, joille se on annettu)
     s.v += a * dt;
     if (wf) {   // sorto: sivuvoima vastaan veden sivuvastus ja nostovoima
       var dl = 0.5 * S.waterRho * S.latDragCd * S.latAreaM2 * s.vs * Math.abs(s.vs) + S.latLiftNs2 * Math.abs(s.v) * s.vs;
@@ -5860,7 +6014,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function sog(s) { return Math.hypot(s.v, s.vs || 0); }
 
   var api = {
-    KN: KN, SETTINGS: SETTINGS, create: create, stepOnce: stepOnce, advance: advance, stepFrame: stepFrame,
+    KN: KN, SETTINGS: SETTINGS, REPA: REPA, useBoat: useBoat, create: create, stepOnce: stepOnce, advance: advance, stepFrame: stepFrame,
     orderHeading: orderHeading, setFree: setFree, isFree: isFree, stepHeadingOrder: stepHeadingOrder, toggleGentle: toggleGentle, orderSpeed: orderSpeed,
     stepSpeedOrder: stepSpeedOrder, orderReverse: orderReverse, orderStern: orderStern, stepSternOrder: stepSternOrder, orderStraight: orderStraight, crashStop: crashStop, halt: halt, trueHdg: trueHdg, wrap180: wrap180,
     steerSign: steerSign, cogTrue: cogTrue, cogGrid: cogGrid, sog: sog, windForces: windForces, apparentWind: apparentWind, setWind: setWind, sternText: sternText, orderHeadingText: orderHeadingText,
@@ -6168,13 +6322,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   var DEFAULT_URL = ALUE ? ALUE.aineistoUrl : 'https://jvaahtikari.github.io/reittikartta-aineisto/';
   var VEKTORI = ALUE ? ALUE.vektoritiedosto : 'nasijarvi.pmtiles';
   var LAKE_Z = ALUE ? ALUE.vedenpinta : 95.5;   // järven pinta, m N2000 (sama kuin simulaattorissa, Paikka.LAKE_Z)
+  var VENE_TUTKA = root.Alue && root.Alue.veneenOsa ? root.Alue.veneenOsa('tutka') : null;   // käytössä olevan veneen tutkan luvut (null = Repa, alla olevat oletukset)
   var ALUEET = [0.125, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 6];   // mpk
   var JALJET = [0, 15, 30, 60, 180];         // jäljen kesto, s (0 = pois)
   var OFFSET_K = 1.7, OFFSET_OSUUS = 0.7;    // offset (siirretty keskipiste): oma alus 70 % säteestä keskipisteen alapuolella, eteenpäin näkyy 1,7 × alue
 
   // Kaikumallin vakiot (perustelut docs/TUTKA.md:ssä)
   var M = {
-    antenniM: 5.4,           // antennin korkeus vedenpinnasta, m (runkomallissa antenni z 5,45–5,55 m)
+    antenniM: VENE_TUTKA && VENE_TUTKA.antenniM > 0 ? VENE_TUTKA.antenniM : 5.4,   // antennin korkeus vedenpinnasta, m. Oletus Repa (runkomallissa antenni z 5,45–5,55 m), muu vene veneiden taulukosta (alue.js, osa tutka)
     kerroinK: 4 / 3,         // vakiotaittuman kerroin: tehollinen maapallon säde 4/3 R
     maaR: 6371000,
     pulssiM: 12,             // pulssin pituus metreinä (lyhyin pulssi 0,08 µs)
@@ -13201,9 +13356,13 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
   var COVER = {
     forest: '#2f4a2a', open: '#8fa65a', kallio: '#86877b', pelto: '#c7b56a', niitty: '#aab665', puisto: '#6f9a52', puutarha: '#86a463',
     taajama: '#838c74', urheilu_virkistys: '#78a352', autoliikenne: '#6e6e6c', suo: '#6f7a4c', soistuma: '#6f7a4c', varastoalue: '#8a8c7e',
-    hautausmaa: '#648c4f', lentokentta: '#a2a87a', hietikko: '#d3c595', maatuva_vesialue: '#587a62', jarvi: '#27536f', virtavesi: '#27536f'
+    hautausmaa: '#648c4f', lentokentta: '#a2a87a', hietikko: '#d3c595', maatuva_vesialue: '#587a62', jarvi: '#27536f', virtavesi: '#27536f',
+    // Pyhäjärven paketin luokka virtavesi_padon_takana (2.1.2027): Tammerkoski alimman padon yläpuolella. Se EI ole kulkukelpoista vettä, joten luokka ei ole
+    // missään vesiluokkien listassa (vesimaski, tutka, sillat, veneet, plotteri), ja tässä sen väri on tumma harmaanvihreä maan väri (sininen kanava enintään
+    // punainen + 10, ks. landRasters), jolloin alue on maata korkeusmallin korkeudella eikä metsän värinen. Sininen väri muuttuisi rantahiekaksi (finishCover).
+    virtavesi_padon_takana: '#465a50'
   };
-  var CLS_NOISE = { forest: 0.2, open: 0.22, kallio: 0.3, pelto: 0.16, niitty: 0.2, puisto: 0.2, puutarha: 0.2, taajama: 0.14, urheilu_virkistys: 0.1, autoliikenne: 0.1, suo: 0.28, soistuma: 0.28, varastoalue: 0.12, hautausmaa: 0.14, lentokentta: 0.12, hietikko: 0.1, maatuva_vesialue: 0.1 };
+  var CLS_NOISE = { forest: 0.2, open: 0.22, kallio: 0.3, pelto: 0.16, niitty: 0.2, puisto: 0.2, puutarha: 0.2, taajama: 0.14, urheilu_virkistys: 0.1, autoliikenne: 0.1, suo: 0.28, soistuma: 0.28, varastoalue: 0.12, hautausmaa: 0.14, lentokentta: 0.12, hietikko: 0.1, maatuva_vesialue: 0.1, virtavesi_padon_takana: 0.08 };
   var CLS_BY_RGB = null;
   function hexRgb(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
   function clsTable() {
@@ -14972,6 +15131,170 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
 
 </script>
 <script>
+/* Simulaattori – veneen GLB-mallin mittaus nimetyistä osista (2.1.2027).
+ *
+ * Veneen 3D-malli (mallit/*.glb) vaihtuu uusiin versioihin, joten simulaattori ei luota verkkojen määrään eikä solmujen järjestykseen. Silmäpisteet,
+ * valonheittimien paikat, tutka-antennin korkeus ja korkein kohta mitataan mallin nimetyistä osista latauksen jälkeen. Osien nimet ja ihmisen mitat
+ * (silmän korkeus kannesta seisten ja istuintyynystä istuen) ovat veneiden taulukossa (alue.js, VENEET[vene].malli), samoin varalla olevat arvot,
+ * joita käytetään, kunnes malli on ladattu tai jos nimettyä osaa ei löydy.
+ *
+ * Mallin koordinaatit (glTF): x keulaan peräpeilistä, y ylös köliviivasta, z oikealle (SB), metriä. Tulos on simulaattorin venekoordinaateissa
+ * (nakyma.js): x keulaan peräpeilistä, y oikealle (SB), z ylös köliviivasta.
+ *
+ * Osa = { nimi, ryhmat: [{ nimi, id }, ...] (esivanhemmat juuresta alkaen), min: [x, y, z], max: [x, y, z] } mallin koordinaateissa.
+ *  - osatGlb(tavut): osat suoraan GLB-tiedostosta (Node: testit ja työkalut, ei three.js:ää). Rajauslaatikko lasketaan verkon POSITION-attribuutin
+ *    min- ja max-arvoista solmujen muunnoksilla.
+ *  - osatThree(THREE, ryhma): osat ladatusta three.js-ryhmästä (selain). Nimi on glTF-solmun alkuperäinen nimi (userData.name), koska GLTFLoader
+ *    muuttaa nimet yksilöllisiksi (satulaistuin, satulaistuin_1 ...).
+ *  - mittaa(osat, malli): { istuimet, helm, nav, seisten, istuen, heittimet, tutkaZ, mastoZ, huippuZ, kansiZ, ruori, pituus, leveys, x0, x1, puuttuu }
+ *
+ * Istuimet: ryhmät, joiden nimi on malli.osat.istuin. Istuimen paikka on sen istuintyynyn (malli.osat.tyyny) keskikohta ja yläpinta. Ruorimiehen istuin
+ * on eturivin istuin, joka on lähinnä ohjauspyörää (malli.osat.ruori) sivusuunnassa, ja navigoijan istuin on eturivin toinen istuin. Eturivi = istuimet,
+ * jotka ovat enintään 0,3 m etummaisen istuimen takana. Jos eturivissä on vain yksi istuin, navigoija on seuraavalla istuimella sen takana.
+ *
+ * Moduuli toimii selaimessa (window.Venemalli) ja Nodessa (module.exports). */
+(function (root) {
+  'use strict';
+
+  // ---------- GLB-tiedosto ----------
+  function solmuMatriisi(n) {
+    if (n.matrix) return n.matrix.slice();
+    var t = n.translation || [0, 0, 0], r = n.rotation || [0, 0, 0, 1], s = n.scale || [1, 1, 1], x = r[0], y = r[1], z = r[2], w = r[3];
+    return [(1 - 2 * (y * y + z * z)) * s[0], (2 * (x * y + z * w)) * s[0], (2 * (x * z - y * w)) * s[0], 0,
+      (2 * (x * y - z * w)) * s[1], (1 - 2 * (x * x + z * z)) * s[1], (2 * (y * z + x * w)) * s[1], 0,
+      (2 * (x * z + y * w)) * s[2], (2 * (y * z - x * w)) * s[2], (1 - 2 * (x * x + y * y)) * s[2], 0, t[0], t[1], t[2], 1];
+  }
+  function kerro(a, b) {
+    var o = new Array(16), c, r, k, s;
+    for (c = 0; c < 4; c++) for (r = 0; r < 4; r++) { s = 0; for (k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; }
+    return o;
+  }
+  // GLB:n JSON-osa. tavut: Buffer, ArrayBuffer tai Uint8Array.
+  function glbJson(tavut) {
+    var u8 = tavut instanceof Uint8Array ? tavut : new Uint8Array(tavut), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    if (dv.getUint32(0, true) !== 0x46546C67) throw new Error('Tiedosto ei ole GLB');
+    var len = dv.getUint32(12, true), txt = '';
+    if (typeof TextDecoder !== 'undefined') txt = new TextDecoder('utf-8').decode(u8.subarray(20, 20 + len));
+    else txt = Buffer.from(u8.buffer, u8.byteOffset + 20, len).toString('utf8');
+    return JSON.parse(txt);
+  }
+  function osatGlb(tavut) {
+    var J = glbJson(tavut), out = [], kolmiot = 0;
+    function kulje(i, pm, ryhmat) {
+      var n = J.nodes[i], m = kerro(pm, solmuMatriisi(n));
+      if (n.mesh != null) {
+        var mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+        J.meshes[n.mesh].primitives.forEach(function (p) {
+          var a = J.accessors[p.attributes.POSITION]; if (!a || !a.min || !a.max) return;
+          kolmiot += (p.indices != null ? J.accessors[p.indices].count : a.count) / 3;
+          for (var k = 0; k < 8; k++) {
+            var x = k & 1 ? a.max[0] : a.min[0], y = k & 2 ? a.max[1] : a.min[1], z = k & 4 ? a.max[2] : a.min[2];
+            var w = [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
+            for (var q = 0; q < 3; q++) { if (w[q] < mn[q]) mn[q] = w[q]; if (w[q] > mx[q]) mx[q] = w[q]; }
+          }
+        });
+        if (mx[0] >= mn[0]) out.push({ nimi: n.name || '', ryhmat: ryhmat, min: mn, max: mx });
+      }
+      var r2 = ryhmat.concat([{ nimi: n.name || '', id: i }]);
+      (n.children || []).forEach(function (c) { kulje(c, m, r2); });
+    }
+    var I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    (J.scenes[J.scene || 0].nodes || []).forEach(function (r) { kulje(r, I, []); });
+    out.tiedot = { solmuja: J.nodes.length, verkkoja: J.meshes.length, materiaaleja: (J.materials || []).length, tekstuureja: (J.textures || []).length, kolmioita: Math.round(kolmiot) };
+    return out;
+  }
+
+  // ---------- three.js-ryhmä ----------
+  function osatThree(THREE, ryhma) {
+    var out = [], v = new THREE.Vector3();
+    ryhma.updateMatrixWorld(true);
+    function nimi(o) { return (o.userData && o.userData.name) || o.name || ''; }
+    ryhma.traverse(function (o) {
+      if (!o.isMesh || !o.geometry) return;
+      var g = o.geometry; if (!g.boundingBox) g.computeBoundingBox();
+      var b = g.boundingBox; if (!b || !(b.max.x >= b.min.x)) return;
+      var mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+      for (var k = 0; k < 8; k++) {
+        v.set(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).applyMatrix4(o.matrixWorld);
+        if (v.x < mn[0]) mn[0] = v.x; if (v.y < mn[1]) mn[1] = v.y; if (v.z < mn[2]) mn[2] = v.z;
+        if (v.x > mx[0]) mx[0] = v.x; if (v.y > mx[1]) mx[1] = v.y; if (v.z > mx[2]) mx[2] = v.z;
+      }
+      var ryhmat = [];
+      for (var p = o.parent; p; p = p.parent) { ryhmat.unshift({ nimi: nimi(p), id: p.id }); if (p === ryhma) break; }
+      out.push({ nimi: nimi(o), ryhmat: ryhmat, min: mn, max: mx });
+    });
+    return out;
+  }
+
+  // ---------- mittaus ----------
+  function yhdista(lista) {
+    if (!lista.length) return null;
+    var mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+    lista.forEach(function (o) { for (var q = 0; q < 3; q++) { if (o.min[q] < mn[q]) mn[q] = o.min[q]; if (o.max[q] > mx[q]) mx[q] = o.max[q]; } });
+    return { min: mn, max: mx, cx: (mn[0] + mx[0]) / 2, cy: (mn[1] + mx[1]) / 2, cz: (mn[2] + mx[2]) / 2 };
+  }
+  function alkaa(nimi, alku) { return !!alku && String(nimi).toLowerCase().indexOf(String(alku).toLowerCase()) === 0; }
+  function sama(nimi, n) { return !!n && String(nimi).toLowerCase() === String(n).toLowerCase(); }
+  function py(x) { return Math.round(x * 1000) / 1000; }
+
+  function mittaa(osat, malli) {
+    malli = malli || {};
+    var N = malli.osat || {}, vara = malli.vara || {}, puuttuu = [], R = {};
+    var kaikki = yhdista(osat);
+    if (kaikki) { R.x0 = py(kaikki.min[0]); R.x1 = py(kaikki.max[0]); R.pituus = py(kaikki.max[0] - kaikki.min[0]); R.leveys = py(kaikki.max[2] - kaikki.min[2]); R.huippuZ = py(kaikki.max[1]); R.pohjaZ = py(kaikki.min[1]); }
+    else puuttuu.push('malli');
+    // kansi
+    var kansi = yhdista(osat.filter(function (o) { return sama(o.nimi, N.kansi); }));
+    if (kansi) R.kansiZ = py(kansi.min[1]); else puuttuu.push('kansi');
+    // ohjauspyörä
+    var ruori = yhdista(osat.filter(function (o) { return alkaa(o.nimi, N.ruori); }));
+    if (ruori) R.ruori = { x: py(ruori.cx), y: py(ruori.cz), z: py(ruori.cy) }; else puuttuu.push('ruori');
+    // istuimet: ryhmät nimeltä N.istuin, paikka istuintyynystä (tai koko istuimesta, jos tyynyä ei ole nimetty)
+    var ryh = {}, jarj = [];
+    osat.forEach(function (o) {
+      for (var i = o.ryhmat.length - 1; i >= 0; i--) if (sama(o.ryhmat[i].nimi, N.istuin)) { var id = o.ryhmat[i].id; if (!ryh[id]) { ryh[id] = []; jarj.push(id); } ryh[id].push(o); break; }
+    });
+    var istuimet = jarj.map(function (id) {
+      var ty = yhdista(ryh[id].filter(function (o) { return sama(o.nimi, N.tyyny); })), b = ty || yhdista(ryh[id]);
+      return { x: py(b.cx), y: py(b.cz), ylapinta: py(ty ? ty.max[1] : b.max[1]), tyyny: !!ty };
+    }).sort(function (a, b) { return b.x - a.x || a.y - b.y; });
+    R.istuimet = istuimet;
+    var helm = null, nav = null;
+    if (istuimet.length) {
+      var etu = istuimet.filter(function (s) { return s.x >= istuimet[0].x - 0.3; }), ry = ruori ? ruori.cz : (vara.silma && vara.silma.helm ? vara.silma.helm.y : etu[0].y);
+      helm = etu.slice().sort(function (a, b) { return Math.abs(a.y - ry) - Math.abs(b.y - ry); })[0];
+      var muut = etu.filter(function (s) { return s !== helm; });
+      if (muut.length) nav = muut.sort(function (a, b) { return Math.abs(b.y - helm.y) - Math.abs(a.y - helm.y); })[0];
+      else { var takana = istuimet.filter(function (s) { return s !== helm; }); nav = takana.length ? takana[0] : helm; }
+    } else puuttuu.push('istuimet');
+    var sS = malli.silmaSeistenM, sI = malli.silmaIstuenM, vs = vara.silma || {};
+    if (helm && nav) {
+      R.helm = { x: helm.x, y: helm.y }; R.nav = { x: nav.x, y: nav.y };
+      R.istuen = sI != null ? py(Math.max(helm.ylapinta, nav.ylapinta) + sI) : vs.istuen;
+    } else { R.helm = vs.helm || null; R.nav = vs.nav || null; R.istuen = vs.istuen; }
+    R.seisten = kansi && sS != null ? py(kansi.min[1] + sS) : vs.seisten;
+    // valonheittimet: ruorimiehen valo on hänen puolellaan
+    var hv = osat.filter(function (o) { return alkaa(o.nimi, N.heitin); }).map(function (o) { return { x: py((o.min[0] + o.max[0]) / 2), y: py((o.min[2] + o.max[2]) / 2), z: py((o.min[1] + o.max[1]) / 2) }; });
+    if (hv.length && R.helm && R.nav) {
+      var lahin = function (y) { return hv.slice().sort(function (a, b) { return Math.abs(a.y - y) - Math.abs(b.y - y); })[0]; };
+      R.heittimet = { helm: lahin(R.helm.y), nav: lahin(R.nav.y) };
+    } else { R.heittimet = vara.heittimet || null; if (!hv.length) puuttuu.push('heittimet'); }
+    // tutka-antenni ja masto
+    var tutka = yhdista(osat.filter(function (o) { return alkaa(o.nimi, N.tutka); }));
+    if (tutka) R.tutkaZ = py(tutka.cy); else { R.tutkaZ = vara.tutkaZ; puuttuu.push('tutka'); }
+    var masto = yhdista(osat.filter(function (o) { return alkaa(o.nimi, N.masto); }));
+    if (masto) R.mastoZ = py(masto.max[1]); else { R.mastoZ = vara.mastoZ; puuttuu.push('masto'); }
+    if (R.huippuZ == null) R.huippuZ = vara.huippuZ;
+    R.puuttuu = puuttuu;
+    return R;
+  }
+
+  var api = { osatGlb: osatGlb, osatThree: osatThree, mittaa: mittaa, glbJson: glbJson };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Venemalli = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
 /* Simulaattori – kuljettajan näkymä (three.js).
  *
  * Maailmakoordinaatit: three.js (x, y, z) = (E, ylös, -N) metreinä origon suhteen (Paikka.enToWorld), järven pinta on y = 0.
@@ -14981,11 +15304,20 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
  *
  * Vaihe 3n, kerrostila (setOverlay): Google 3D on näkymän alin kerros ja tämä kangas on sen päällä läpinäkyvällä taustalla. Silloin taivas, maastoväri, puusto, laiturit, sillat ja maamerkit
  * eivät piirry (Google näyttää ne), vesi piirretään vain vesipolygoneista (vesimaski3d.js) ja maastoverkko ja rakennukset piirretään vain syvyyspuskuriin (peitto) tai, jos sumukerros on päällä,
- * sumun värisenä ja etäisyydestä riippuvalla peittävyydellä. Kamera irrotetaan rungon keinunnasta ja asetetaan samaan paikkaan ja suuntaan kuin Googlen kamera. */
+ * sumun värisenä ja etäisyydestä riippuvalla peittävyydellä. Kamera irrotetaan rungon keinunnasta ja asetetaan samaan paikkaan ja suuntaan kuin Googlen kamera.
+ *
+ * Veneet (2.1.2027): tämän tiedoston oletukset (SETTINGS, runko.js, mallit/Pv417_Repa.glb, ohjaamon sisätilan käsittely, vanaveden ja roiskeen mitat) ovat
+ * Pv417 Repan. Jos käytössä olevalla veneellä on veneiden taulukossa osat malli ja runko (alue.js, Alue.veneenOsa), näkymä käyttää niitä: GLB-tiedosto,
+ * kääntöpiste ja vesiviiva, silmäpisteet, vanavesi ja roiske tulevat taulukosta, eikä Repan runkoa tai ohjaamon käsittelyä tehdä. Silmäpisteet ja
+ * valonheittimien paikat mitataan ladatusta mallista sen nimetyistä osista (venemalli.js), ja taulukon vara-arvot ovat käytössä siihen asti.
+ * Ilman aluemoduulia (testisivut) ja Näsijärvellä näkymä on täsmälleen sama kuin ennen. */
 (function (root) {
   'use strict';
   var THREE = root.THREE, P = root.Paikka;
   var RAD = Math.PI / 180;
+  // Käytössä olevan veneen osat veneiden taulukosta (null = Repa, tämän tiedoston oletukset)
+  var VM = root.Alue && root.Alue.veneenOsa ? root.Alue.veneenOsa('malli') : null, VR = VM ? root.Alue.veneenOsa('runko') : null;
+  if (VM && !VR) VM = null;   // malli ilman runkoa ei riitä: käytetään Repan oletuksia
 
   // Näkymän asetukset (kaikki muutettavissa)
   var SETTINGS = {
@@ -15017,6 +15349,24 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     // (taajuus noin 1-2 Hz, kasvaa nopeuden ja aallokon mukana) sekä pystykatseen enimmäiskulmat (kiikari pitää vaakatason vakaana, pystykatsetta voi säätää vetämällä)
     kiikariHfovDeg: 7, kiikariSuurennus: 7, kiikariTarinaDeg: 0.15, kiikariPitchMin: -8, kiikariPitchMax: 12
   };
+
+  // Veneen osat asetuksiin: kääntöpiste, vesiviiva ja silmäpisteet (vara-arvot, kunnes malli on mitattu). Oletussilmäpiste on navigoijan paikka kuten Repalla.
+  if (VM) {
+    SETTINGS.pivotX = VR.pivotX; SETTINGS.waterlineZ = VR.vesiviivaZ;
+    var vs0 = VM.vara && VM.vara.silma;
+    if (vs0) { SETTINGS.eyeX = vs0.nav.x; SETTINGS.eyeY = vs0.nav.y; SETTINGS.helmEyeY = vs0.helm.y; SETTINGS.eyeStandZ = vs0.seisten; SETTINGS.eyeSitZ = vs0.istuen; }
+  }
+  // Vesiviivan muoto veden varjostimelle (keula-aalto, sivuroiske, vanavesi) ja roiskepisaroille, etäisyydet kääntöpisteestä metreinä:
+  // keula ja pera, rungon puolileveys, suoran osan loppu, keulan muodon eksponentti, pesun leveys keulassa ja pituussuuntaiset häivytykset,
+  // vanaveden leveys ja roiskeen lähtöalue. Oletus on Repa (keula +7,25 m, peräpeili -5,0 m, tormays.js DECK).
+  var VESI = { keula: 7.25, pera: -5.0, puolileveys: 2.2, suoraLoppu: 2.75, eksponentti: 0.6, pesuLeveys: 0.8, pesuPera: 4.7, pesuKeulaA: 6.25, pesuKeulaB: 1.75, vanaLeveys: 2.4, roiskeAlku: 4.2, roiskePituus: 2.8 };
+  if (VR && VR.vesiviiva) {
+    var vv0 = VR.vesiviiva, kv = (vv0.keula - vv0.pera) / (VESI.keula - VESI.pera);   // pituuksien suhde Repan vesiviivaan: häivytysten pituudet rungon pituuden mukaan
+    VESI = { keula: vv0.keula, pera: vv0.pera, puolileveys: vv0.puolileveys, suoraLoppu: vv0.suoraLoppu, eksponentti: vv0.eksponentti, pesuLeveys: VESI.pesuLeveys * vv0.puolileveys / VESI.puolileveys,
+      pesuPera: VESI.pesuPera * kv, pesuKeulaA: VESI.pesuKeulaA * kv, pesuKeulaB: VESI.pesuKeulaB * kv, vanaLeveys: vv0.vanaLeveys, roiskeAlku: vv0.roiskeAlku, roiskePituus: vv0.roiskePituus };
+  }
+  // Luku GLSL-vakioksi (aina desimaalipiste, pyöristys 0,001)
+  function gl(x) { var t = String(Math.round(x * 1000) / 1000); return t.indexOf('.') < 0 ? t + '.0' : t; }
 
   // ---- värinhallinta (vaihe 3j) ----
   // Ulostulo on sRGB ja tonemapping ACES Filmic. Materiaalien värit (heksat) ja kärkivärit on määritelty sRGB-arvoina, joten Lambert-varjostin muuntaa ne lineaarisiksi
@@ -15220,8 +15570,8 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
         'uniform vec4 uNotch; uniform float uNotchPx;',   // Googlen logon lovi (kuvapisteinä, GL-koordinaatit, x0 y0 x1 y1; x1 <= 0 = ei lovea)
         // oma vene vedessä (30.12.2026): keula-aalto ja roiske rungon sivuilla (venekoordinaatisto) sekä vanavesi peräpeilin jäljen mukaan (maailmakoordinaatisto)
         'uniform vec4 uBoat; uniform float uBoatSpd; uniform vec4 uWake[32]; uniform int uWakeN;',
-        // rungon puolileveys (m) kääntöpisteestä eteenpäin mitatulla etäisyydellä s: keula +7,25 m, peräpeili -5,0 m (tormays.js DECK)
-        'float hullHw(float s) { return s < 2.75 ? 2.2 : 2.2 * pow(clamp((7.25 - s) / 4.5, 0.0, 1.0), 0.6); }',
+        // rungon puolileveys (m) kääntöpisteestä eteenpäin mitatulla etäisyydellä s. Mitat veneen vesiviivasta (VESI): Repalla keula +7,25 m, peräpeili -5,0 m (tormays.js DECK)
+        'float hullHw(float s) { return s < ' + gl(VESI.suoraLoppu) + ' ? ' + gl(VESI.puolileveys) + ' : ' + gl(VESI.puolileveys) + ' * pow(clamp((' + gl(VESI.keula) + ' - s) / ' + gl(VESI.keula - VESI.suoraLoppu) + ', 0.0, 1.0), ' + gl(VESI.eksponentti) + '); }',
         'varying vec3 vW; varying float vDepth;',
         // valonheittimen valaisema vesi: keilan sisällä lämmin valo, joka himmenee etäisyyden mukaan, aallot välkehtivät
         'vec3 spotVesi(vec3 sP, vec3 sD, float sI, vec3 n, vec3 v){',
@@ -15285,8 +15635,8 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
         '  if (uBoatSpd > 1.5 && dist < 260.0) {',
         '    vec2 bf = uBoat.zw, br = vec2(-bf.y, bf.x), q = p - uBoat.xy; float s = dot(q, bf), r = dot(q, br);',
         '    float spf = smoothstep(2.0, 6.5, uBoatSpd), dOut = abs(r) - hullHw(s);',
-        '    if (s > -5.2 && s < 7.6 && dOut > -0.6 && dOut < 6.5) {',
-        '      float wW = 0.8 + 0.42 * (7.25 - s), along = smoothstep(-5.2, -0.5, s) * (0.55 + 0.45 * smoothstep(1.0, 5.5, s));',
+        '    if (s > ' + gl(VESI.pera - 0.2) + ' && s < ' + gl(VESI.keula + 0.35) + ' && dOut > -0.6 && dOut < 6.5) {',
+        '      float wW = ' + gl(VESI.pesuLeveys) + ' + 0.42 * (' + gl(VESI.keula) + ' - s), along = smoothstep(' + gl(VESI.pera - 0.2) + ', ' + gl(VESI.pera - 0.2 + VESI.pesuPera) + ', s) * (0.55 + 0.45 * smoothstep(' + gl(VESI.keula - VESI.pesuKeulaA) + ', ' + gl(VESI.keula - VESI.pesuKeulaB) + ', s));',
         '      wash = spf * along * (1.0 - smoothstep(0.0, wW, dOut)) * smoothstep(-0.6, 0.0, dOut);',
         '      g += br * sign(r) * wash * 0.4;',
         '    }',
@@ -15294,7 +15644,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
         '      if (i >= uWakeN - 1) break;',
         '      vec4 wa0 = uWake[i], wa1 = uWake[i + 1]; vec2 ab = wa1.xy - wa0.xy; float L2 = max(dot(ab, ab), 0.001);',
         '      float tt = clamp(dot(p - wa0.xy, ab) / L2, 0.0, 1.0); float dp = length(p - (wa0.xy + ab * tt));',
-        '      float age = mix(wa0.z, wa1.z, tt), ww = 2.4 + 0.5 * age;',
+        '      float age = mix(wa0.z, wa1.z, tt), ww = ' + gl(VESI.vanaLeveys) + ' + 0.5 * age;',
         '      wakeF = max(wakeF, exp(-age / 7.0) * smoothstep(2.0, 6.5, mix(wa0.w, wa1.w, tt)) * (1.0 - smoothstep(ww * 0.45, ww, dp)));',
         '    }',
         '    g *= 1.0 - 0.6 * max(wakeF, wash);',
@@ -15474,8 +15824,25 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     // Runkomalli (runko.js) antaa aina rungon kuoren, kansikorkeudet ja mitat (törmäys, pohjakosketus, valot). Näkyvä vene on 30.12.2026 alkaen
     // GLB-malli (mallit/Pv417_Repa.glb, Repan vaiheen 3g malli valokuvien ja piirustusten mukaan, 43 000 kolmiota, sisätila ja avoimet ikkunat),
     // joka ladataan GLTFLoaderilla ajon alussa. Kunnes se on ladattu, tai jos lataus epäonnistuu, näkyvissä on runko.js:n yksinkertaistettu malli.
-    var runko = root.Runko.build(THREE, root.Runko.DATA, { interior: true, merge: true });
+    // Muu vene (veneiden taulukon osat malli ja runko): Repan runkoa ei rakenneta. Kunnes GLB on ladattu, tai jos lataus epäonnistuu, näkyvissä on
+    // törmäysrungon ääriviivasta pursotettu yksinkertainen runko (varavene), ja runko.boat osoittaa aina näkyvään veneeseen.
+    var runko = VM ? { boat: varavene() } : root.Runko.build(THREE, root.Runko.DATA, { interior: true, merge: true });
     var boatGroup = runko.boat;   // näkyvä vene (vaihtuu GLB-malliin latauksen jälkeen)
+    function varavene() {
+      var g = new THREE.Group(), kv = VR.kansiviiva, pr = VR.pera || [], sb = [], i; g.name = 'varavene';
+      for (i = pr.length - 1; i >= 0; i--) sb.push([pr[i][0], pr[i][1]]);
+      for (i = 0; i < kv.length; i++) sb.push([kv[i][0], kv[i][1]]);
+      sb.push([VR.keulaX, 0.02]);
+      var ring = sb.slice(); for (i = sb.length - 1; i >= 0; i--) ring.push([sb[i][0], -sb[i][1]]);   // oikea laita perästä keulaan, vasen laita keulasta perään
+      var y0 = Math.max(0.1, VR.vesiviivaZ - 0.35), y1 = VR.vesiviivaZ + 0.75, n = ring.length, pos = [], idx = [];
+      for (i = 0; i < n; i++) pos.push(ring[i][0], y0, ring[i][1], ring[i][0], y1, ring[i][1]);
+      for (i = 0; i < n; i++) { var a = 2 * i, b = 2 * ((i + 1) % n); idx.push(a, a + 1, b + 1, a, b + 1, b); }
+      var tri = THREE.ShapeUtils.triangulateShape(ring.map(function (q) { return new THREE.Vector2(q[0], q[1]); }), []);
+      tri.forEach(function (t) { idx.push(2 * t[0] + 1, 2 * t[1] + 1, 2 * t[2] + 1); });
+      var geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+      g.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x8a8f94, side: THREE.DoubleSide })));
+      return g;
+    }
     // Suorituskyky: rungon PBR-materiaalit (MeshStandardMaterial) vaihdetaan Lambert-materiaaleiksi, koska ohjelmistopiirrossa ja heikoilla puhelimilla
     // PBR-varjostin hidastaa kuvaa moninkertaisesti eikä ulkoasussa ole eroa tasaisilla pinnoilla.
     function prepareBoat(group) {
@@ -15490,8 +15857,11 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       // kankaalle piirretyt tekstuurit (rungon tekstit) ovat sRGB-arvoja
       group.traverse(function (o) { if (o.isMesh && o.material && o.material.map && o.material.map.isCanvasTexture) { o.material.map.encoding = THREE.sRGBEncoding; o.material.map.needsUpdate = true; } });
       // sisätilan täytevalo: ohjaamon punaiset pinnat saavat hieman omaa kirkkautta, koska sisätilassa ei ole erillistä valaistusta
-      group.traverse(function (o) { if (o.isMesh && o.material && o.material.color && BOAT_RED[o.material.color.getHexString()]) { o.material.emissive = o.material.color.clone().multiplyScalar(0.28); } });
-      innerBlack(group);
+      // (vain ohjaamollisella veneellä: avoveneessä ei ole sisätilaa, joten täytevaloa ja sisäpinnan mustaa kuorta ei tehdä)
+      if (!VM || VM.ohjaamo !== false) {
+        group.traverse(function (o) { if (o.isMesh && o.material && o.material.color && BOAT_RED[o.material.color.getHexString()]) { o.material.emissive = o.material.color.clone().multiplyScalar(0.28); } });
+        innerBlack(group);
+      }
       mergeBoat(group);
     }
     // Ohjaamon punainen ikkunavyöhyke on GLB-mallissa yksikerroksinen kaksipuolinen kuori, jonka takapinta näkyi ohjaamosta punaisena (30.12.2026, palaute).
@@ -15561,18 +15931,25 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       group.position.copy(bp); group.updateMatrixWorld(true);
     }
     // GLB-mallin lataus. Osoite: rakennetulla sivulla (index.html repon juuressa) mallit/, lähdesivulla simulaattori/mallit/. opts.boatModelUrl ohittaa.
-    var boatModel = { url: null, loaded: false, error: null };
+    // Muun veneen malli ladataan kiinteällä nimellä taulukosta (malli.tiedosto). Ennen verkkojen yhdistämistä mallista mitataan silmäpisteet, valonheittimet,
+    // tutka-antenni ja korkein kohta nimetyistä osista (venemalli.js), joten uusi malliversio samalla nimellä toimii ilman koodimuutoksia.
+    var boatModel = { url: null, loaded: false, error: null, mitat: null };
+    var boatCbs = [];
+    function onBoatModel(fn) { boatCbs.push(fn); if (boatModel.loaded) fn(boatModel); }
     (function loadBoatModel() {
       if (!THREE.GLTFLoader || opts.boatModel === false) return;
       var dev = !!(root.document && root.document.querySelector('script[src$="simulaattori/js/nakyma.js"]'));
-      boatModel.url = opts.boatModelUrl || ((dev ? 'simulaattori/' : '') + 'mallit/Pv417_Repa.glb');
+      boatModel.url = opts.boatModelUrl || ((dev ? 'simulaattori/' : '') + 'mallit/' + (VM ? VM.tiedosto : 'Pv417_Repa.glb'));
       new THREE.GLTFLoader().load(boatModel.url, function (g) {
-        var b = g.scene; b.name = 'Pv417_Repa';
+        var b = g.scene; b.name = VM ? VM.tiedosto.replace(/\.glb$/i, '') : 'Pv417_Repa';
+        if (VM && root.Venemalli) { try { applyMeasured(root.Venemalli.mittaa(root.Venemalli.osatThree(THREE, b), VM)); } catch (e) { if (root.console) console.warn('[Nakyma] Veneen mallin mittaus ei onnistunut, käytössä taulukon vara-arvot: ' + ((e && e.message) || e)); } }
         // GLB on samassa kehyksessä kuin runko.js (x keulaan, y ylös, z SB), joten se asetetaan samaan paikkaan
         prepareBoat(b);
         b.position.set(-S.pivotX, -S.waterlineZ, 0); b.visible = runko.boat.visible;
         rig.remove(runko.boat); rig.add(b); boatGroup = b; boatModel.loaded = true;
-      }, undefined, function (e) { boatModel.error = (e && e.message) || String(e); if (root.console) console.warn('[Nakyma] Repan GLB-malli ei latautunut, käytössä runko.js: ' + boatModel.error); });
+        if (VM) runko.boat = b;   // katveen laskenta (sim.js aidVisible) käyttää näkyvää venettä
+        boatCbs.forEach(function (fn) { try { fn(boatModel); } catch (e) {} });
+      }, undefined, function (e) { boatModel.error = (e && e.message) || String(e); if (root.console) console.warn(VM ? '[Nakyma] Veneen GLB-malli (' + VM.tiedosto + ') ei latautunut, käytössä yksinkertainen runko: ' + boatModel.error : '[Nakyma] Repan GLB-malli ei latautunut, käytössä runko.js: ' + boatModel.error); });
     })();
     // Roiske (30.12.2026): pisarahiukkaset keulan sivuilta liukunopeudessa venekoordinaatistossa (x keulaan kääntöpisteestä, y ylös vesiviivasta, z SB).
     // Pisarat lentävät ulos ja ylös ja valuvat veneen ohi taakse (nopeus -v), painovoima vetää ne pintaan. Lisäpurskeet aallokon iskuista (slam).
@@ -15591,7 +15968,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       var pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 5; rig.add(pts);
       function emit(side, v, k) {
         var i = next; next = (next + 1) % N;
-        var x = 4.2 + Math.random() * 2.8, hw = x < 2.75 ? 2.2 : 2.2 * Math.pow(Math.max(0, Math.min(1, (7.25 - x) / 4.5)), 0.6);
+        var x = VESI.roiskeAlku + Math.random() * VESI.roiskePituus, hw = x < VESI.suoraLoppu ? VESI.puolileveys : VESI.puolileveys * Math.pow(Math.max(0, Math.min(1, (VESI.keula - x) / (VESI.keula - VESI.suoraLoppu))), VESI.eksponentti);
         pos[i * 3] = x; pos[i * 3 + 1] = 0.15 + Math.random() * 0.3; pos[i * 3 + 2] = side * (hw + 0.1);
         var out = (1.2 + Math.random() * 2.6) * k, up = (1.5 + Math.random() * 2.8) * k;
         vel[i * 3] = -v * (0.45 + 0.35 * Math.random()); vel[i * 3 + 1] = up; vel[i * 3 + 2] = side * out;
@@ -15621,6 +15998,31 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     rig.add(camera);
     function placeCamera() { camera.position.set(S.eyeX - S.pivotX, eyeZ() - S.waterlineZ, S.eyeY); }
     placeCamera();
+    // Silmäpiste roolin mukaan ('nav' = navigoija, 'helm' = ruorimies). Repalla navigoija on vasemmalla ja ruorimies oikealla edessä (x 6,1 m, y -0,75 ja helmEyeY).
+    // Muulla veneellä paikat tulevat taulukon vara-arvoista ja ladatun mallin mittauksesta (istuimet ja ohjauspyörä).
+    var eyeRole = 'nav', eyes = VM && VM.vara && VM.vara.silma ? { nav: { x: VM.vara.silma.nav.x, y: VM.vara.silma.nav.y }, helm: { x: VM.vara.silma.helm.x, y: VM.vara.silma.helm.y } } : null;
+    function eyeOf(role) { return eyes ? eyes[role === 'helm' ? 'helm' : 'nav'] : { x: 6.1, y: role === 'helm' ? S.helmEyeY : -0.75 }; }
+    function setEyeRole(role) { eyeRole = role === 'helm' ? 'helm' : 'nav'; var e = eyeOf(eyeRole); S.eyeX = e.x; S.eyeY = e.y; placeCamera(); }
+    // Valonheittimien paikat rig-koordinaateissa (x eteen kääntöpisteestä, y ylös vedenpinnasta, z oikealle) tai null (Repa: valot3d.js:n oletukset)
+    var heittimet = null;
+    function heitinPaikat(h) {
+      if (!h || !h.helm || !h.nav) return null;
+      function q(p) { return { x: p.x - S.pivotX, y: p.z - S.waterlineZ, z: p.y }; }
+      return { helm: q(h.helm), nav: q(h.nav) };
+    }
+    if (VM && VM.vara) heittimet = heitinPaikat(VM.vara.heittimet);
+    // Ladatusta mallista mitatut arvot käyttöön (venemalli.js mittaa): silmäpisteet, silmän korkeudet ja valonheittimet. Puuttuvat osat jäävät vara-arvoihin.
+    function applyMeasured(m) {
+      boatModel.mitat = m;
+      if (m.helm && m.nav && eyes) { eyes.helm = { x: m.helm.x, y: m.helm.y }; eyes.nav = { x: m.nav.x, y: m.nav.y }; S.helmEyeY = m.helm.y; }
+      if (m.seisten > 0) S.eyeStandZ = m.seisten; if (m.istuen > 0) S.eyeSitZ = m.istuen;
+      if (m.kansiZ > 0) S.floorZ = m.kansiZ;
+      var hp = heitinPaikat(m.heittimet); if (hp) heittimet = hp;
+      setEyeRole(eyeRole);
+      if (root.console && m.puuttuu && m.puuttuu.length) console.warn('[Nakyma] Veneen mallista ei löytynyt nimettyjä osia: ' + m.puuttuu.join(', ') + '. Niiden tilalla ovat taulukon vara-arvot.');
+      var vt = root.Alue && root.Alue.vene ? root.Alue.vene() : null;
+      if (root.console && vt && m.mastoZ > 0 && Math.abs(m.mastoZ - S.waterlineZ - vt.korkeusVedesta) > 0.05) console.warn('[Nakyma] Mallin mastovalon yläpää on ' + (m.mastoZ - S.waterlineZ).toFixed(2) + ' m vedestä, mutta veneiden taulukossa korkeus on ' + vt.korkeusVedesta + ' m. Siltojen alikulkusääntö käyttää taulukon lukua.');
+    }
 
     // ---- kerrostila (vaihe 3n) ----
     // ov.on: Google-kerroksen päällä piirtävä tila. fogKm: sumukerroksen näkyvyys (0 = ei sumukerrosta). cal: kalibrointi (oman kameran korjaukset Googlen todelliseen käytökseen).
@@ -15971,7 +16373,8 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
 
     return {
       scene: scene, camera: camera, renderer: renderer, rig: rig, boat: runko, terrain: terrain, aids: aids3d, landmarks: landmarks, piers: piers, canvas: canvas, settings: S, uniforms: U, veil: veil,
-      setSize: setSize, render: render, setSimTime: setSimTime, setGaze: setGaze, getGaze: getGaze, stepGaze: stepGaze, getGazeNow: function () { return gaze; }, hfov: function () { return 2 * Math.atan(Math.tan(camera.fov * RAD / 2) * camera.aspect) / RAD; }, setHfov: function (d) { S.hfovDeg = d; updateFov(); }, setSeat: setSeat, setEye: setEye,
+      setSize: setSize, render: render, setSimTime: setSimTime, setGaze: setGaze, getGaze: getGaze, stepGaze: stepGaze, getGazeNow: function () { return gaze; }, hfov: function () { return 2 * Math.atan(Math.tan(camera.fov * RAD / 2) * camera.aspect) / RAD; }, setHfov: function (d) { S.hfovDeg = d; updateFov(); }, setSeat: setSeat, setEye: setEye, setEyeRole: setEyeRole, eyeRole: function () { return eyeRole; },
+      onBoatModel: onBoatModel, veneenHeittimet: function () { return heittimet; }, veneenMalli: function () { return VM; },
       setPixelBudget: setPixelBudget, getPixelBudget: getPixelBudget, rendererStats: rendererStats, frameStats: frameStats, resetFrameStats: resetFrameStats,
       rebase: rebase, addExtra: addExtra, sunScreen: sunScreen, sun: function () { return sun; }, lightElev: function () { return lightElevDeg; }, boatModel: function () { return boatModel; }, night: function () { return night; }, setWeather: setWeather, weather: function () { return { weather: S.weather, moon: S.moonMode, cloud: S.cloudCover }; },
       setFree: setFree, clearFree: clearFree,
@@ -16353,7 +16756,9 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
  * valoa ei näy. Sektorit ovat merikartan tapaan suuntia merelta valoa kohti. Kirkkaus himmenee näkyvyysetäisyyden mukaan ja hämärän mukaan
  * (pimeys 0 päivällä, 1 yöllä). Rytmi tulkitaan valotunnuksesta (rytmi()).
  *
- * Valonheittimet: kaksi kohdevaloa (THREE.SpotLight) ohjaamon katolla ruorimiehen ja navigoijan yläpuolella, kummallakin oma, suunta keulasta (aste, positiivinen oikealle). Valaisee Lambert-materiaalit (maasto,
+ * Valonheittimet: kaksi kohdevaloa (THREE.SpotLight) ohjaamon katolla ruorimiehen ja navigoijan yläpuolella, kummallakin oma, suunta keulasta (aste, positiivinen oikealle).
+ * Paikat (heitinX, heitinY, heitinSivu) ovat Repan. Muulla veneellä paikat tulevat näkymältä (view.veneenHeittimet: veneiden taulukon vara-arvot ja ladatusta
+ * mallista mitatut hakuvalot, Turvalla targakaaressa ruorimies vasemmalla ja navigoija oikealla), ja ne päivittyvät, kun malli on ladattu (view.onBoatModel). Valaisee Lambert-materiaalit (maasto,
  * rakennukset, veneet, sillat, laiturit), vesi saa valaistun alueen omassa shaderissaan (nakyma.js uSpot*), ja keila näkyy ilmassa heikkona kartiona.
  * Valo on aina näkymässä (voimakkuus 0, kun pois), jotta valojen määrän muutos ei käännä varjostimia uudelleen kesken ajon.
  *
@@ -16474,7 +16879,9 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     function teeHeitin(id, sivu) {
       var h = { id: id, on: false, kulma: 0, korotus: -1.5 };
       h.spot = new THREE.SpotLight(0xfff1d6, 0, S.heitinMatka, S.heitinKulma * RAD, 0.45, 1);
-      h.spot.position.set(S.heitinX, S.heitinY, sivu * S.heitinSivu); view.rig.add(h.spot);
+      var vp = view.veneenHeittimet ? view.veneenHeittimet() : null, p0 = vp && vp[id];   // muun veneen heittimen paikka (null = Repan oletus)
+      if (p0) h.spot.position.set(p0.x, p0.y, p0.z); else h.spot.position.set(S.heitinX, S.heitinY, sivu * S.heitinSivu);
+      view.rig.add(h.spot);
       h.tgt = new THREE.Object3D(); view.rig.add(h.tgt); h.spot.target = h.tgt;
       // näkyvä keila: kartio kärki valossa, avautuu valon suuntaan
       var g = new THREE.ConeGeometry(Math.tan(S.heitinKulma * RAD) * S.keilaPituus, S.keilaPituus, 28, 1, true);
@@ -16489,6 +16896,11 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       return h;
     }
     var heittimet = { helm: teeHeitin('helm', 1), nav: teeHeitin('nav', -1) };
+    // kun veneen malli on ladattu ja mitattu, heittimet siirretään mallin hakuvalojen kohdalle
+    if (view.onBoatModel) view.onBoatModel(function () {
+      var vp = view.veneenHeittimet ? view.veneenHeittimet() : null; if (!vp) return;
+      ['helm', 'nav'].forEach(function (id) { var p = vp[id], h = heittimet[id]; if (p && h) { h.spot.position.set(p.x, p.y, p.z); h.keila.position.copy(h.spot.position); } });
+    });
     var tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
     function hh(id) { return heittimet[id] || heittimet.helm; }
     function asetaHeitin(id, on) { hh(id).on = !!on; }
@@ -16889,6 +17301,9 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
  * Vaste on toisen kertaluvun jousi-vaimennin (nousu, nyökkäys, kallistus), jonka jäykkyys ja vaimennus vaihtuvat uppoumasta liukuun.
  * Liikemallille annetaan pitkittäisvoima (lisävastus ja aallon rinteen työntö) ja kääntymisen häiriö (S.waveFx, S.waveYaw).
  *
+ * Veneet (2.1.2027): rungon vasteen luvut (HULL) ovat Pv417 Repan. Jos käytössä olevalla veneellä on veneiden taulukossa osa aallot (alue.js,
+ * Alue.veneenOsa), sen luvut korvaavat ne (Pyhäjärvellä Pv135 Turva: lyhyempi ja kevyempi runko, nopeampi vaste). Repan arvoilla laskenta on sama kuin ennen.
+ *
  * Moduuli toimii selaimessa (window.Aallot) ja Nodessa (module.exports: kaavat testattavissa). */
 (function (root) {
   'use strict';
@@ -16986,8 +17401,14 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     surge: [0.55, 0.15],                           // aallon rinteen työntö (osuus m g x rinne)
     addRes: [1.0, 2.5],                            // lisävastuksen kerroin vasta-aallokossa
     yaw: [0.35, 0.05],                             // myötä- ja viistoaallokon kääntävä vaikutus (rad/s rinne-eroa kohti)
-    planeKn: [10, 18], humpKn: [9, 16]
+    planeKn: [10, 18], humpKn: [9, 16],
+    humpPeakKn: [12, 14],                          // liukukynnyksen huippu: nyökkäys on suurimmillaan tällä välillä (nousee humpKn[0]:sta ja laskee humpKn[1]:een)
+    massKg: 15500                                  // aluksen massa aallon rinteen työntöä varten
   };
+  (function () {
+    var AL = root.Alue || (typeof require !== 'undefined' ? require('./alue.js') : null), va = AL && AL.veneenOsa ? AL.veneenOsa('aallot') : null;
+    if (va) for (var k in va) HULL[k] = va[k];
+  })();
   function sm(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
   function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   // JONSWAP-spektri (gamma 3,3) Hs = 1 ja huippujakso tp: 16 komponenttia, amplitudit skaalataan Hs:llä myöhemmin
@@ -17024,7 +17445,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       return out;
     }
     function sub(S, h, t) {
-      var kn = Math.abs(S.v) / 0.514444, pl = sm(HULL.planeKn[0], HULL.planeKn[1], kn), hump = sm(HULL.humpKn[0], 12, kn) * (1 - sm(14, HULL.humpKn[1], kn));
+      var kn = Math.abs(S.v) / 0.514444, pl = sm(HULL.planeKn[0], HULL.planeKn[1], kn), hump = sm(HULL.humpKn[0], HULL.humpPeakKn[0], kn) * (1 - sm(HULL.humpPeakKn[1], HULL.humpKn[1], kn));
       var hd = S.hdg * RAD, fx = Math.sin(hd), fy = Math.cos(hd), rx = Math.cos(hd), ry = -Math.sin(hd);
       // aluksen paikka tällä alihetkellä (S.x, S.y on askeleen lopussa, ero on pieni)
       var Lw = HULL.wetSlow + (HULL.wetPlane - HULL.wetSlow) * pl, c0 = HULL.planeAft * pl, B2 = HULL.B / 2;
@@ -17047,7 +17468,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       var wr = mix(HULL.rollW), zr = mix(HULL.rollZ), ar = wr * wr * (rs - st.r) - 2 * zr * wr * st.rv;
       st.rv += ar * h; st.r += st.rv * h;
       // voimat liikemallille: aallon rinteen työntö (alamäki eteenpäin) ja lisävastus vasta-aallokossa, kääntävä vaikutus myötä- ja viistoaallokossa
-      var rel = Math.cos(st.to - hd), head = (1 - rel) / 2, m = 15500;
+      var rel = Math.cos(st.to - hd), head = (1 - rel) / 2, m = HULL.massKg;
       var surge = -m * G * Math.sin(ps) * mix(HULL.surge);
       var addR = 0.5 * 1000 * G * Math.pow(st.hs / 2, 2) * HULL.B * mix(HULL.addRes) * head * (S.v > 0 ? 1 : 0) + (t - st.slamT < 0.3 ? st.slam * 2500 : 0);
       S.waveFx = surge - addR;
@@ -17116,6 +17537,13 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
                               // Oletus 'google' 28.10.2026 -> 'oma' 30.12.2026 (palaute: veneiden läpi pääsi ajamaan): törmäys ja tutka käyttävät omia veneitä, joten
                               // näkyvien veneiden on oltava samat. Googlen fotogrammetriaveneet olivat lisäksi sulaneita möykkyjä omien veneiden rinnalla.
   };
+
+  // Muu vene kuin Repa (veneiden taulukon osat malli ja runko, alue.js): silmän oletuspaikka navigoijan istuimelta. Ajossa sim.js antaa silmän paikan näkymästä joka kuvalla.
+  (function () {
+    var vm = AL && AL.veneenOsa ? AL.veneenOsa('malli') : null, vr = AL && AL.veneenOsa ? AL.veneenOsa('runko') : null, si = vm && vm.vara ? vm.vara.silma : null;
+    if (!si || !vr) return;
+    SETTINGS.eyeFwdM = si.nav.x - vr.pivotX; SETTINGS.eyeStbdM = si.nav.y; SETTINGS.eyeStandM = si.seisten - vr.vesiviivaZ; SETTINGS.eyeSitM = si.istuen - vr.vesiviivaZ;
+  })();
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function norm360(d) { return ((d % 360) + 360) % 360; }
@@ -18664,11 +19092,17 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
  *
  * Pohjakosketus syntyy, kun aluksen keula tai keskipiste on (1) Traficomin syvyysalueella, jonka suurin syvyys (DRVAL2, kenttä ylin)
  * on pienempi kuin syväys (oletus 1,1 m, Liike.SETTINGS.draftM), tai (2) maa-alueella, jonka maastomallin korkeus on yli 0,35 m järven
- * pinnan yläpuolella (kutsuja antaa korkeusfunktion). Syvyysalueet luetaan z16-ruuduista aluksen edestä ennakkoon. */
+ * pinnan yläpuolella (kutsuja antaa korkeusfunktion). Syvyysalueet luetaan z16-ruuduista aluksen edestä ennakkoon.
+ * Keulan tarkistuspiste on HALF_LEN metriä kääntöpisteen edessä: Repalla 6,5 m, muulla veneellä veneiden taulukosta (alue.js, osa runko, pohjaPuolipituus).
+ * Syväys on käytössä olevan veneen (Liike.SETTINGS.draftM: Repa 1,1 m, Turva 0,45 m). */
 (function (root) {
   'use strict';
   var Z = 16, tiles = new Map(), pending = new Set(), MAX_TILES = 120;
   var LAND_M = 0.35, HALF_LEN = 6.5;
+  (function () {
+    var AL = root.Alue || (typeof require !== 'undefined' ? require('./alue.js') : null), rk = AL && AL.veneenOsa ? AL.veneenOsa('runko') : null;
+    if (rk && rk.pohjaPuolipituus > 0) HALF_LEN = rk.pohjaPuolipituus;
+  })();
 
   function inRing(ring, x, y) {
     var inside = false, n = ring.length / 2;
@@ -18777,7 +19211,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
   }
   function clear() { tiles.clear(); pending.clear(); }
   function ready(x, y) { var c = tileOf(x, y); return tiles.has(c.tx + '/' + c.ty); }
-  var api = { preload: preload, depthAt: depthAt, near: near, inFairway: inFairway, check: check, clear: clear, ready: ready, inPoly: inPoly, LAND_M: LAND_M };
+  var api = { preload: preload, depthAt: depthAt, near: near, inFairway: inFairway, check: check, clear: clear, ready: ready, inPoly: inPoly, LAND_M: LAND_M, HALF_LEN: HALF_LEN };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Pohja = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -18801,6 +19235,9 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
  * Esteet luetaan z16-ruuduista (vesieste-kerros, Laiturit3D.tileItems) alle 300 m:n päästä aluksesta ja pidetään TM35FIN-koordinaateissa (E, N), joten maailmakoordinaatiston
  * origon siirto ei vaikuta niihin. Sillat saadaan Sillat3D-moduulilta (spans), jotta vain 3D-näkymässä piirretyt pilarit ovat esteitä.
  *
+ * Veneet (2.1.2027): runkopolygonin oletus on Pv417 Repa. Jos käytössä olevalla veneellä on veneiden taulukossa osa runko (alue.js, Alue.veneenOsa),
+ * polygoni rakennetaan sen ääriviivasta (kansiviiva, keulaX, pera) ja kääntöpisteestä (pivotX). Pyhäjärvellä vene on Pv135 Turva.
+ *
  * Päätös (nopeus): kosketus alle 1,0 kn nopeudella on "kosketus", yli 1,0 kn on "törmäys". Päätöksen tekee kutsuja (sim.js), tämä moduuli palauttaa osuman ja
  * nopeusrajan. Moduulin puhtaat funktiot (hullPolygon, intersectHull, rectFrom, buildTile) toimivat myös Nodessa testejä varten. */
 (function (root) {
@@ -18816,12 +19253,17 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
   // Kansiviivan puolileveys (hull_offsets.json deck_edge, mallin x peräpeilistä keulaan), keulan kärki (stem) ja uimataso (swim_platform). y positiivinen oikealle (SB).
   var DECK = [[0.0, 2.2053], [1.0, 2.2053], [2.0, 2.2065], [3.0, 2.2082], [4.0, 2.2087], [5.0, 2.2017], [6.0, 2.1655], [7.0, 2.0834], [8.0, 1.9397], [9.0, 1.7327], [10.0, 1.463], [11.0, 1.1123], [12.0, 0.5389], [12.25, 0.02]];
   var BOW_X = 12.257, PLATFORM = [[0.0, 1.87], [-1.26, 1.36]];   // uimataso: puolileveys peräpeilissä 1,87 m ja perässä 1,36 m
+  // Muu vene: ääriviiva veneiden taulukosta (osa runko). Kansiviiva on perästä keulaan kuten DECK, pera on peräkannen kulmat peräpeilin takana kuten PLATFORM.
+  (function () {
+    var AL = root.Alue || (typeof require !== 'undefined' ? require('./alue.js') : null), rk = AL && AL.veneenOsa ? AL.veneenOsa('runko') : null;
+    if (rk && rk.kansiviiva && rk.kansiviiva.length > 1) { DECK = rk.kansiviiva; BOW_X = rk.keulaX; PLATFORM = rk.pera || []; PIVOT_X = rk.pivotX; }
+  })();
   // Palauttaa polygonin kärjet [x, y] aluksen koordinaatistossa (x eteen kääntöpisteestä, y oikealle), vastapäivään katsottuna ylhäältä (x oikealle, y ylös: y = vasen)
   function hullPolygon() {
     var sb = [], pts = [], i;
     sb.push([BOW_X - PIVOT_X, 0]);
     for (i = DECK.length - 1; i >= 0; i--) sb.push([DECK[i][0] - PIVOT_X, DECK[i][1]]);
-    sb.push([PLATFORM[0][0] - PIVOT_X, PLATFORM[0][1]], [PLATFORM[1][0] - PIVOT_X, PLATFORM[1][1]]);
+    for (i = 0; i < PLATFORM.length; i++) sb.push([PLATFORM[i][0] - PIVOT_X, PLATFORM[i][1]]);
     // oikea laita keulasta perään, sitten vasen laita perästä keulaan
     for (i = 0; i < sb.length; i++) pts.push([sb[i][0], sb[i][1]]);
     for (i = sb.length - 1; i >= 1; i--) pts.push([sb[i][0], -sb[i][1]]);
@@ -19184,6 +19626,8 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
   var Liike = root.Liike || (typeof require !== 'undefined' ? require('./liike.js') : null);
   var Paikka = root.Paikka || (typeof require !== 'undefined' ? require('./paikka.js') : null);
   var KN = 1852 / 3600, RAD = Math.PI / 180;
+  // Vesisuihkujen nimi komentolokin teksteissä käytössä olevan veneen mukaan (alue.js, veneen osa tekstit): Repalla "Jetit", yhden suihkun veneellä "Jetti"
+  var SUIHKUT = (function () { var AL = root.Alue || (typeof require !== 'undefined' ? require('./alue.js') : null), t = AL && AL.veneenOsa ? AL.veneenOsa('tekstit') : null; return (t && t.suihkut) || 'Jetit'; })();
 
   var SETTINGS = {
     turnMinDeg: 12,            // taitepiste on käännöspiste, jos suunta muuttuu vähintään näin paljon
@@ -19593,8 +20037,8 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     if (c.kind === 'straight') return 'Suoraan';
     if (c.kind === 'kosketus' || c.kind === 'tormays') return collisionText(c.kind, c.value);
     if (c.kind === 'crash') return 'Crash stop';
-    if (c.kind === 'vapaa') return 'Jetit vapaalle';
-    if (c.kind === 'kytke') return 'Jetit kytketty';
+    if (c.kind === 'vapaa') return SUIHKUT + ' vapaalle';
+    if (c.kind === 'kytke') return SUIHKUT + ' kytketty';
     if (c.kind === 'plotter') return c.value ? 'Plotteri päälle' : 'Plotteri pois';
     return c.kind;
   }
@@ -19622,7 +20066,9 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
 (function (root) {
   'use strict';
   var P = root.Paikka, L = root.Liike, H = root.Harjoitus, KN = L.KN, RAD = Math.PI / 180;
-  var AL = root.Alue, ALUE = AL.nyt(), VENE = AL.vene();   // valittu alue ja käytössä oleva vene (alue.js): Pyhäjärvellä Repa, kunnes Turvan malli on valmis
+  var AL = root.Alue, ALUE = AL.nyt(), VENE = AL.vene();   // valittu alue ja käytössä oleva vene (alue.js): Näsijärvellä Pv417 Repa ja Pyhäjärvellä Pv135 Turva
+  // Veneestä riippuvat sanamuodot (alue.js, veneen osa tekstit). Oletukset ovat Repan: kaksi vesisuihkua, navigoija vasemmalla ja ruorimies oikealla.
+  var TXT = (AL.veneenOsa && AL.veneenOsa('tekstit')) || {}, SUIHKUT = TXT.suihkut || 'Jetit';
   var doc = document;
   function $(id) { return doc.getElementById(id); }
   var qs = new URLSearchParams(location.search);
@@ -19931,6 +20377,13 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       c.classList.toggle('on', !!a && a.id === ALUE.id); if (a && sm) setText(sm, a.kuvaus);
     });
     setText($('subText'), VENE.nimi + ' ' + ALUE.nimiAdessiivi + '. Navigointiharjoitus päivällä ja yöllä, yksin, kahdestaan tai kouluttajan kanssa.');
+    // veneestä riippuvat tekstit: istuimet silmäpisteen valinnassa, vesisuihkun ohje ja ohjetekstin kohdat (Repalla sivun omat tekstit)
+    if (TXT.istuinNav) { var sn = doc.querySelector('#segEye button[data-v="nav"] small'); if (sn) setText(sn, TXT.istuinNav); }
+    if (TXT.istuinHelm) { var sh = doc.querySelector('#segEye button[data-v="helm"] small'); if (sh) setText(sh, TXT.istuinHelm); }
+    if (TXT.vapaaOhje) { $('bFree').setAttribute('title', TXT.vapaaOhje); if ($('helpFree')) setText($('helpFree'), 'N: ' + TXT.vapaaOhje.replace(/ \(näppäin N\)/, '').replace(/^J/, 'j') + ' Nopeus- tai suuntakäsky kytkee sen.'); }
+    if (TXT.heittimet && $('helpSpot')) setText($('helpSpot'), TXT.heittimet);
+    // valonheittimien napit istumajärjestykseen: jos ruorimies istuu vasemmalla, Ruori-nappi on vasemmalla
+    if (TXT.puoliHelm === 'vasen' && $('spot2Btn').previousElementSibling === $('spotBtn')) $('spotBox').insertBefore($('spot2Btn'), $('spotBtn'));
     var t = AL.lista().map(function (a) { return a.kattavuus; }).join(' ja ') + '. Alueen vaihto lataa sivun uudelleen.';
     if (!ALUE.harjoitus) t += ' ' + ALUE.nimiAdessiivi + ' ei ole demoreittiä. Valitse vapaa ajo tai oma reitti.';
     if (av && av.id !== VENE.id) t += ' Alueen vene on ' + av.nimi + '. Kunnes sen malli on simulaattorissa, alueella ajetaan veneellä ' + VENE.nimi + '.';
@@ -20351,7 +20804,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     G.meri = root.Aallot ? root.Aallot.createMeri() : null;
     G.nightG3 = false; G.nightOff = false;
     G.night.lastT = -1e9; G.night.dusk = null; G.night.plotNight = null; G.spotSel = null; if (G.valot) { ['helm', 'nav'].forEach(function (id) { G.valot.asetaHeitin(id, false); G.valot.asetaSuunta(id, 0); }); spotUi(); }
-    G.view.setEye(6.1, G.eye === 'helm' ? G.view.settings.helmEyeY : -0.75);
+    G.view.setEyeRole(G.eye);   // silmäpiste roolin mukaan käytössä olevan veneen istuimelta (nakyma.js)
     G.view.setGaze(0); if (G.view.isBino()) { G.view.setBinoculars(false); binoUi(false); }
     $('exName').textContent = G.route ? G.route.nimi + (G.route.kuvaus ? ': ' + G.route.kuvaus : '') + (G.route.reverse ? ' (käänteinen)' : '') : 'Vapaa ajo, ' + lahto.nimi;
     setPlotterRoute(G.pl, G.route);
@@ -20489,6 +20942,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
   }
   function crash() { if (!canCmd()) return; L.crashStop(G.S); }
   // Jetit vapaalle tai kytketyksi (30.10.2026): vapaalla alus ajelehtii, kytkettynä nopeudella 0 ruorimies pitää sen paikallaan
+  // (yhden vesisuihkun veneessä vain pituussuunnassa ja keulan suunnassa: sivuttaisvoimaa ei ole, ks. liike.js holdMaxFyN)
   function freeOrdered(S) { for (var i = S.cmdLog.length - 1; i >= 0; i--) { var k = S.cmdLog[i].kind; if (k === 'vapaa') return true; if (k === 'kytke' || k === 'speed' || k === 'heading' || k === 'stern' || k === 'straight' || k === 'crash') return false; } return false; }
   function toggleFree() { if (!canCmd()) return; L.setFree(G.S, !freeOrdered(G.S)); }
   function setPlotter(on) {
@@ -20538,7 +20992,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     $('mAbort').addEventListener('click', function () { $('menu').hidden = true; endRun('aborted'); });
     $('mSeat').addEventListener('click', function () { G.seated = !G.seated; G.view.setSeat(G.seated); toast(G.seated ? 'Istuen' : 'Seisten', 1000); });
     $('mEye').addEventListener('click', function () {
-      G.eye = G.eye === 'nav' ? 'helm' : 'nav'; G.view.setEye(6.1, G.eye === 'helm' ? G.view.settings.helmEyeY : -0.75);
+      G.eye = G.eye === 'nav' ? 'helm' : 'nav'; G.view.setEyeRole(G.eye);
       $('mEye').textContent = 'Silmäpiste: ' + (G.eye === 'nav' ? 'navigoija' : 'ruorimies'); spotUi();
     });
     $('mHelp').addEventListener('click', function () { $('helpText').hidden = !$('helpText').hidden; });
@@ -20992,7 +21446,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     var S = G.S;
     setText($('clock'), fmtClock(S.clockMs)); if (G.pl && G.pl.setClock) G.pl.setClock(S.clockMs);
     var freeOrd = freeOrdered(S);
-    setText($('ordHdg'), L.orderHeadingText(S)); setText($('ordSpd'), freeOrd ? 'Jetit vapaalla' : L.speedText(S.orderSpeedKn));
+    setText($('ordHdg'), L.orderHeadingText(S)); setText($('ordSpd'), freeOrd ? SUIHKUT + ' vapaalla' : L.speedText(S.orderSpeedKn));
     var bf = $('bFree'); if (bf.getAttribute('aria-pressed') !== String(freeOrd)) { bf.setAttribute('aria-pressed', String(freeOrd)); setText(bf, freeOrd ? 'Kytke' : 'Vapaa'); }
     // peruutuksessa (käsketty nopeus alle 0) suuntanapit ovat Perä vasen ja Perä oikea ja Loiva-nappi on Suoraan
     var rev = S.orderSpeedKn < 0;
@@ -21162,10 +21616,10 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
     var solo = G.crew.role === 'solo', sel = spotSel(), hs = G.valot.heitin(sel);
     var b1 = $('spotBtn'), b2 = $('spot2Btn');
     if (solo) {
-      setText(b1, 'Navi'); setText(b2, 'Ruori'); b2.hidden = false;   // istumajärjestyksessä: navigoija vasemmalla, ruorimies oikealla
+      setText(b1, 'Navi'); setText(b2, 'Ruori'); b2.hidden = false;   // istumajärjestyksessä: Repalla navigoija vasemmalla ja ruorimies oikealla, Turvalla toisin päin (areaTexts vaihtaa nappien järjestyksen)
       b1.setAttribute('aria-pressed', G.valot.heitin('nav').on ? 'true' : 'false'); b2.setAttribute('aria-pressed', G.valot.heitin('helm').on ? 'true' : 'false');
       b1.classList.toggle('sel', sel === 'nav'); b2.classList.toggle('sel', sel === 'helm');
-      b1.setAttribute('aria-label', 'Navigoijan valonheitin (vasen) päälle tai pois'); b2.setAttribute('aria-label', 'Ruorimiehen valonheitin (oikea) päälle tai pois');
+      b1.setAttribute('aria-label', 'Navigoijan valonheitin (' + (TXT.puoliNav || 'vasen') + ') päälle tai pois'); b2.setAttribute('aria-label', 'Ruorimiehen valonheitin (' + (TXT.puoliHelm || 'oikea') + ') päälle tai pois');
     } else {
       setText(b1, 'Valonheitin'); b2.hidden = true; b1.classList.remove('sel');
       b1.setAttribute('aria-pressed', hs.on ? 'true' : 'false'); b1.setAttribute('aria-label', 'Oma valonheitin päälle tai pois (näppäin H)');
@@ -21684,7 +22138,7 @@ function shade(col, f) { return [Math.min(1, col[0] * f), Math.min(1, col[1] * f
       var ar = an.aids.filter(function (a) { return a.tyyppi === 'Viitta'; }).map(function (a) {
         return '<tr><td>' + esc(a.nimi || a.numero) + '</td><td class="n">' + Math.round(a.seenSec) + ' s</td><td class="n">' + (a.firstSeenD == null ? '–' : Math.round(a.firstSeenD) + ' m') + '</td><td class="n">' + Math.round(a.minD) + ' m ' + (a.side > 0 ? 'oik' : 'vas') + '</td></tr>';
       }).join('');
-      h.push('<div class="db-sec"><h2>4. Sivuutetut viitat</h2><p class="dim">Näkyvissä ennen sivuutusta: alle 700 m, kuvakentässä, ei maaston, rungon tai ohjaamon peitossa.</p>' +
+      h.push('<div class="db-sec"><h2>4. Sivuutetut viitat</h2><p class="dim">Näkyvissä ennen sivuutusta: alle 700 m, kuvakentässä, ei maaston, ' + (TXT.peitto || 'rungon tai ohjaamon') + ' peitossa.</p>' +
         (ar ? '<div class="tblwrap"><table class="db"><thead><tr><th>Viitta</th><th class="n">Näkyi</th><th class="n">Ensi näkö</th><th class="n">Sivuutus</th></tr></thead><tbody>' + ar + '</tbody></table></div>' : '<p>Ei sivuutettuja viittoja.</p>') + '</div>');
     }
     // komentoloki: vapaassa ajossa aika, komento ja aluksen suunta ja nopeus komennon hetkellä, reittiajossa komennon paikka suhteessa käännöspisteeseen

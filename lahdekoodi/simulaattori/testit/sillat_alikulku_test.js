@@ -5,6 +5,7 @@
  *  - taulukon pisteen kohdalle jää kulkuaukko ilman pilaria, ja 3D-verkon ja törmäyksen pilarit ovat samat
  *  - vene pysähtyy sillan kanteen vain, kun se on alikulkukorkeutta korkeampi, ja kulkee muuten ali
  *  - 3,46 m korkean veneen (Turva, masto ylhäällä) pysäyttää kolmesta sillasta täsmälleen yksi
+ *  - Pyhäjärven asetuksen oma rivi (Vuolteen silta 3,0 m, oletettu yläraja) liittyy kolmanteen siltaan ja pysäyttää Turvan, ja kaksi muuta päästävät läpi
  *  - Näsijärven asetuksilla (arvio ei ole este, alaraja 4 m) silta ilman taulukon riviä toimii kuten ennen
  * Verkkoa tai aineistopakettia ei tarvita. */
 'use strict';
@@ -145,6 +146,20 @@ ok(aja(327810, N_C - 40, N_C + 40) === null, '1 m korkea vene kulkee C:n ali pil
 spans = S3.applyClearances(sillat(), S3.clearancePoints(TAULU.concat([{ nimi: 'Vuolteen silta', e: 327815, n: N_C, alikulku: 4.0 }])));
 rakenna(spans); T.clear(); T.setBridgeSource(() => spans);
 ok(spans.filter((s) => s.name === 'Vuolteenkatu')[0].clear === 4 && tulos(3.46).C === null && tulos(5.24).C.clear === 4 && tulos(5.24).C.src === 'taulukko', 'oma rivi 4,0 m: 3,46 m korkea vene mahtuu ali ja 5,24 m korkea ei');
+
+// ---------- 5b. Pyhäjärven asetus: Vuolteen silta 3,0 m (oletettu yläraja, alue.js sillat.omat) ----------
+// Synteettinen Vuolteenkatu on oikean Vuolteen sillan kohdalla (E 327816, N 6822245), joten alueen oma rivi (asteina) liittyy siihen.
+(function () {
+  const omat = A.ALUEET.pyhajarvi.sillat.omat, pe = S3.clearancePoints(omat)[0];
+  ok(omat.length === 1 && near(pe.e, 327816, 2) && near(pe.n, N_C, 2) && pe.alikulku === 3, 'alueen oma rivi Vuolteen silta muuntuu paikkaan E ' + pe.e.toFixed(0) + ', N ' + pe.n.toFixed(0) + ' (3,0 m)');
+  spans = S3.applyClearances(sillat(), S3.clearancePoints(TAULU.concat(omat)));
+  rakenna(spans); T.clear(); T.setBridgeSource(() => spans);
+  const vu = spans.filter((q) => q.name === 'Vuolteenkatu')[0], t346 = tulos(3.46);
+  ok(vu.clear === 3 && t346.A === null && t346.B === null && t346.C && t346.C.kind === 'silta' && t346.C.clear === 3 && t346.C.src === 'taulukko' && t346.C.name === 'Vuolteen silta',
+    'Pyhäjärven asetuksilla 3,46 m korkea Turva kulkee Laukon sillan (6 m) ja Ratinan sillan (7 m) ali ja pysähtyy Vuolteen siltaan (3,0 m, alueen oma rivi)');
+  ok(Object.keys(t346).filter((k) => t346[k]).length === 1 && T.lowBridges().length === 1 && T.lowBridges()[0].nimi === 'Vuolteen silta' && T.lowBridges()[0].alikulku === 3, 'kolmesta sillasta täsmälleen yksi pysäyttää Turvan, ja se on Vuolteen silta');
+  ok(tulos(3.0).C === null && tulos(3.01).C !== null, 'raja: 3,0 m korkea vene mahtuisi Vuolteen sillan ali, 3,01 m korkea ei (luku on oletettu yläraja, ei mitattu)');
+})();
 
 // ---------- 6. arvion päivittyminen: esteet lasketaan uudelleen, kun siltojen versio vaihtuu ----------
 spans = S3.applyClearances(sillat(), pts); T.clear(); T.setBridgeSource(() => spans); T.setBoatHeight(3.46);

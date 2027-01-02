@@ -2,11 +2,12 @@
 
 Ajo: palvele hakemisto lahdekoodi (python3 -m http.server 8154 --bind 127.0.0.1) ja aja  python3 silta_pw.py
 Sivun Aineisto-moduulin ruutujen luku (layers ja png) korvataan testissä keksityllä aineistolla Pyhäjärven alueella:
-  - suorakulmainen vesialue (maastokuvion luokka jarvi) Laukontorin ympärillä, korkeusmallissa vesi 77,2 m ja maa 2,8 m sen yläpuolella
-  - kolme siltaa (tie, taso 1) veden yli: Laukonsilta ja Tampereen valtatie (Ratinan silta) oikeilla paikoillaan, jolloin ne saavat alikulkukorkeuden
-    Väyläviraston taulukosta (6 m ja 7 m), ja Vuolteenkatu, jota taulukossa ei ole (korkeus on arvio päiden maanpinnasta, 2,8 m)
-Testi tarkistaa, että vesi on vettä Pyhäjärven vedenpinnalla (ei pohjakosketusta lähdössä), että __sim.sillat() luettelee sillat korkeuksineen,
-että Repa ajaa Laukonsillan ali ja pysähtyy Vuolteenkadun sillan kanteen ja että 3,46 m korkean veneen pysäyttää kolmesta sillasta täsmälleen yksi.
+  - suorakulmainen vesialue (maastokuvion luokka jarvi) Ratinan suvannon ympärillä, korkeusmallissa vesi 77,2 m ja maa 2,8 m sen yläpuolella
+  - kolme siltaa (tie, taso 1) veden yli oikeilla paikoillaan: Laukonsilta ja Tampereen valtatie (Ratinan silta) saavat alikulkukorkeuden
+    Väyläviraston taulukosta (6 m ja 7 m), ja Vuolteenkatu saa sen alueen omasta rivistä (alue.js, sillat.omat: Vuolteen silta 3,0 m, oletettu yläraja)
+Pyhäjärven vene on Pv135 Turva (korkeus vesiviivasta 3,46 m, masto ylhäällä). Testi tarkistaa, että vesi on vettä Pyhäjärven vedenpinnalla (ei
+pohjakosketusta lähdössä uudessa lähtöpaikassa), että __sim.sillat() luettelee sillat korkeuksineen, että Turva ajaa Laukonsillan ali ja pysähtyy
+Vuolteen sillan kanteen, että kolmesta sillasta täsmälleen yksi pysäyttää Turvan ja että alikulkukorkeutta matalampi vene pääsee kulkuaukosta.
 Lopuksi sama aineisto siirretään Mustalahden edustalle ja ajetaan Näsijärven alueella: siellä silloille ei ole taulukon riviä, kansi on arvion mukaan
 4 m:n korkeudella kuten ennen, eikä se pysäytä Repaa.
 Keksitty aineisto ei kerro mitään oikeiden siltojen korkeuksista: se osoittaa vain, että sääntö toimii simulaattorissa päästä päähän."""
@@ -25,11 +26,11 @@ def ok(c, t):
 
 AINEISTO = r'''(siirto) => {
   var P = Paikka, LAKE = P.LAKE_Z, EXT = 4096, dE = siirto[0], dN = siirto[1];   // siirto: sama aineisto toiseen paikkaan (Näsijärven koe)
-  var W = { e0: 327380 + dE, e1: 327740 + dE, n0: 6821700 + dN, n1: 6822450 + dN };   // vesialue (TM35FIN)
+  var W = { e0: 327380 + dE, e1: 327940 + dE, n0: 6821700 + dN, n1: 6822450 + dN };   // vesialue (TM35FIN): lähtöpaikka E 327790, N 6822108 on vedessä
   var TIET = [
-    { nimi: 'Laukonsilta', luokka: 12314, n: 6822066 + dN, e0: 327340 + dE, e1: 327780 + dE },
-    { nimi: 'Tampereen valtatie', luokka: 12111, n: 6821793 + dN, e0: 327340 + dE, e1: 327780 + dE },
-    { nimi: 'Vuolteenkatu', luokka: 12121, n: 6822400 + dN, e0: 327340 + dE, e1: 327780 + dE }
+    { nimi: 'Laukonsilta', luokka: 12314, n: 6822066 + dN, e0: 327340 + dE, e1: 327980 + dE },
+    { nimi: 'Tampereen valtatie', luokka: 12111, n: 6821793 + dN, e0: 327340 + dE, e1: 327980 + dE },
+    { nimi: 'Vuolteenkatu', luokka: 12121, n: 6822245 + dN, e0: 327340 + dE, e1: 327980 + dE }   // Vuolteen sillan oikea paikka (E 327816, N 6822245)
   ];
   function ruutuun(z, x, y, e, n) { var ll = P.enToLonLat(e, n), t = P.lonlatToTile(ll.lon, ll.lat, z); return [Math.round((t.x - x) * EXT), Math.round((t.y - y) * EXT)]; }
   window.__synt = { layers: 0, png: 0, W: W, TIET: TIET };
@@ -100,19 +101,20 @@ async def main():
         nimet = {}
         for s in sillat:
             nimet.setdefault(s['nimi'], []).append(s)
-        ok(len(sillat) == 3 and set(nimet) == {'Laukon silta', 'Ratinan silta', 'Vuolteenkatu'}, '__sim.sillat() luettelee kolme siltaa: ' + ', '.join(sorted(nimet)))
-        la, ra, vu = nimet.get('Laukon silta', [{}])[0], nimet.get('Ratinan silta', [{}])[0], nimet.get('Vuolteenkatu', [{}])[0]
+        ok(len(sillat) == 3 and set(nimet) == {'Laukon silta', 'Ratinan silta', 'Vuolteen silta'}, '__sim.sillat() luettelee kolme siltaa: ' + ', '.join(sorted(nimet)))
+        la, ra, vu = nimet.get('Laukon silta', [{}])[0], nimet.get('Ratinan silta', [{}])[0], nimet.get('Vuolteen silta', [{}])[0]
         ok(la.get('alikulku') == 6 and la.get('lahde') == 'taulukko' and ra.get('alikulku') == 7 and ra.get('lahde') == 'taulukko', 'Laukon silta 6 m ja Ratinan silta 7 m Väyläviraston taulukosta')
-        ok(vu.get('lahde') == 'arvio' and abs((vu.get('alikulku') or 0) - 2.8) < 0.05, 'Vuolteenkadun silta: arvio %.2f m (päiden maanpinta)' % (vu.get('alikulku') or -1))
-        ok([s['nimi'] for s in sillat if s['este']] == ['Vuolteenkatu'] and sillat[0]['veneenKorkeus'] == 5.24, 'Repan (5,24 m) pysäyttää vain Vuolteenkadun silta')
-        s346 = await page.evaluate('__sim.sillat(3.46)')
-        ok([s['nimi'] for s in s346 if s['este']] == ['Vuolteenkatu'] and len([s for s in s346 if not s['este']]) == 2, '3,46 m korkean veneen pysäyttää kolmesta sillasta täsmälleen yksi (Vuolteenkatu), kaksi päästää läpi')
+        ok(vu.get('lahde') == 'taulukko' and vu.get('alikulku') == 3, 'Vuolteen silta: %.1f m alueen omasta rivistä (oletettu yläraja, alue.js sillat.omat)' % (vu.get('alikulku') or -1))
+        ok(await page.evaluate('__sim.vene.id') == 'turva' and await page.evaluate('Tormays.boatHeight()') == 3.46, 'Pyhäjärven vene on Turva, ja alikulkusääntö käyttää korkeutta 3,46 m (masto ylhäällä)')
+        ok([s['nimi'] for s in sillat if s['este']] == ['Vuolteen silta'] and len([s for s in sillat if not s['este']]) == 2 and sillat[0]['veneenKorkeus'] == 3.46, 'Turvan (3,46 m) pysäyttää kolmesta sillasta täsmälleen yksi (Vuolteen silta), kaksi päästää läpi')
+        s524 = await page.evaluate('__sim.sillat(5.24)')
+        ok([s['nimi'] for s in s524 if s['este']] == ['Vuolteen silta'], '5,24 m korkean veneen (Repa) pysäyttäisi sama silta, Laukon silta (6 m) ja Ratinan silta (7 m) eivät')
         kannet = await page.evaluate('__sim.bridges.list().map(function (b) { return [b.name, b.deckBottomA, b.clearance, b.piers]; })')
         print('  kannet (nimi, alapinta päässä, alikulku, pilareita):', kannet)
-        ok(all(abs(k[1] - k[2]) < 1e-6 for k in kannet), 'piirretyn kannen alapinta on sama kuin säännön alikulkukorkeus (6, 7 ja 2,8 m)')
+        ok(all(abs(k[1] - k[2]) < 1e-6 for k in kannet), 'piirretyn kannen alapinta on sama kuin säännön alikulkukorkeus (6, 7 ja 3 m)')
         matalat = await page.evaluate('Tormays.lowBridges()')
-        ok(len(matalat) == 1 and matalat[0]['nimi'] == 'Vuolteenkatu' and matalat[0]['veneenKorkeus'] == 5.24 and matalat[0]['lahde'] == 'arvio', 'Tormays.lowBridges(): ' + json.dumps(matalat, ensure_ascii=False))
-        ok(any('Silta on este: Vuolteenkatu' in t and '5.24' in t for t in loki), 'esteeksi tullut silta kirjattiin konsoliin: ' + (loki[0][:150] if loki else 'ei riviä'))
+        ok(len(matalat) == 1 and matalat[0]['nimi'] == 'Vuolteen silta' and matalat[0]['veneenKorkeus'] == 3.46 and matalat[0]['lahde'] == 'taulukko' and matalat[0]['alikulku'] == 3, 'Tormays.lowBridges(): ' + json.dumps(matalat, ensure_ascii=False))
+        ok(any('Silta on este: Vuolteen silta' in t and '3.46' in t for t in loki), 'esteeksi tullut silta kirjattiin konsoliin: ' + (loki[0][:150] if loki else 'ei riviä'))
         await page.screenshot(path='/tmp/silta_lahto.png')
         # 1) Laukonsillan ali etelään kulkuaukon kohdalta (taulukon piste E 327565)
         await page.evaluate(AJA, [327565, 6822130, 180])
@@ -121,9 +123,9 @@ async def main():
             if st['jaa'] or st['n'] < 6822020:
                 break
             await page.wait_for_timeout(500)
-        ok(st['n'] < 6822020 and not st['jaa'] and st['osumia'] == 0, 'Repa ajaa Laukonsillan (6 m) ali ilman osumaa (N %.0f, sillan linja 6822066)' % st['n'])
-        # 2) Vuolteenkadun siltaa kohti pohjoiseen: kansi pysäyttää
-        await page.evaluate(AJA, [327687, 6822330, 0])
+        ok(st['n'] < 6822020 and not st['jaa'] and st['osumia'] == 0, 'Turva ajaa Laukonsillan (6 m) ali ilman osumaa (N %.0f, sillan linja 6822066)' % st['n'])
+        # 2) Vuolteen siltaa kohti pohjoiseen kulkuaukon kohdalta (alueen oman rivin piste E 327816): kansi pysäyttää
+        await page.evaluate(AJA, [327816, 6822180, 0])
         for _ in range(80):
             st = await page.evaluate(PAIKKA)
             if st['jaa']:
@@ -131,31 +133,39 @@ async def main():
             await page.wait_for_timeout(500)
         teksti = await page.evaluate('document.getElementById("groundText").textContent')
         print('  ilmoitus:', teksti)
-        ok(st['jaa'] and st['osuma'] is not None and st['osuma']['kind'] == 'silta' and st['osuma']['type'] == 'tormays', 'Repa pysähtyy Vuolteenkadun sillan kanteen (törmäys)')
-        keula = st['n'] + 7.257
-        ok(6822400 - 4 - 1.5 < keula <= 6822400 - 4 + 0.05, 'alus pysähtyi kannen reunaan: keula N %.1f, kannen eteläreuna N %.0f' % (keula, 6822400 - 4))
-        ok('Vuolteenkatu' in teksti and 'arviolta 2,8 m' in teksti and '5,24 m' in teksti, 'ilmoitus kertoo sillan, alikulkukorkeuden ja aluksen korkeuden')
-        ok(any('Osuma sillan kanteen: Vuolteenkatu' in t for t in loki), 'osuma kirjattiin konsoliin tarkistusta varten')
+        ok(st['jaa'] and st['osuma'] is not None and st['osuma']['kind'] == 'silta' and st['osuma']['type'] == 'tormays', 'Turva pysähtyy Vuolteen sillan kanteen (törmäys)')
+        keula = st['n'] + 4.31   # Turvan keulan kärki on 4,31 m kääntöpisteen edessä (alue.js: keulaX 7,31 - pivotX 3,0)
+        ok(6822245 - 4 - 1.5 < keula <= 6822245 - 4 + 0.05, 'alus pysähtyi kannen reunaan: keula N %.1f, kannen eteläreuna N %.0f' % (keula, 6822245 - 4))
+        ok('Vuolteen silta' in teksti and 'alikulkukorkeus on 3,0 m' in teksti and '3,46 m' in teksti, 'ilmoitus kertoo sillan, alikulkukorkeuden ja aluksen korkeuden')
+        ok(any('Osuma sillan kanteen: Vuolteen silta' in t for t in loki), 'osuma kirjattiin konsoliin tarkistusta varten')
         await page.screenshot(path='/tmp/silta_osuma.png')
-        # 3) sama Turvan korkeudella (kytkin käännetty vain tässä testissä): 3,46 m ei mahdu 2,8 m:n ali, mutta mahtuu 6 m:n ali
-        await page.evaluate('''() => { document.getElementById('groundGo').click(); Alue.VENEET.turva.malliValmis = true; }''')
-        ok(await page.evaluate('Tormays.boatHeight()') == 3.46, 'kun Turvan kytkin malliValmis on päällä, sääntö käyttää korkeutta 3,46 m (masto ylhäällä)')
-        m2 = await page.evaluate('Tormays.lowBridges()')
-        ok(len(m2) == 1 and m2[0]['nimi'] == 'Vuolteenkatu' and m2[0]['veneenKorkeus'] == 3.46, '3,46 m korkean veneen esteenä on vain Vuolteenkadun silta')
-        await page.evaluate(AJA, [327565, 6822130, 180])
-        for _ in range(60):
+        # 3) alikulkukorkeutta matalampi vene (2,9 m, vain tässä testissä) pääsee saman kulkuaukon läpi: sääntö riippuu korkeudesta eikä aukossa ole pilaria
+        await page.evaluate('''() => { document.getElementById('groundGo').click(); Tormays.setBoatHeight(2.9); }''')
+        ok(await page.evaluate('Tormays.lowBridges().length') == 0, '2,9 m korkealle veneelle yksikään silta ei ole este')
+        await page.evaluate(AJA, [327816, 6822180, 0])
+        for _ in range(80):
             st = await page.evaluate(PAIKKA)
-            if st['jaa'] or st['n'] < 6822020:
+            if st['jaa'] or st['n'] > 6822270:
                 break
             await page.wait_for_timeout(500)
-        ok(st['n'] < 6822020 and not st['jaa'], '3,46 m korkea vene ajaa Laukonsillan ali')
+        ok(st['n'] > 6822270 and not st['jaa'], '2,9 m korkea vene ajaa Vuolteen sillan kulkuaukosta (N %.0f, sillan linja 6822245)' % st['n'])
+        await page.evaluate('() => { Tormays.setBoatHeight(null); }')
+        ok(await page.evaluate('Tormays.boatHeight()') == 3.46 and await page.evaluate('Tormays.lowBridges().length') == 1, 'veneen korkeus palautuu taulukon arvoon 3,46 m')
+        # 4) Turvan korkeudella Laukonsillan ali myös toiseen suuntaan
+        await page.evaluate(AJA, [327565, 6822010, 0])
+        for _ in range(60):
+            st = await page.evaluate(PAIKKA)
+            if st['jaa'] or st['n'] > 6822110:
+                break
+            await page.wait_for_timeout(500)
+        ok(st['n'] > 6822110 and not st['jaa'], 'Turva ajaa Laukonsillan ali myös pohjoiseen')
         print('ERRS', errs[:6])
         ok(len(errs) == 0, 'ei sivuvirheitä')
         await ctx.close()
 
         # ---------- Näsijärvi: sama aineisto Mustalahden edustalla, ei taulukon rivejä, arvioitu kansi ei ole este ----------
         print('--- Näsijärvi: silta ilman taulukon riviä toimii kuten ennen')
-        dE, dN = 327184 - 327687, 6823553 - 6822260   # Pyhäjärven lähtöpaikasta Näsijärven lähtöpaikkaan
+        dE, dN = 327184 - 327790, 6823553 - 6822108   # Pyhäjärven lähtöpaikasta (E 327790, N 6822108) Näsijärven lähtöpaikkaan
         ctx = await b.new_context(viewport={'width': 1100, 'height': 760})
         errs, loki = [], []
         page = await ctx.new_page()
@@ -180,13 +190,13 @@ async def main():
             print('  silta', json.dumps(s, ensure_ascii=False))
         ok(len(sillat) == 3 and all(s['lahde'] == 'arvio' and s['alikulku'] == 4 and s['este'] is False for s in sillat), 'Näsijärvi: kolme siltaa, kaikilla arvioitu kansi 4 m (alaraja kuten ennen), eikä yksikään ole este')
         ok(await page.evaluate('Tormays.useEstimates()') is False and await page.evaluate('Tormays.lowBridges().length') == 0 and await page.evaluate('Tormays.boatHeight()') == 5.24, 'Näsijärvi: arvioitu kansi ei ole este Repalle (5,24 m)')
-        await page.evaluate(AJA, [327687 + dE, 6822330 + dN, 0])
+        await page.evaluate(AJA, [327816 + dE, 6822180 + dN, 0])
         for _ in range(80):
             st = await page.evaluate(PAIKKA)
-            if st['jaa'] or st['n'] > 6822420 + dN:   # 20 m sillan linjan ohi: perä on kannen alta pois (keksitty ranta on 50 m sillasta)
+            if st['jaa'] or st['n'] > 6822265 + dN:   # 20 m sillan linjan ohi: perä on kannen alta pois
                 break
             await page.wait_for_timeout(250)
-        ok(st['n'] > 6822420 + dN and st['osumia'] == 0 and st['osuma'] is None, 'Näsijärvi: Repa ajaa arvioidun sillan ali kuten ennen (N %.0f, sillan linja %d)' % (st['n'], 6822400 + dN))
+        ok(st['n'] > 6822265 + dN and st['osumia'] == 0 and st['osuma'] is None, 'Näsijärvi: Repa ajaa arvioidun sillan ali kuten ennen (N %.0f, sillan linja %d)' % (st['n'], 6822245 + dN))
         ok(not loki, 'Näsijärvi: yhtään siltaa ei kirjattu esteeksi')
         print('ERRS', errs[:6])
         ok(len(errs) == 0, 'Näsijärvi: ei sivuvirheitä')

@@ -67,6 +67,16 @@ AJO = '''JSON.parse(JSON.stringify({ alue: __sim.alue.id, o: __sim.origin, x: __
   ll: Paikka.worldToLonLat(__sim.S.x, __sim.S.y), rooli: __sim.crew.role, koodi: __sim.crew.code, sillat: __sim.sillat().length, tarkistus: __sim.vedenpintaTarkistus }))'''
 
 
+# Käytössä olevan veneen luvut moduuleista ja veneestä riippuvat tekstit
+VENE = '''JSON.parse(JSON.stringify({ massa: Liike.SETTINGS.massKg, syvays: Liike.SETTINGS.draftM, kasky: Liike.SETTINGS.orderMaxKn, pohja: Pohja.HALF_LEN, aallot: Aallot.HULL.massKg,
+  runko: (function () { var a = 1e9, b = -1e9; Tormays.hullPolygon().forEach(function (q) { a = Math.min(a, q[0]); b = Math.max(b, q[0]); }); return b - a; })(),
+  istuimet: Array.from(document.querySelectorAll('#segEye button small')).map(function (x) { return x.textContent; }), vapaa: document.getElementById('bFree').title }))'''
+# Näkyvä vene ja silmäpiste ajossa
+MALLI = '''JSON.parse(JSON.stringify({ virhe: __view.boatModel().error, puuttuu: __view.boatModel().mitat ? __view.boatModel().mitat.puuttuu : null, rooli: __view.eyeRole(),
+  eye: [__view.settings.eyeX, __view.settings.eyeY, __view.settings.eyeStandZ, __view.settings.eyeSitZ], pivot: __view.settings.pivotX, wl: __view.settings.waterlineZ, kamera: __view.camera.position.toArray(),
+  nimi: (__view.rig.children.filter(function (c) { return /^Pv/.test(c.name); })[0] || {}).name, repa: __view.rig.children.some(function (c) { return c.name === 'Pv417_Repa' || /runko/i.test(c.name); }), heittimet: __view.veneenHeittimet() }))'''
+
+
 def paketin_pyynnot(page, alku):
     """Palauttaa (oikeat, väärät): pyynnöt, jotka alkavat annetulla osoitteella, ja muut aineistopyynnöt."""
     omat = [u for u in page.pyynnot if u.startswith(PAKETTI)]
@@ -88,11 +98,24 @@ async def yksin(b):
     ok('Muroleen kanavalle asti' in t['ohje'] and 'Ratinan suvannosta Lempäälän kanavalle' in t['ohje'], 'ohje kertoo alueiden kattavuuden (Murole ja Lempäälän kanava)')
     ok(t['h1'] and t['ex'] == 'h1' and t['vapaa'] == 'Mustalahdesta, ei reittiä', 'Näsijärvellä demoreitti on valittuna ja vapaa ajo lähtee Mustalahdesta')
     ok(t['vesi'] == 95.5 and t['base'] == PAKETTI and t['vec'] == 'nasijarvi.pmtiles' and t['g3'] == 95.5 and t['arvio'] is False, 'Näsijärvi: vedenpinta 95,5, paketti juuressa, nasijarvi.pmtiles')
+    v = await ev(p, VENE)
+    ok(t['vene'] == 'repa' and t['korkeus'] == 5.24 and v['massa'] == 15500 and v['syvays'] == 1.1 and v['kasky'] == 35 and abs(v['runko'] - 13.52) < 0.01 and v['pohja'] == 6.5 and v['aallot'] == 15500 and v['istuimet'] == ['vasen istuin', 'oikea istuin'] and v['vapaa'].startswith('Jetit vapaalle'),
+       'Näsijärvi: vene Repa, ja liikemalli, törmäysrunko, pohjakosketus, aallokon vaste ja tekstit ovat Repan kuten ennen')
     # vapaa ajo Näsijärvellä
     await p.evaluate('''() => { document.querySelector('#segScene button[data-v="own"]').click(); document.querySelector('#segEx button[data-v="free"]').click(); document.getElementById('startBtn').click(); }''')
     ok(await odota_ajoa(p), 'Näsijärvi: vapaa ajo käynnistyy')
     a = await ev(p, AJO)
     ok(a['o'] == {'e': 327184, 'n': 6823553} and abs(a['hdg'] - 350) < 1 and a['nimi'] == 'Vapaa ajo, Mustalahti', 'Näsijärvi: lähtö Mustalahdesta ennallaan (origo %s, suunta %.0f)' % (a['o'], a['hdg']))
+    ok(await odota(p, '__view.boatModel().loaded', True, 30), 'Näsijärvi: Repan GLB-malli latautuu (%s)' % await ev(p, '__view.boatModel().url'))
+    m = await ev(p, MALLI)
+    ok(m is not None and m['nimi'] == 'Pv417_Repa' and m['rooli'] == 'nav' and m['eye'] == [6.1, -0.75, 3.5, 3.45] and m['pivot'] == 5 and m['wl'] == 0.78 and m['heittimet'] is None and m['puuttuu'] is None,
+       'Näsijärvi: näkyvä vene on Pv417_Repa ja silmäpiste navigoijan paikka kuten ennen (x 6,1, y -0,75, seisten 3,50 ja istuen 3,45 m)')
+    await p.evaluate('() => document.getElementById("mEye").click()'); await p.wait_for_timeout(300)
+    m2 = await ev(p, MALLI)
+    ok(m2['rooli'] == 'helm' and m2['eye'][:2] == [6.1, 0.75] and [round(x, 6) for x in m2['kamera']] == [1.1, 2.72, 0.75], 'Näsijärvi: ruorimiehen silmäpiste oikealla kuten ennen (kamera %s)' % [round(x, 3) for x in m2['kamera']])
+    await p.evaluate('() => document.getElementById("mEye").click()')
+    await p.evaluate('() => { Liike.setFree(__sim.S, true); }'); await p.wait_for_timeout(1500)
+    ok(await ev(p, 'document.getElementById("ordSpd").textContent') == 'Jetit vapaalla', 'Näsijärvi: käskyrivin teksti monikossa kuten ennen: Jetit vapaalla')
     oikeat, vaarat = paketin_pyynnot(p, PAKETTI)
     ok(len(oikeat) > 0 and not vaarat and any(u.endswith('/nasijarvi.pmtiles') for u in oikeat), 'Näsijärvi: aineistopyynnöt paketin juureen (%d kpl, tiedostot %s)' % (len(oikeat), sorted(set(u.rsplit('/', 1)[1] for u in oikeat))))
     # vaihto Pyhäjärvelle aloitusnäytöltä: sivu latautuu uudelleen ja valinta säilyy
@@ -105,15 +128,34 @@ async def yksin(b):
     await p.reload(); await p.wait_for_timeout(1000)
     t = await ev(p, TILA)
     ok(t['alue'] == 'pyhajarvi' and t['napit'][1][1], 'valinta säilyy sivun uudelleenlatauksen yli')
-    ok('Pv417 Repa Pyhäjärvellä.' in t['ala'] and t['vene'] == 'repa' and 'Pv135 Turva' in t['ohje'], 'Pyhäjärvi: alaotsikko ja ohje (vene Repa, kunnes Turvan malli on valmis)')
-    ok(t['h1'] is False and t['ex'] == 'free' and t['vapaa'] == 'Laukontorilta, ei reittiä' and 'Laukontorilta' in t['info'] and 'ei ole demoreittiä' in t['ohje'], 'Pyhäjärvi: demoreittiä ei tarjota, valittuna vapaa ajo Laukontorilta')
-    ok(t['vesi'] == 77.2 and t['base'] == PAKETTI + 'pyhajarvi/' and t['vec'] == 'pyhajarvi.pmtiles' and t['g3'] == 77.2 and t['arvio'] is True and t['korkeus'] == 5.24, 'Pyhäjärvi: vedenpinta 77,2, paketti pyhajarvi/, pyhajarvi.pmtiles, veneen korkeus 5,24 m')
+    ok('Pv135 Turva Pyhäjärvellä.' in t['ala'] and t['vene'] == 'turva' and 'Kunnes sen malli' not in t['ohje'], 'Pyhäjärvi: alaotsikko ja vene Pv135 Turva (ohjeessa ei enää varaveneen mainintaa)')
+    ok(t['h1'] is False and t['ex'] == 'free' and t['vapaa'] == 'Ratinan suvannosta, ei reittiä' and 'Ratinan suvannosta' in t['info'] and 'ei ole demoreittiä' in t['ohje'], 'Pyhäjärvi: demoreittiä ei tarjota, valittuna vapaa ajo Ratinan suvannosta')
+    ok(t['vesi'] == 77.2 and t['base'] == PAKETTI + 'pyhajarvi/' and t['vec'] == 'pyhajarvi.pmtiles' and t['g3'] == 77.2 and t['arvio'] is True and t['korkeus'] == 3.46, 'Pyhäjärvi: vedenpinta 77,2, paketti pyhajarvi/, pyhajarvi.pmtiles, veneen korkeus 3,46 m (Turva, masto ylhäällä)')
+    v = await ev(p, VENE)
+    ok(v['massa'] == 3300 and v['syvays'] == 0.45 and v['kasky'] == 32 and abs(v['runko'] - 7.98) < 0.03 and v['pohja'] == 3.9 and v['aallot'] == 3300 and v['istuimet'] == ['oikea satulaistuin', 'vasen satulaistuin, ohjauspyörä'] and v['vapaa'].startswith('Jetti vapaalle'),
+       'Pyhäjärvi: liikemalli, törmäysrunko, pohjakosketus, aallokon vaste ja tekstit ovat Turvan (massa %s kg, syväys %s m, runko %.2f m)' % (v['massa'], v['syvays'], v['runko']))
     p.pyynnot.clear()
     await p.evaluate('''() => { document.querySelector('#segScene button[data-v="own"]').click(); document.getElementById('startBtn').click(); }''')
     ok(await odota_ajoa(p), 'Pyhäjärvi: vapaa ajo käynnistyy')
     await p.wait_for_timeout(1500)
     a = await ev(p, AJO)
-    ok(abs(a['ll']['lon'] - 23.7626) < 1e-4 and abs(a['ll']['lat'] - 61.4955) < 1e-4 and abs(a['hdg'] - 210) < 1 and a['nimi'] == 'Vapaa ajo, Laukontori', 'Pyhäjärvi: lähtö Laukontorilta (%.4f E, %.4f N, suunta %.0f)' % (a['ll']['lon'], a['ll']['lat'], a['hdg']))
+    ok(abs(a['ll']['lon'] - 23.764682) < 1e-4 and abs(a['ll']['lat'] - 61.494183) < 1e-4 and abs(a['hdg'] - 262) < 1.5 and a['nimi'] == 'Vapaa ajo, Ratinan suvanto', 'Pyhäjärvi: lähtö Ratinan suvannon itäosasta (%.4f E, %.4f N, suunta %.0f)' % (a['ll']['lon'], a['ll']['lat'], a['hdg']))
+    # Turvan malli latautuu ja silmäpisteet mitataan mallista: ruorimies vasemmalla etuistuimella, navigoija oikealla
+    ok(await odota(p, '__view.boatModel().loaded', True, 30), 'Pyhäjärvi: Turvan GLB-malli latautuu (%s)' % await ev(p, '__view.boatModel().url'))
+    m = await ev(p, MALLI)
+    ok(m is not None and m['virhe'] is None and m['puuttuu'] == [] and m['nimi'] == 'Pv135_Turva' and not m['repa'], 'näkyvä vene on Pv135_Turva, eikä Repan mallia tai runkoa ole näkymässä')
+    ok(m['rooli'] == 'nav' and abs(m['eye'][0] - 3.546) < 0.02 and abs(m['eye'][1] - 0.389) < 0.02 and abs(m['eye'][2] - 2.322) < 0.02 and m['pivot'] == 3.0 and m['wl'] == 0.45, 'oletussilmäpiste on navigoijan paikka oikealla etuistuimella (x %.2f, y %.2f, seisten %.2f m köliviivasta)' % (m['eye'][0], m['eye'][1], m['eye'][2]))
+    await p.evaluate('() => document.getElementById("mEye").click()'); await p.wait_for_timeout(300)
+    m2 = await ev(p, MALLI)
+    ok(m2['rooli'] == 'helm' and abs(m2['eye'][1] + 0.389) < 0.02 and abs(m2['kamera'][2] + 0.389) < 0.02 and abs(m2['kamera'][1] - (2.322 - 0.45)) < 0.02, 'valikon silmäpisteen vaihto siirtää kameran ruorimiehen paikalle vasemmalle (y %.2f, silmä %.2f m vedestä)' % (m2['eye'][1], m2['kamera'][1]))
+    await p.evaluate('() => document.getElementById("mSeat").click()'); await p.wait_for_timeout(300)
+    m3 = await ev(p, MALLI)
+    ok(abs(m3['kamera'][1] - (2.111 - 0.45)) < 0.02, 'Istuen: silmä %.2f m vedestä (istuintyynyn yläpinta + 0,74 m)' % m3['kamera'][1])
+    await p.evaluate('() => { document.getElementById("mSeat").click(); document.getElementById("mEye").click(); }')
+    ok(m['heittimet'] is not None and m['heittimet']['helm']['z'] < 0 and m['heittimet']['nav']['z'] > 0 and abs(m['heittimet']['helm']['y'] - (2.887 - 0.45)) < 0.03, 'valonheittimet ovat mallin hakuvalojen kohdalla targakaaressa: ruorimiehen vasemmalla, navigoijan oikealla')
+    await p.evaluate('() => { Liike.setFree(__sim.S, true); }'); await p.wait_for_timeout(1500)
+    ok(await ev(p, 'document.getElementById("ordSpd").textContent') == 'Jetti vapaalla', 'käskyrivin teksti yksikössä: Jetti vapaalla')
+    await p.evaluate('() => { Liike.setFree(__sim.S, false); }')
     ok(a['tarkistus'] is not None and a['tarkistus']['asetus'] == 77.2, 'vedenpinnan tarkistus ajettiin (korkeusmalli %s, ei aineistoa tässä testissä)' % a['tarkistus']['korkeusmalli'])
     oikeat, vaarat = paketin_pyynnot(p, PAKETTI + 'pyhajarvi/')
     tiedostot = sorted(set(u.rsplit('/', 1)[1] for u in oikeat))
@@ -160,7 +202,9 @@ async def miehisto(b):
     await nav.wait_for_timeout(1500)
     h, n = await ev(helm, AJO), await ev(nav, AJO)
     ok(h['alue'] == 'pyhajarvi' and n['alue'] == 'pyhajarvi' and h['o'] == n['o'], 'ruorimies ja navigoija ovat samalla alueella ja samassa origossa (%s, %s)' % (h['alue'], n['alue']))
-    ok(abs(n['ll']['lat'] - 61.4955) < 2e-4 and abs(n['ll']['lon'] - 23.7626) < 2e-4, 'navigoijan alus on Laukontorilla (%.4f N)' % n['ll']['lat'])
+    ok(abs(n['ll']['lat'] - 61.494183) < 2e-4 and abs(n['ll']['lon'] - 23.764682) < 2e-4, 'navigoijan alus on Ratinan suvannon lähtöpaikassa (%.4f N)' % n['ll']['lat'])
+    hv, nv = await ev(helm, '[__sim.vene.id, __view.eyeRole()]'), await ev(nav, '[__sim.vene.id, __view.eyeRole()]')
+    ok(hv == ['turva', 'helm'] and nv == ['turva', 'nav'], 'miehistötila Turvalla: ruorimies katsoo ruorimiehen istuimelta ja navigoija navigoijan istuimelta (%s, %s)' % (hv, nv))
     oikeat, vaarat = paketin_pyynnot(nav, PAKETTI + 'pyhajarvi/')
     ok(len(oikeat) > 0 and not vaarat, 'navigoijan aineistopyynnöt osoitteeseen pyhajarvi/ (%d kpl, muualle %d)' % (len(oikeat), len(vaarat)))
     # kouluttaja liittyy kesken ajon toiselta alueelta
@@ -194,7 +238,7 @@ async def miehisto(b):
     await helm.evaluate('document.getElementById("startBtn").click()')
     ok(await odota_ajoa(helm) and await odota_ajoa(nav), 'ajo käynnistyy molemmilla')
     h, n = await ev(helm, AJO), await ev(nav, AJO)
-    ok(h['alue'] == 'pyhajarvi' and n['alue'] == 'pyhajarvi' and h['nimi'] == 'Vapaa ajo, Laukontori' and n['nimi'] == 'Vapaa ajo, Laukontori', 'molemmat ajavat Pyhäjärvellä (Vapaa ajo, Laukontori)')
+    ok(h['alue'] == 'pyhajarvi' and n['alue'] == 'pyhajarvi' and h['nimi'] == 'Vapaa ajo, Ratinan suvanto' and n['nimi'] == 'Vapaa ajo, Ratinan suvanto', 'molemmat ajavat Pyhäjärvellä (Vapaa ajo, Ratinan suvanto)')
     await helm.evaluate('localStorage.removeItem("sim.alue")')
     print('ERRS', errs[:6])
     ok(len(errs) == 0, 'miehistö, ruorimiehen vaihto: ei sivuvirheitä')
@@ -230,10 +274,10 @@ async def tyhjat_listat(b):
     # Osuma sillan kanteen (testikoukku __sim.onCollision): ilmoitus kertoo sillan alikulkukorkeuden ja aluksen korkeuden.
     # Ajoa kertyy ensin muutama sekunti, jotta purku syntyy (heti päättyvä ajo ei tuota purkua).
     await page.wait_for_timeout(4000)
-    await page.evaluate('''() => { __sim.S.v = 3; __sim.onCollision({ kind: 'silta', type: 'tormays', kn: 6, x: __sim.S.x, y: __sim.S.y + 8, e: __sim.S.x + __sim.origin.e, n: __sim.S.y + 8 + __sim.origin.n, clear: 2.81, src: 'arvio', name: 'Vuolteenkatu' }); }''')
+    await page.evaluate('''() => { __sim.S.v = 3; __sim.onCollision({ kind: 'silta', type: 'tormays', kn: 6, x: __sim.S.x, y: __sim.S.y + 8, e: __sim.S.x + __sim.origin.e, n: __sim.S.y + 8 + __sim.origin.n, clear: 3.0, src: 'taulukko', name: 'Vuolteen silta' }); }''')
     g = await ev(page, 'JSON.parse(JSON.stringify({ piilossa: document.getElementById("groundBanner").hidden, otsikko: document.getElementById("groundTitle").textContent, teksti: document.getElementById("groundText").textContent, jatka: !document.getElementById("groundGo").hidden, v: __sim.S.v, jaa: __sim.frozen }))')
     print('ilmoitus:', g['teksti'])
-    ok(g['piilossa'] is False and g['otsikko'] == 'Törmäys' and 'sillan kanteen 6,0 kn' in g['teksti'] and 'Vuolteenkatu' in g['teksti'] and 'arviolta 2,8 m' in g['teksti'] and '5,24 m' in g['teksti'] and g['v'] == 0 and g['jaa'] is True and g['jatka'],
+    ok(g['piilossa'] is False and g['otsikko'] == 'Törmäys' and 'sillan kanteen 6,0 kn' in g['teksti'] and 'Vuolteen silta' in g['teksti'] and 'alikulkukorkeus on 3,0 m' in g['teksti'] and '3,46 m' in g['teksti'] and g['v'] == 0 and g['jaa'] is True and g['jatka'],
        'osuma sillan kanteen pysäyttää aluksen ja ilmoitus kertoo sillan, alikulkukorkeuden ja aluksen korkeuden')
     await page.evaluate('document.getElementById("groundBtn").click()'); await page.wait_for_timeout(800)
     d = await ev(page, 'document.getElementById("dbCollisions") ? document.getElementById("dbCollisions").textContent : ""')

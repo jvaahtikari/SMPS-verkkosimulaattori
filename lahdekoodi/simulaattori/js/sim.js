@@ -11,7 +11,9 @@
 (function (root) {
   'use strict';
   var P = root.Paikka, L = root.Liike, H = root.Harjoitus, KN = L.KN, RAD = Math.PI / 180;
-  var AL = root.Alue, ALUE = AL.nyt(), VENE = AL.vene();   // valittu alue ja käytössä oleva vene (alue.js): Pyhäjärvellä Repa, kunnes Turvan malli on valmis
+  var AL = root.Alue, ALUE = AL.nyt(), VENE = AL.vene();   // valittu alue ja käytössä oleva vene (alue.js): Näsijärvellä Pv417 Repa ja Pyhäjärvellä Pv135 Turva
+  // Veneestä riippuvat sanamuodot (alue.js, veneen osa tekstit). Oletukset ovat Repan: kaksi vesisuihkua, navigoija vasemmalla ja ruorimies oikealla.
+  var TXT = (AL.veneenOsa && AL.veneenOsa('tekstit')) || {}, SUIHKUT = TXT.suihkut || 'Jetit';
   var doc = document;
   function $(id) { return doc.getElementById(id); }
   var qs = new URLSearchParams(location.search);
@@ -320,6 +322,13 @@
       c.classList.toggle('on', !!a && a.id === ALUE.id); if (a && sm) setText(sm, a.kuvaus);
     });
     setText($('subText'), VENE.nimi + ' ' + ALUE.nimiAdessiivi + '. Navigointiharjoitus päivällä ja yöllä, yksin, kahdestaan tai kouluttajan kanssa.');
+    // veneestä riippuvat tekstit: istuimet silmäpisteen valinnassa, vesisuihkun ohje ja ohjetekstin kohdat (Repalla sivun omat tekstit)
+    if (TXT.istuinNav) { var sn = doc.querySelector('#segEye button[data-v="nav"] small'); if (sn) setText(sn, TXT.istuinNav); }
+    if (TXT.istuinHelm) { var sh = doc.querySelector('#segEye button[data-v="helm"] small'); if (sh) setText(sh, TXT.istuinHelm); }
+    if (TXT.vapaaOhje) { $('bFree').setAttribute('title', TXT.vapaaOhje); if ($('helpFree')) setText($('helpFree'), 'N: ' + TXT.vapaaOhje.replace(/ \(näppäin N\)/, '').replace(/^J/, 'j') + ' Nopeus- tai suuntakäsky kytkee sen.'); }
+    if (TXT.heittimet && $('helpSpot')) setText($('helpSpot'), TXT.heittimet);
+    // valonheittimien napit istumajärjestykseen: jos ruorimies istuu vasemmalla, Ruori-nappi on vasemmalla
+    if (TXT.puoliHelm === 'vasen' && $('spot2Btn').previousElementSibling === $('spotBtn')) $('spotBox').insertBefore($('spot2Btn'), $('spotBtn'));
     var t = AL.lista().map(function (a) { return a.kattavuus; }).join(' ja ') + '. Alueen vaihto lataa sivun uudelleen.';
     if (!ALUE.harjoitus) t += ' ' + ALUE.nimiAdessiivi + ' ei ole demoreittiä. Valitse vapaa ajo tai oma reitti.';
     if (av && av.id !== VENE.id) t += ' Alueen vene on ' + av.nimi + '. Kunnes sen malli on simulaattorissa, alueella ajetaan veneellä ' + VENE.nimi + '.';
@@ -740,7 +749,7 @@
     G.meri = root.Aallot ? root.Aallot.createMeri() : null;
     G.nightG3 = false; G.nightOff = false;
     G.night.lastT = -1e9; G.night.dusk = null; G.night.plotNight = null; G.spotSel = null; if (G.valot) { ['helm', 'nav'].forEach(function (id) { G.valot.asetaHeitin(id, false); G.valot.asetaSuunta(id, 0); }); spotUi(); }
-    G.view.setEye(6.1, G.eye === 'helm' ? G.view.settings.helmEyeY : -0.75);
+    G.view.setEyeRole(G.eye);   // silmäpiste roolin mukaan käytössä olevan veneen istuimelta (nakyma.js)
     G.view.setGaze(0); if (G.view.isBino()) { G.view.setBinoculars(false); binoUi(false); }
     $('exName').textContent = G.route ? G.route.nimi + (G.route.kuvaus ? ': ' + G.route.kuvaus : '') + (G.route.reverse ? ' (käänteinen)' : '') : 'Vapaa ajo, ' + lahto.nimi;
     setPlotterRoute(G.pl, G.route);
@@ -878,6 +887,7 @@
   }
   function crash() { if (!canCmd()) return; L.crashStop(G.S); }
   // Jetit vapaalle tai kytketyksi (30.10.2026): vapaalla alus ajelehtii, kytkettynä nopeudella 0 ruorimies pitää sen paikallaan
+  // (yhden vesisuihkun veneessä vain pituussuunnassa ja keulan suunnassa: sivuttaisvoimaa ei ole, ks. liike.js holdMaxFyN)
   function freeOrdered(S) { for (var i = S.cmdLog.length - 1; i >= 0; i--) { var k = S.cmdLog[i].kind; if (k === 'vapaa') return true; if (k === 'kytke' || k === 'speed' || k === 'heading' || k === 'stern' || k === 'straight' || k === 'crash') return false; } return false; }
   function toggleFree() { if (!canCmd()) return; L.setFree(G.S, !freeOrdered(G.S)); }
   function setPlotter(on) {
@@ -927,7 +937,7 @@
     $('mAbort').addEventListener('click', function () { $('menu').hidden = true; endRun('aborted'); });
     $('mSeat').addEventListener('click', function () { G.seated = !G.seated; G.view.setSeat(G.seated); toast(G.seated ? 'Istuen' : 'Seisten', 1000); });
     $('mEye').addEventListener('click', function () {
-      G.eye = G.eye === 'nav' ? 'helm' : 'nav'; G.view.setEye(6.1, G.eye === 'helm' ? G.view.settings.helmEyeY : -0.75);
+      G.eye = G.eye === 'nav' ? 'helm' : 'nav'; G.view.setEyeRole(G.eye);
       $('mEye').textContent = 'Silmäpiste: ' + (G.eye === 'nav' ? 'navigoija' : 'ruorimies'); spotUi();
     });
     $('mHelp').addEventListener('click', function () { $('helpText').hidden = !$('helpText').hidden; });
@@ -1381,7 +1391,7 @@
     var S = G.S;
     setText($('clock'), fmtClock(S.clockMs)); if (G.pl && G.pl.setClock) G.pl.setClock(S.clockMs);
     var freeOrd = freeOrdered(S);
-    setText($('ordHdg'), L.orderHeadingText(S)); setText($('ordSpd'), freeOrd ? 'Jetit vapaalla' : L.speedText(S.orderSpeedKn));
+    setText($('ordHdg'), L.orderHeadingText(S)); setText($('ordSpd'), freeOrd ? SUIHKUT + ' vapaalla' : L.speedText(S.orderSpeedKn));
     var bf = $('bFree'); if (bf.getAttribute('aria-pressed') !== String(freeOrd)) { bf.setAttribute('aria-pressed', String(freeOrd)); setText(bf, freeOrd ? 'Kytke' : 'Vapaa'); }
     // peruutuksessa (käsketty nopeus alle 0) suuntanapit ovat Perä vasen ja Perä oikea ja Loiva-nappi on Suoraan
     var rev = S.orderSpeedKn < 0;
@@ -1551,10 +1561,10 @@
     var solo = G.crew.role === 'solo', sel = spotSel(), hs = G.valot.heitin(sel);
     var b1 = $('spotBtn'), b2 = $('spot2Btn');
     if (solo) {
-      setText(b1, 'Navi'); setText(b2, 'Ruori'); b2.hidden = false;   // istumajärjestyksessä: navigoija vasemmalla, ruorimies oikealla
+      setText(b1, 'Navi'); setText(b2, 'Ruori'); b2.hidden = false;   // istumajärjestyksessä: Repalla navigoija vasemmalla ja ruorimies oikealla, Turvalla toisin päin (areaTexts vaihtaa nappien järjestyksen)
       b1.setAttribute('aria-pressed', G.valot.heitin('nav').on ? 'true' : 'false'); b2.setAttribute('aria-pressed', G.valot.heitin('helm').on ? 'true' : 'false');
       b1.classList.toggle('sel', sel === 'nav'); b2.classList.toggle('sel', sel === 'helm');
-      b1.setAttribute('aria-label', 'Navigoijan valonheitin (vasen) päälle tai pois'); b2.setAttribute('aria-label', 'Ruorimiehen valonheitin (oikea) päälle tai pois');
+      b1.setAttribute('aria-label', 'Navigoijan valonheitin (' + (TXT.puoliNav || 'vasen') + ') päälle tai pois'); b2.setAttribute('aria-label', 'Ruorimiehen valonheitin (' + (TXT.puoliHelm || 'oikea') + ') päälle tai pois');
     } else {
       setText(b1, 'Valonheitin'); b2.hidden = true; b1.classList.remove('sel');
       b1.setAttribute('aria-pressed', hs.on ? 'true' : 'false'); b1.setAttribute('aria-label', 'Oma valonheitin päälle tai pois (näppäin H)');
@@ -2073,7 +2083,7 @@
       var ar = an.aids.filter(function (a) { return a.tyyppi === 'Viitta'; }).map(function (a) {
         return '<tr><td>' + esc(a.nimi || a.numero) + '</td><td class="n">' + Math.round(a.seenSec) + ' s</td><td class="n">' + (a.firstSeenD == null ? '–' : Math.round(a.firstSeenD) + ' m') + '</td><td class="n">' + Math.round(a.minD) + ' m ' + (a.side > 0 ? 'oik' : 'vas') + '</td></tr>';
       }).join('');
-      h.push('<div class="db-sec"><h2>4. Sivuutetut viitat</h2><p class="dim">Näkyvissä ennen sivuutusta: alle 700 m, kuvakentässä, ei maaston, rungon tai ohjaamon peitossa.</p>' +
+      h.push('<div class="db-sec"><h2>4. Sivuutetut viitat</h2><p class="dim">Näkyvissä ennen sivuutusta: alle 700 m, kuvakentässä, ei maaston, ' + (TXT.peitto || 'rungon tai ohjaamon') + ' peitossa.</p>' +
         (ar ? '<div class="tblwrap"><table class="db"><thead><tr><th>Viitta</th><th class="n">Näkyi</th><th class="n">Ensi näkö</th><th class="n">Sivuutus</th></tr></thead><tbody>' + ar + '</tbody></table></div>' : '<p>Ei sivuutettuja viittoja.</p>') + '</div>');
     }
     // komentoloki: vapaassa ajossa aika, komento ja aluksen suunta ja nopeus komennon hetkellä, reittiajossa komennon paikka suhteessa käännöspisteeseen

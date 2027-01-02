@@ -16,6 +16,9 @@
  * Esteet luetaan z16-ruuduista (vesieste-kerros, Laiturit3D.tileItems) alle 300 m:n päästä aluksesta ja pidetään TM35FIN-koordinaateissa (E, N), joten maailmakoordinaatiston
  * origon siirto ei vaikuta niihin. Sillat saadaan Sillat3D-moduulilta (spans), jotta vain 3D-näkymässä piirretyt pilarit ovat esteitä.
  *
+ * Veneet (2.1.2027): runkopolygonin oletus on Pv417 Repa. Jos käytössä olevalla veneellä on veneiden taulukossa osa runko (alue.js, Alue.veneenOsa),
+ * polygoni rakennetaan sen ääriviivasta (kansiviiva, keulaX, pera) ja kääntöpisteestä (pivotX). Pyhäjärvellä vene on Pv135 Turva.
+ *
  * Päätös (nopeus): kosketus alle 1,0 kn nopeudella on "kosketus", yli 1,0 kn on "törmäys". Päätöksen tekee kutsuja (sim.js), tämä moduuli palauttaa osuman ja
  * nopeusrajan. Moduulin puhtaat funktiot (hullPolygon, intersectHull, rectFrom, buildTile) toimivat myös Nodessa testejä varten. */
 (function (root) {
@@ -31,12 +34,17 @@
   // Kansiviivan puolileveys (hull_offsets.json deck_edge, mallin x peräpeilistä keulaan), keulan kärki (stem) ja uimataso (swim_platform). y positiivinen oikealle (SB).
   var DECK = [[0.0, 2.2053], [1.0, 2.2053], [2.0, 2.2065], [3.0, 2.2082], [4.0, 2.2087], [5.0, 2.2017], [6.0, 2.1655], [7.0, 2.0834], [8.0, 1.9397], [9.0, 1.7327], [10.0, 1.463], [11.0, 1.1123], [12.0, 0.5389], [12.25, 0.02]];
   var BOW_X = 12.257, PLATFORM = [[0.0, 1.87], [-1.26, 1.36]];   // uimataso: puolileveys peräpeilissä 1,87 m ja perässä 1,36 m
+  // Muu vene: ääriviiva veneiden taulukosta (osa runko). Kansiviiva on perästä keulaan kuten DECK, pera on peräkannen kulmat peräpeilin takana kuten PLATFORM.
+  (function () {
+    var AL = root.Alue || (typeof require !== 'undefined' ? require('./alue.js') : null), rk = AL && AL.veneenOsa ? AL.veneenOsa('runko') : null;
+    if (rk && rk.kansiviiva && rk.kansiviiva.length > 1) { DECK = rk.kansiviiva; BOW_X = rk.keulaX; PLATFORM = rk.pera || []; PIVOT_X = rk.pivotX; }
+  })();
   // Palauttaa polygonin kärjet [x, y] aluksen koordinaatistossa (x eteen kääntöpisteestä, y oikealle), vastapäivään katsottuna ylhäältä (x oikealle, y ylös: y = vasen)
   function hullPolygon() {
     var sb = [], pts = [], i;
     sb.push([BOW_X - PIVOT_X, 0]);
     for (i = DECK.length - 1; i >= 0; i--) sb.push([DECK[i][0] - PIVOT_X, DECK[i][1]]);
-    sb.push([PLATFORM[0][0] - PIVOT_X, PLATFORM[0][1]], [PLATFORM[1][0] - PIVOT_X, PLATFORM[1][1]]);
+    for (i = 0; i < PLATFORM.length; i++) sb.push([PLATFORM[i][0] - PIVOT_X, PLATFORM[i][1]]);
     // oikea laita keulasta perään, sitten vasen laita perästä keulaan
     for (i = 0; i < sb.length; i++) pts.push([sb[i][0], sb[i][1]]);
     for (i = sb.length - 1; i >= 1; i--) pts.push([sb[i][0], -sb[i][1]]);

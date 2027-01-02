@@ -2,11 +2,17 @@
  *
  * Pohjakosketus syntyy, kun aluksen keula tai keskipiste on (1) Traficomin syvyysalueella, jonka suurin syvyys (DRVAL2, kenttä ylin)
  * on pienempi kuin syväys (oletus 1,1 m, Liike.SETTINGS.draftM), tai (2) maa-alueella, jonka maastomallin korkeus on yli 0,35 m järven
- * pinnan yläpuolella (kutsuja antaa korkeusfunktion). Syvyysalueet luetaan z16-ruuduista aluksen edestä ennakkoon. */
+ * pinnan yläpuolella (kutsuja antaa korkeusfunktion). Syvyysalueet luetaan z16-ruuduista aluksen edestä ennakkoon.
+ * Keulan tarkistuspiste on HALF_LEN metriä kääntöpisteen edessä: Repalla 6,5 m, muulla veneellä veneiden taulukosta (alue.js, osa runko, pohjaPuolipituus).
+ * Syväys on käytössä olevan veneen (Liike.SETTINGS.draftM: Repa 1,1 m, Turva 0,45 m). */
 (function (root) {
   'use strict';
   var Z = 16, tiles = new Map(), pending = new Set(), MAX_TILES = 120;
   var LAND_M = 0.35, HALF_LEN = 6.5;
+  (function () {
+    var AL = root.Alue || (typeof require !== 'undefined' ? require('./alue.js') : null), rk = AL && AL.veneenOsa ? AL.veneenOsa('runko') : null;
+    if (rk && rk.pohjaPuolipituus > 0) HALF_LEN = rk.pohjaPuolipituus;
+  })();
 
   function inRing(ring, x, y) {
     var inside = false, n = ring.length / 2;
@@ -115,6 +121,6 @@
   }
   function clear() { tiles.clear(); pending.clear(); }
   function ready(x, y) { var c = tileOf(x, y); return tiles.has(c.tx + '/' + c.ty); }
-  var api = { preload: preload, depthAt: depthAt, near: near, inFairway: inFairway, check: check, clear: clear, ready: ready, inPoly: inPoly, LAND_M: LAND_M };
+  var api = { preload: preload, depthAt: depthAt, near: near, inFairway: inFairway, check: check, clear: clear, ready: ready, inPoly: inPoly, LAND_M: LAND_M, HALF_LEN: HALF_LEN };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Pohja = api;
 })(typeof window !== 'undefined' ? window : globalThis);

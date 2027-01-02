@@ -50,6 +50,13 @@
                               // näkyvien veneiden on oltava samat. Googlen fotogrammetriaveneet olivat lisäksi sulaneita möykkyjä omien veneiden rinnalla.
   };
 
+  // Muu vene kuin Repa (veneiden taulukon osat malli ja runko, alue.js): silmän oletuspaikka navigoijan istuimelta. Ajossa sim.js antaa silmän paikan näkymästä joka kuvalla.
+  (function () {
+    var vm = AL && AL.veneenOsa ? AL.veneenOsa('malli') : null, vr = AL && AL.veneenOsa ? AL.veneenOsa('runko') : null, si = vm && vm.vara ? vm.vara.silma : null;
+    if (!si || !vr) return;
+    SETTINGS.eyeFwdM = si.nav.x - vr.pivotX; SETTINGS.eyeStbdM = si.nav.y; SETTINGS.eyeStandM = si.seisten - vr.vesiviivaZ; SETTINGS.eyeSitM = si.istuen - vr.vesiviivaZ;
+  })();
+
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function norm360(d) { return ((d % 360) + 360) % 360; }
 

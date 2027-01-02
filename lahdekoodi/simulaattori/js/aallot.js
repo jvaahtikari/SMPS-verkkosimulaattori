@@ -26,6 +26,9 @@
  * Vaste on toisen kertaluvun jousi-vaimennin (nousu, nyökkäys, kallistus), jonka jäykkyys ja vaimennus vaihtuvat uppoumasta liukuun.
  * Liikemallille annetaan pitkittäisvoima (lisävastus ja aallon rinteen työntö) ja kääntymisen häiriö (S.waveFx, S.waveYaw).
  *
+ * Veneet (2.1.2027): rungon vasteen luvut (HULL) ovat Pv417 Repan. Jos käytössä olevalla veneellä on veneiden taulukossa osa aallot (alue.js,
+ * Alue.veneenOsa), sen luvut korvaavat ne (Pyhäjärvellä Pv135 Turva: lyhyempi ja kevyempi runko, nopeampi vaste). Repan arvoilla laskenta on sama kuin ennen.
+ *
  * Moduuli toimii selaimessa (window.Aallot) ja Nodessa (module.exports: kaavat testattavissa). */
 (function (root) {
   'use strict';
@@ -123,8 +126,14 @@
     surge: [0.55, 0.15],                           // aallon rinteen työntö (osuus m g x rinne)
     addRes: [1.0, 2.5],                            // lisävastuksen kerroin vasta-aallokossa
     yaw: [0.35, 0.05],                             // myötä- ja viistoaallokon kääntävä vaikutus (rad/s rinne-eroa kohti)
-    planeKn: [10, 18], humpKn: [9, 16]
+    planeKn: [10, 18], humpKn: [9, 16],
+    humpPeakKn: [12, 14],                          // liukukynnyksen huippu: nyökkäys on suurimmillaan tällä välillä (nousee humpKn[0]:sta ja laskee humpKn[1]:een)
+    massKg: 15500                                  // aluksen massa aallon rinteen työntöä varten
   };
+  (function () {
+    var AL = root.Alue || (typeof require !== 'undefined' ? require('./alue.js') : null), va = AL && AL.veneenOsa ? AL.veneenOsa('aallot') : null;
+    if (va) for (var k in va) HULL[k] = va[k];
+  })();
   function sm(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
   function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   // JONSWAP-spektri (gamma 3,3) Hs = 1 ja huippujakso tp: 16 komponenttia, amplitudit skaalataan Hs:llä myöhemmin
@@ -161,7 +170,7 @@
       return out;
     }
     function sub(S, h, t) {
-      var kn = Math.abs(S.v) / 0.514444, pl = sm(HULL.planeKn[0], HULL.planeKn[1], kn), hump = sm(HULL.humpKn[0], 12, kn) * (1 - sm(14, HULL.humpKn[1], kn));
+      var kn = Math.abs(S.v) / 0.514444, pl = sm(HULL.planeKn[0], HULL.planeKn[1], kn), hump = sm(HULL.humpKn[0], HULL.humpPeakKn[0], kn) * (1 - sm(HULL.humpPeakKn[1], HULL.humpKn[1], kn));
       var hd = S.hdg * RAD, fx = Math.sin(hd), fy = Math.cos(hd), rx = Math.cos(hd), ry = -Math.sin(hd);
       // aluksen paikka tällä alihetkellä (S.x, S.y on askeleen lopussa, ero on pieni)
       var Lw = HULL.wetSlow + (HULL.wetPlane - HULL.wetSlow) * pl, c0 = HULL.planeAft * pl, B2 = HULL.B / 2;
@@ -184,7 +193,7 @@
       var wr = mix(HULL.rollW), zr = mix(HULL.rollZ), ar = wr * wr * (rs - st.r) - 2 * zr * wr * st.rv;
       st.rv += ar * h; st.r += st.rv * h;
       // voimat liikemallille: aallon rinteen työntö (alamäki eteenpäin) ja lisävastus vasta-aallokossa, kääntävä vaikutus myötä- ja viistoaallokossa
-      var rel = Math.cos(st.to - hd), head = (1 - rel) / 2, m = 15500;
+      var rel = Math.cos(st.to - hd), head = (1 - rel) / 2, m = HULL.massKg;
       var surge = -m * G * Math.sin(ps) * mix(HULL.surge);
       var addR = 0.5 * 1000 * G * Math.pow(st.hs / 2, 2) * HULL.B * mix(HULL.addRes) * head * (S.v > 0 ? 1 : 0) + (t - st.slamT < 0.3 ? st.slam * 2500 : 0);
       S.waveFx = surge - addR;

@@ -7,11 +7,20 @@
  *
  * Vaihe 3n, kerrostila (setOverlay): Google 3D on näkymän alin kerros ja tämä kangas on sen päällä läpinäkyvällä taustalla. Silloin taivas, maastoväri, puusto, laiturit, sillat ja maamerkit
  * eivät piirry (Google näyttää ne), vesi piirretään vain vesipolygoneista (vesimaski3d.js) ja maastoverkko ja rakennukset piirretään vain syvyyspuskuriin (peitto) tai, jos sumukerros on päällä,
- * sumun värisenä ja etäisyydestä riippuvalla peittävyydellä. Kamera irrotetaan rungon keinunnasta ja asetetaan samaan paikkaan ja suuntaan kuin Googlen kamera. */
+ * sumun värisenä ja etäisyydestä riippuvalla peittävyydellä. Kamera irrotetaan rungon keinunnasta ja asetetaan samaan paikkaan ja suuntaan kuin Googlen kamera.
+ *
+ * Veneet (2.1.2027): tämän tiedoston oletukset (SETTINGS, runko.js, mallit/Pv417_Repa.glb, ohjaamon sisätilan käsittely, vanaveden ja roiskeen mitat) ovat
+ * Pv417 Repan. Jos käytössä olevalla veneellä on veneiden taulukossa osat malli ja runko (alue.js, Alue.veneenOsa), näkymä käyttää niitä: GLB-tiedosto,
+ * kääntöpiste ja vesiviiva, silmäpisteet, vanavesi ja roiske tulevat taulukosta, eikä Repan runkoa tai ohjaamon käsittelyä tehdä. Silmäpisteet ja
+ * valonheittimien paikat mitataan ladatusta mallista sen nimetyistä osista (venemalli.js), ja taulukon vara-arvot ovat käytössä siihen asti.
+ * Ilman aluemoduulia (testisivut) ja Näsijärvellä näkymä on täsmälleen sama kuin ennen. */
 (function (root) {
   'use strict';
   var THREE = root.THREE, P = root.Paikka;
   var RAD = Math.PI / 180;
+  // Käytössä olevan veneen osat veneiden taulukosta (null = Repa, tämän tiedoston oletukset)
+  var VM = root.Alue && root.Alue.veneenOsa ? root.Alue.veneenOsa('malli') : null, VR = VM ? root.Alue.veneenOsa('runko') : null;
+  if (VM && !VR) VM = null;   // malli ilman runkoa ei riitä: käytetään Repan oletuksia
 
   // Näkymän asetukset (kaikki muutettavissa)
   var SETTINGS = {
@@ -43,6 +52,24 @@
     // (taajuus noin 1-2 Hz, kasvaa nopeuden ja aallokon mukana) sekä pystykatseen enimmäiskulmat (kiikari pitää vaakatason vakaana, pystykatsetta voi säätää vetämällä)
     kiikariHfovDeg: 7, kiikariSuurennus: 7, kiikariTarinaDeg: 0.15, kiikariPitchMin: -8, kiikariPitchMax: 12
   };
+
+  // Veneen osat asetuksiin: kääntöpiste, vesiviiva ja silmäpisteet (vara-arvot, kunnes malli on mitattu). Oletussilmäpiste on navigoijan paikka kuten Repalla.
+  if (VM) {
+    SETTINGS.pivotX = VR.pivotX; SETTINGS.waterlineZ = VR.vesiviivaZ;
+    var vs0 = VM.vara && VM.vara.silma;
+    if (vs0) { SETTINGS.eyeX = vs0.nav.x; SETTINGS.eyeY = vs0.nav.y; SETTINGS.helmEyeY = vs0.helm.y; SETTINGS.eyeStandZ = vs0.seisten; SETTINGS.eyeSitZ = vs0.istuen; }
+  }
+  // Vesiviivan muoto veden varjostimelle (keula-aalto, sivuroiske, vanavesi) ja roiskepisaroille, etäisyydet kääntöpisteestä metreinä:
+  // keula ja pera, rungon puolileveys, suoran osan loppu, keulan muodon eksponentti, pesun leveys keulassa ja pituussuuntaiset häivytykset,
+  // vanaveden leveys ja roiskeen lähtöalue. Oletus on Repa (keula +7,25 m, peräpeili -5,0 m, tormays.js DECK).
+  var VESI = { keula: 7.25, pera: -5.0, puolileveys: 2.2, suoraLoppu: 2.75, eksponentti: 0.6, pesuLeveys: 0.8, pesuPera: 4.7, pesuKeulaA: 6.25, pesuKeulaB: 1.75, vanaLeveys: 2.4, roiskeAlku: 4.2, roiskePituus: 2.8 };
+  if (VR && VR.vesiviiva) {
+    var vv0 = VR.vesiviiva, kv = (vv0.keula - vv0.pera) / (VESI.keula - VESI.pera);   // pituuksien suhde Repan vesiviivaan: häivytysten pituudet rungon pituuden mukaan
+    VESI = { keula: vv0.keula, pera: vv0.pera, puolileveys: vv0.puolileveys, suoraLoppu: vv0.suoraLoppu, eksponentti: vv0.eksponentti, pesuLeveys: VESI.pesuLeveys * vv0.puolileveys / VESI.puolileveys,
+      pesuPera: VESI.pesuPera * kv, pesuKeulaA: VESI.pesuKeulaA * kv, pesuKeulaB: VESI.pesuKeulaB * kv, vanaLeveys: vv0.vanaLeveys, roiskeAlku: vv0.roiskeAlku, roiskePituus: vv0.roiskePituus };
+  }
+  // Luku GLSL-vakioksi (aina desimaalipiste, pyöristys 0,001)
+  function gl(x) { var t = String(Math.round(x * 1000) / 1000); return t.indexOf('.') < 0 ? t + '.0' : t; }
 
   // ---- värinhallinta (vaihe 3j) ----
   // Ulostulo on sRGB ja tonemapping ACES Filmic. Materiaalien värit (heksat) ja kärkivärit on määritelty sRGB-arvoina, joten Lambert-varjostin muuntaa ne lineaarisiksi
@@ -246,8 +273,8 @@
         'uniform vec4 uNotch; uniform float uNotchPx;',   // Googlen logon lovi (kuvapisteinä, GL-koordinaatit, x0 y0 x1 y1; x1 <= 0 = ei lovea)
         // oma vene vedessä (30.12.2026): keula-aalto ja roiske rungon sivuilla (venekoordinaatisto) sekä vanavesi peräpeilin jäljen mukaan (maailmakoordinaatisto)
         'uniform vec4 uBoat; uniform float uBoatSpd; uniform vec4 uWake[32]; uniform int uWakeN;',
-        // rungon puolileveys (m) kääntöpisteestä eteenpäin mitatulla etäisyydellä s: keula +7,25 m, peräpeili -5,0 m (tormays.js DECK)
-        'float hullHw(float s) { return s < 2.75 ? 2.2 : 2.2 * pow(clamp((7.25 - s) / 4.5, 0.0, 1.0), 0.6); }',
+        // rungon puolileveys (m) kääntöpisteestä eteenpäin mitatulla etäisyydellä s. Mitat veneen vesiviivasta (VESI): Repalla keula +7,25 m, peräpeili -5,0 m (tormays.js DECK)
+        'float hullHw(float s) { return s < ' + gl(VESI.suoraLoppu) + ' ? ' + gl(VESI.puolileveys) + ' : ' + gl(VESI.puolileveys) + ' * pow(clamp((' + gl(VESI.keula) + ' - s) / ' + gl(VESI.keula - VESI.suoraLoppu) + ', 0.0, 1.0), ' + gl(VESI.eksponentti) + '); }',
         'varying vec3 vW; varying float vDepth;',
         // valonheittimen valaisema vesi: keilan sisällä lämmin valo, joka himmenee etäisyyden mukaan, aallot välkehtivät
         'vec3 spotVesi(vec3 sP, vec3 sD, float sI, vec3 n, vec3 v){',
@@ -311,8 +338,8 @@
         '  if (uBoatSpd > 1.5 && dist < 260.0) {',
         '    vec2 bf = uBoat.zw, br = vec2(-bf.y, bf.x), q = p - uBoat.xy; float s = dot(q, bf), r = dot(q, br);',
         '    float spf = smoothstep(2.0, 6.5, uBoatSpd), dOut = abs(r) - hullHw(s);',
-        '    if (s > -5.2 && s < 7.6 && dOut > -0.6 && dOut < 6.5) {',
-        '      float wW = 0.8 + 0.42 * (7.25 - s), along = smoothstep(-5.2, -0.5, s) * (0.55 + 0.45 * smoothstep(1.0, 5.5, s));',
+        '    if (s > ' + gl(VESI.pera - 0.2) + ' && s < ' + gl(VESI.keula + 0.35) + ' && dOut > -0.6 && dOut < 6.5) {',
+        '      float wW = ' + gl(VESI.pesuLeveys) + ' + 0.42 * (' + gl(VESI.keula) + ' - s), along = smoothstep(' + gl(VESI.pera - 0.2) + ', ' + gl(VESI.pera - 0.2 + VESI.pesuPera) + ', s) * (0.55 + 0.45 * smoothstep(' + gl(VESI.keula - VESI.pesuKeulaA) + ', ' + gl(VESI.keula - VESI.pesuKeulaB) + ', s));',
         '      wash = spf * along * (1.0 - smoothstep(0.0, wW, dOut)) * smoothstep(-0.6, 0.0, dOut);',
         '      g += br * sign(r) * wash * 0.4;',
         '    }',
@@ -320,7 +347,7 @@
         '      if (i >= uWakeN - 1) break;',
         '      vec4 wa0 = uWake[i], wa1 = uWake[i + 1]; vec2 ab = wa1.xy - wa0.xy; float L2 = max(dot(ab, ab), 0.001);',
         '      float tt = clamp(dot(p - wa0.xy, ab) / L2, 0.0, 1.0); float dp = length(p - (wa0.xy + ab * tt));',
-        '      float age = mix(wa0.z, wa1.z, tt), ww = 2.4 + 0.5 * age;',
+        '      float age = mix(wa0.z, wa1.z, tt), ww = ' + gl(VESI.vanaLeveys) + ' + 0.5 * age;',
         '      wakeF = max(wakeF, exp(-age / 7.0) * smoothstep(2.0, 6.5, mix(wa0.w, wa1.w, tt)) * (1.0 - smoothstep(ww * 0.45, ww, dp)));',
         '    }',
         '    g *= 1.0 - 0.6 * max(wakeF, wash);',
@@ -500,8 +527,25 @@
     // Runkomalli (runko.js) antaa aina rungon kuoren, kansikorkeudet ja mitat (törmäys, pohjakosketus, valot). Näkyvä vene on 30.12.2026 alkaen
     // GLB-malli (mallit/Pv417_Repa.glb, Repan vaiheen 3g malli valokuvien ja piirustusten mukaan, 43 000 kolmiota, sisätila ja avoimet ikkunat),
     // joka ladataan GLTFLoaderilla ajon alussa. Kunnes se on ladattu, tai jos lataus epäonnistuu, näkyvissä on runko.js:n yksinkertaistettu malli.
-    var runko = root.Runko.build(THREE, root.Runko.DATA, { interior: true, merge: true });
+    // Muu vene (veneiden taulukon osat malli ja runko): Repan runkoa ei rakenneta. Kunnes GLB on ladattu, tai jos lataus epäonnistuu, näkyvissä on
+    // törmäysrungon ääriviivasta pursotettu yksinkertainen runko (varavene), ja runko.boat osoittaa aina näkyvään veneeseen.
+    var runko = VM ? { boat: varavene() } : root.Runko.build(THREE, root.Runko.DATA, { interior: true, merge: true });
     var boatGroup = runko.boat;   // näkyvä vene (vaihtuu GLB-malliin latauksen jälkeen)
+    function varavene() {
+      var g = new THREE.Group(), kv = VR.kansiviiva, pr = VR.pera || [], sb = [], i; g.name = 'varavene';
+      for (i = pr.length - 1; i >= 0; i--) sb.push([pr[i][0], pr[i][1]]);
+      for (i = 0; i < kv.length; i++) sb.push([kv[i][0], kv[i][1]]);
+      sb.push([VR.keulaX, 0.02]);
+      var ring = sb.slice(); for (i = sb.length - 1; i >= 0; i--) ring.push([sb[i][0], -sb[i][1]]);   // oikea laita perästä keulaan, vasen laita keulasta perään
+      var y0 = Math.max(0.1, VR.vesiviivaZ - 0.35), y1 = VR.vesiviivaZ + 0.75, n = ring.length, pos = [], idx = [];
+      for (i = 0; i < n; i++) pos.push(ring[i][0], y0, ring[i][1], ring[i][0], y1, ring[i][1]);
+      for (i = 0; i < n; i++) { var a = 2 * i, b = 2 * ((i + 1) % n); idx.push(a, a + 1, b + 1, a, b + 1, b); }
+      var tri = THREE.ShapeUtils.triangulateShape(ring.map(function (q) { return new THREE.Vector2(q[0], q[1]); }), []);
+      tri.forEach(function (t) { idx.push(2 * t[0] + 1, 2 * t[1] + 1, 2 * t[2] + 1); });
+      var geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+      g.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x8a8f94, side: THREE.DoubleSide })));
+      return g;
+    }
     // Suorituskyky: rungon PBR-materiaalit (MeshStandardMaterial) vaihdetaan Lambert-materiaaleiksi, koska ohjelmistopiirrossa ja heikoilla puhelimilla
     // PBR-varjostin hidastaa kuvaa moninkertaisesti eikä ulkoasussa ole eroa tasaisilla pinnoilla.
     function prepareBoat(group) {
@@ -516,8 +560,11 @@
       // kankaalle piirretyt tekstuurit (rungon tekstit) ovat sRGB-arvoja
       group.traverse(function (o) { if (o.isMesh && o.material && o.material.map && o.material.map.isCanvasTexture) { o.material.map.encoding = THREE.sRGBEncoding; o.material.map.needsUpdate = true; } });
       // sisätilan täytevalo: ohjaamon punaiset pinnat saavat hieman omaa kirkkautta, koska sisätilassa ei ole erillistä valaistusta
-      group.traverse(function (o) { if (o.isMesh && o.material && o.material.color && BOAT_RED[o.material.color.getHexString()]) { o.material.emissive = o.material.color.clone().multiplyScalar(0.28); } });
-      innerBlack(group);
+      // (vain ohjaamollisella veneellä: avoveneessä ei ole sisätilaa, joten täytevaloa ja sisäpinnan mustaa kuorta ei tehdä)
+      if (!VM || VM.ohjaamo !== false) {
+        group.traverse(function (o) { if (o.isMesh && o.material && o.material.color && BOAT_RED[o.material.color.getHexString()]) { o.material.emissive = o.material.color.clone().multiplyScalar(0.28); } });
+        innerBlack(group);
+      }
       mergeBoat(group);
     }
     // Ohjaamon punainen ikkunavyöhyke on GLB-mallissa yksikerroksinen kaksipuolinen kuori, jonka takapinta näkyi ohjaamosta punaisena (30.12.2026, palaute).
@@ -587,18 +634,25 @@
       group.position.copy(bp); group.updateMatrixWorld(true);
     }
     // GLB-mallin lataus. Osoite: rakennetulla sivulla (index.html repon juuressa) mallit/, lähdesivulla simulaattori/mallit/. opts.boatModelUrl ohittaa.
-    var boatModel = { url: null, loaded: false, error: null };
+    // Muun veneen malli ladataan kiinteällä nimellä taulukosta (malli.tiedosto). Ennen verkkojen yhdistämistä mallista mitataan silmäpisteet, valonheittimet,
+    // tutka-antenni ja korkein kohta nimetyistä osista (venemalli.js), joten uusi malliversio samalla nimellä toimii ilman koodimuutoksia.
+    var boatModel = { url: null, loaded: false, error: null, mitat: null };
+    var boatCbs = [];
+    function onBoatModel(fn) { boatCbs.push(fn); if (boatModel.loaded) fn(boatModel); }
     (function loadBoatModel() {
       if (!THREE.GLTFLoader || opts.boatModel === false) return;
       var dev = !!(root.document && root.document.querySelector('script[src$="simulaattori/js/nakyma.js"]'));
-      boatModel.url = opts.boatModelUrl || ((dev ? 'simulaattori/' : '') + 'mallit/Pv417_Repa.glb');
+      boatModel.url = opts.boatModelUrl || ((dev ? 'simulaattori/' : '') + 'mallit/' + (VM ? VM.tiedosto : 'Pv417_Repa.glb'));
       new THREE.GLTFLoader().load(boatModel.url, function (g) {
-        var b = g.scene; b.name = 'Pv417_Repa';
+        var b = g.scene; b.name = VM ? VM.tiedosto.replace(/\.glb$/i, '') : 'Pv417_Repa';
+        if (VM && root.Venemalli) { try { applyMeasured(root.Venemalli.mittaa(root.Venemalli.osatThree(THREE, b), VM)); } catch (e) { if (root.console) console.warn('[Nakyma] Veneen mallin mittaus ei onnistunut, käytössä taulukon vara-arvot: ' + ((e && e.message) || e)); } }
         // GLB on samassa kehyksessä kuin runko.js (x keulaan, y ylös, z SB), joten se asetetaan samaan paikkaan
         prepareBoat(b);
         b.position.set(-S.pivotX, -S.waterlineZ, 0); b.visible = runko.boat.visible;
         rig.remove(runko.boat); rig.add(b); boatGroup = b; boatModel.loaded = true;
-      }, undefined, function (e) { boatModel.error = (e && e.message) || String(e); if (root.console) console.warn('[Nakyma] Repan GLB-malli ei latautunut, käytössä runko.js: ' + boatModel.error); });
+        if (VM) runko.boat = b;   // katveen laskenta (sim.js aidVisible) käyttää näkyvää venettä
+        boatCbs.forEach(function (fn) { try { fn(boatModel); } catch (e) {} });
+      }, undefined, function (e) { boatModel.error = (e && e.message) || String(e); if (root.console) console.warn(VM ? '[Nakyma] Veneen GLB-malli (' + VM.tiedosto + ') ei latautunut, käytössä yksinkertainen runko: ' + boatModel.error : '[Nakyma] Repan GLB-malli ei latautunut, käytössä runko.js: ' + boatModel.error); });
     })();
     // Roiske (30.12.2026): pisarahiukkaset keulan sivuilta liukunopeudessa venekoordinaatistossa (x keulaan kääntöpisteestä, y ylös vesiviivasta, z SB).
     // Pisarat lentävät ulos ja ylös ja valuvat veneen ohi taakse (nopeus -v), painovoima vetää ne pintaan. Lisäpurskeet aallokon iskuista (slam).
@@ -617,7 +671,7 @@
       var pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 5; rig.add(pts);
       function emit(side, v, k) {
         var i = next; next = (next + 1) % N;
-        var x = 4.2 + Math.random() * 2.8, hw = x < 2.75 ? 2.2 : 2.2 * Math.pow(Math.max(0, Math.min(1, (7.25 - x) / 4.5)), 0.6);
+        var x = VESI.roiskeAlku + Math.random() * VESI.roiskePituus, hw = x < VESI.suoraLoppu ? VESI.puolileveys : VESI.puolileveys * Math.pow(Math.max(0, Math.min(1, (VESI.keula - x) / (VESI.keula - VESI.suoraLoppu))), VESI.eksponentti);
         pos[i * 3] = x; pos[i * 3 + 1] = 0.15 + Math.random() * 0.3; pos[i * 3 + 2] = side * (hw + 0.1);
         var out = (1.2 + Math.random() * 2.6) * k, up = (1.5 + Math.random() * 2.8) * k;
         vel[i * 3] = -v * (0.45 + 0.35 * Math.random()); vel[i * 3 + 1] = up; vel[i * 3 + 2] = side * out;
@@ -647,6 +701,31 @@
     rig.add(camera);
     function placeCamera() { camera.position.set(S.eyeX - S.pivotX, eyeZ() - S.waterlineZ, S.eyeY); }
     placeCamera();
+    // Silmäpiste roolin mukaan ('nav' = navigoija, 'helm' = ruorimies). Repalla navigoija on vasemmalla ja ruorimies oikealla edessä (x 6,1 m, y -0,75 ja helmEyeY).
+    // Muulla veneellä paikat tulevat taulukon vara-arvoista ja ladatun mallin mittauksesta (istuimet ja ohjauspyörä).
+    var eyeRole = 'nav', eyes = VM && VM.vara && VM.vara.silma ? { nav: { x: VM.vara.silma.nav.x, y: VM.vara.silma.nav.y }, helm: { x: VM.vara.silma.helm.x, y: VM.vara.silma.helm.y } } : null;
+    function eyeOf(role) { return eyes ? eyes[role === 'helm' ? 'helm' : 'nav'] : { x: 6.1, y: role === 'helm' ? S.helmEyeY : -0.75 }; }
+    function setEyeRole(role) { eyeRole = role === 'helm' ? 'helm' : 'nav'; var e = eyeOf(eyeRole); S.eyeX = e.x; S.eyeY = e.y; placeCamera(); }
+    // Valonheittimien paikat rig-koordinaateissa (x eteen kääntöpisteestä, y ylös vedenpinnasta, z oikealle) tai null (Repa: valot3d.js:n oletukset)
+    var heittimet = null;
+    function heitinPaikat(h) {
+      if (!h || !h.helm || !h.nav) return null;
+      function q(p) { return { x: p.x - S.pivotX, y: p.z - S.waterlineZ, z: p.y }; }
+      return { helm: q(h.helm), nav: q(h.nav) };
+    }
+    if (VM && VM.vara) heittimet = heitinPaikat(VM.vara.heittimet);
+    // Ladatusta mallista mitatut arvot käyttöön (venemalli.js mittaa): silmäpisteet, silmän korkeudet ja valonheittimet. Puuttuvat osat jäävät vara-arvoihin.
+    function applyMeasured(m) {
+      boatModel.mitat = m;
+      if (m.helm && m.nav && eyes) { eyes.helm = { x: m.helm.x, y: m.helm.y }; eyes.nav = { x: m.nav.x, y: m.nav.y }; S.helmEyeY = m.helm.y; }
+      if (m.seisten > 0) S.eyeStandZ = m.seisten; if (m.istuen > 0) S.eyeSitZ = m.istuen;
+      if (m.kansiZ > 0) S.floorZ = m.kansiZ;
+      var hp = heitinPaikat(m.heittimet); if (hp) heittimet = hp;
+      setEyeRole(eyeRole);
+      if (root.console && m.puuttuu && m.puuttuu.length) console.warn('[Nakyma] Veneen mallista ei löytynyt nimettyjä osia: ' + m.puuttuu.join(', ') + '. Niiden tilalla ovat taulukon vara-arvot.');
+      var vt = root.Alue && root.Alue.vene ? root.Alue.vene() : null;
+      if (root.console && vt && m.mastoZ > 0 && Math.abs(m.mastoZ - S.waterlineZ - vt.korkeusVedesta) > 0.05) console.warn('[Nakyma] Mallin mastovalon yläpää on ' + (m.mastoZ - S.waterlineZ).toFixed(2) + ' m vedestä, mutta veneiden taulukossa korkeus on ' + vt.korkeusVedesta + ' m. Siltojen alikulkusääntö käyttää taulukon lukua.');
+    }
 
     // ---- kerrostila (vaihe 3n) ----
     // ov.on: Google-kerroksen päällä piirtävä tila. fogKm: sumukerroksen näkyvyys (0 = ei sumukerrosta). cal: kalibrointi (oman kameran korjaukset Googlen todelliseen käytökseen).
@@ -997,7 +1076,8 @@
 
     return {
       scene: scene, camera: camera, renderer: renderer, rig: rig, boat: runko, terrain: terrain, aids: aids3d, landmarks: landmarks, piers: piers, canvas: canvas, settings: S, uniforms: U, veil: veil,
-      setSize: setSize, render: render, setSimTime: setSimTime, setGaze: setGaze, getGaze: getGaze, stepGaze: stepGaze, getGazeNow: function () { return gaze; }, hfov: function () { return 2 * Math.atan(Math.tan(camera.fov * RAD / 2) * camera.aspect) / RAD; }, setHfov: function (d) { S.hfovDeg = d; updateFov(); }, setSeat: setSeat, setEye: setEye,
+      setSize: setSize, render: render, setSimTime: setSimTime, setGaze: setGaze, getGaze: getGaze, stepGaze: stepGaze, getGazeNow: function () { return gaze; }, hfov: function () { return 2 * Math.atan(Math.tan(camera.fov * RAD / 2) * camera.aspect) / RAD; }, setHfov: function (d) { S.hfovDeg = d; updateFov(); }, setSeat: setSeat, setEye: setEye, setEyeRole: setEyeRole, eyeRole: function () { return eyeRole; },
+      onBoatModel: onBoatModel, veneenHeittimet: function () { return heittimet; }, veneenMalli: function () { return VM; },
       setPixelBudget: setPixelBudget, getPixelBudget: getPixelBudget, rendererStats: rendererStats, frameStats: frameStats, resetFrameStats: resetFrameStats,
       rebase: rebase, addExtra: addExtra, sunScreen: sunScreen, sun: function () { return sun; }, lightElev: function () { return lightElevDeg; }, boatModel: function () { return boatModel; }, night: function () { return night; }, setWeather: setWeather, weather: function () { return { weather: S.weather, moon: S.moonMode, cloud: S.cloudCover }; },
       setFree: setFree, clearFree: clearFree,

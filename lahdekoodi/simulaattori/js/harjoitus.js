@@ -14,6 +14,8 @@
   var Liike = root.Liike || (typeof require !== 'undefined' ? require('./liike.js') : null);
   var Paikka = root.Paikka || (typeof require !== 'undefined' ? require('./paikka.js') : null);
   var KN = 1852 / 3600, RAD = Math.PI / 180;
+  // Vesisuihkujen nimi komentolokin teksteissä käytössä olevan veneen mukaan (alue.js, veneen osa tekstit): Repalla "Jetit", yhden suihkun veneellä "Jetti"
+  var SUIHKUT = (function () { var AL = root.Alue || (typeof require !== 'undefined' ? require('./alue.js') : null), t = AL && AL.veneenOsa ? AL.veneenOsa('tekstit') : null; return (t && t.suihkut) || 'Jetit'; })();
 
   var SETTINGS = {
     turnMinDeg: 12,            // taitepiste on käännöspiste, jos suunta muuttuu vähintään näin paljon
@@ -423,8 +425,8 @@
     if (c.kind === 'straight') return 'Suoraan';
     if (c.kind === 'kosketus' || c.kind === 'tormays') return collisionText(c.kind, c.value);
     if (c.kind === 'crash') return 'Crash stop';
-    if (c.kind === 'vapaa') return 'Jetit vapaalle';
-    if (c.kind === 'kytke') return 'Jetit kytketty';
+    if (c.kind === 'vapaa') return SUIHKUT + ' vapaalle';
+    if (c.kind === 'kytke') return SUIHKUT + ' kytketty';
     if (c.kind === 'plotter') return c.value ? 'Plotteri päälle' : 'Plotteri pois';
     return c.kind;
   }

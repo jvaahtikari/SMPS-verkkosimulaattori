@@ -39,6 +39,14 @@
  * suihkut eivät työnnä eivätkä ohjaa, joten tuuli ja aallokko kuljettavat ja kääntävät alusta vapaasti. Mikä tahansa nopeus- tai suuntakäsky
  * kytkee jetit. Tyynellä pysähtyneen aluksen paikka ei muutu, joten paikallaan pito ei muuta tyynen ajon tuloksia.
  *
+ * Veneet (2.1.2027): SETTINGS-olion arvot ovat Pv417 Repan. Toisen veneen oma parametrisarja on veneiden taulukossa (alue.js, VENEET[vene].liike),
+ * ja se korvaa Repan arvot, kun vene on käytössä (Alue.vene(), Pyhäjärvellä Pv135 Turva). Sarjassa on veneen kaikki fysikaaliset luvut, joten toisen
+ * veneen liike ei riipu Repan arvoista. Ruorimiehen toimintaa ja käskyjen askelia kuvaavat luvut ovat yhteiset, ellei sarja muuta niitä.
+ * Yhden vesisuihkun veneen erot ovat asetuksia: reverseSteerSign (keula kääntyy ratin suuntaan myös peruutettaessa), holdMaxFyN 0 (ei sivuttaisvoimaa
+ * paikallaan pitoon), crashDragNsPerM (crash stopin lisävastus), radiusPoints (kääntösäde taulukkona), orderMaxKn (suurin nopeuskäsky) ja
+ * stopLeverPerKn (ruorimies pysäyttää kevyen veneen peruutuskauhalla, kun nopeuskäsky on 0).
+ * Ilman aluemoduulia (yksittäinen testisivu) ja Näsijärvellä malli on täsmälleen sama kuin ennen veneiden taulukkoa.
+ *
  * Moduuli toimii selaimessa (window.Liike) ja Nodessa (module.exports). */
 (function (root) {
   'use strict';
@@ -102,8 +110,28 @@
     windYawFadeKn: 5,                         // kääntövaikutus vaimenee nopeuden mukana: 1 / (1 + (kn / 5)²)
     // paikallaan pito (jetit kytketty, nopeuskäsky 0): lukitus, kun nopeus alle holdLockMs, pitkittäin vipu (PD), sivuttain suihkujen voima (PID)
     holdLockMs: 0.03, holdLockMovingMs: 0.15, holdLeverKp: 0.012, holdLeverKd: 0.10, holdLeverMax: 0.2,
-    holdFyKp: 450, holdFyKd: 3500, holdFyKi: 30, holdMaxFyN: 4500
+    holdFyKp: 450, holdFyKd: 3500, holdFyKi: 30, holdMaxFyN: 4500,
+    // veneestä riippuvat mallin osat (2.1.2027). Nämä oletukset ovat Repan, ja niillä malli laskee täsmälleen kuten ennen.
+    orderMaxKn: 35,            // suurin nopeuskäsky (kn)
+    reverseSteerSign: -1,      // perä edellä liikuttaessa sama ruorin asento kääntää keulaa toiseen suuntaan (-1) tai samaan suuntaan kuin eteenpäin ajossa (+1)
+    crashDragNsPerM: 0,        // crash stopin lisävastus N / (m/s): peruutuskauhan kääntämä suihku ja liu'ulta putoava runko (0 = vain peruutustyöntö ja vastuskäyrä)
+    radiusPoints: null,        // kääntösäde täydellä ruorilla taulukkona [[kn, m], ...] (null = kahden pisteen suora radiusLow... ja radiusHigh...)
+    idleLever: 0,              // vivun asento, joka vastaa tyhjäkäyntiä kauha täysin edessä (0 = ei määritelty). Vain tiedoksi ja testeille, ruorimies ei käytä sitä.
+    stopLeverPerKn: 0, stopLeverMax: 0   // nopeuskäsky 0: ruorimies jarruttaa peruutuskauhalla, vipu = -stopLeverPerKn x nopeus (kn), enintään stopLeverMax (0 = vipu nollaan ja alus liukuu pysähdyksiin, Repa)
   };
+  var REPA = {}; (function () { for (var k in SETTINGS) REPA[k] = SETTINGS[k]; })();   // Repan arvot talteen: useBoat(null) palauttaa ne
+  // Veneen oma parametrisarja (alue.js, VENEET[vene].liike) korvaa oletukset. Ensin palautetaan Repan arvot, joten sarjojen vaihto ei jätä edellisen veneen lukuja voimaan.
+  function useBoat(set) {
+    var k;
+    for (k in SETTINGS) if (!(k in REPA)) delete SETTINGS[k];
+    for (k in REPA) SETTINGS[k] = REPA[k];
+    if (set) for (k in set) SETTINGS[k] = set[k];
+    return SETTINGS;
+  }
+  (function () {
+    var AL = root.Alue || (typeof require !== 'undefined' ? require('./alue.js') : null), v = AL && AL.vene ? AL.vene() : null;
+    if (v && v.liike) useBoat(v.liike);
+  })();
 
   function lerp(a, b, t) { return a + (b - a) * t; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -134,7 +162,12 @@
 
   // Kääntösäde m nopeudella v (m/s): lineaarinen kahden pisteen välillä, alle alarajan vakio
   function turnRadius(v) {
-    var kn = Math.abs(v) / KN, S = SETTINGS;
+    var kn = Math.abs(v) / KN, S = SETTINGS, p = S.radiusPoints;
+    if (p) {   // taulukko [[kn, m], ...]: lineaarinen pisteiden välillä, päiden ulkopuolella vakio
+      if (kn <= p[0][0]) return p[0][1];
+      for (var i = 1; i < p.length; i++) if (kn <= p[i][0]) return lerp(p[i - 1][1], p[i][1], (kn - p[i - 1][0]) / (p[i][0] - p[i - 1][0]));
+      return p[p.length - 1][1];
+    }
     var r = S.radiusLowM + (kn - S.radiusLowKn) / (S.radiusHighKn - S.radiusLowKn) * (S.radiusHighM - S.radiusLowM);
     return Math.max(S.radiusLowM, r);
   }
@@ -247,13 +280,13 @@
     logCmd(s, 'gentle', s.gentleNext ? 1 : 0);
   }
   function orderSpeed(s, kn) {
-    kn = clamp(Math.round(kn), -SETTINGS.reverseMaxKn, 35);
+    kn = clamp(Math.round(kn), -SETTINGS.reverseMaxKn, SETTINGS.orderMaxKn);
     if (kn >= 0 && s.sternTurn) orderStraight(s);      // perän käsky päättyy, kun peruutus päättyy: ruorimies pitää senhetkisen suunnan
     s.orderSpeedKn = kn; logCmd(s, 'speed', kn); queue(s, 'speed', kn, false);
   }
   // Nopeuskäskyn askel (2 kn) toimii myös nollan alapuolella: 0 -> -2 -> -4 (ei alle -4) ja takaisin -2 -> 0 -> 2
   function stepSpeedOrder(s, dir) {
-    orderSpeed(s, clamp(s.orderSpeedKn + dir * SETTINGS.speedStepKn, -SETTINGS.reverseMaxKn, 35));
+    orderSpeed(s, clamp(s.orderSpeedKn + dir * SETTINGS.speedStepKn, -SETTINGS.reverseMaxKn, SETTINGS.orderMaxKn));
   }
   function orderReverse(s, kn) { orderSpeed(s, -Math.abs(kn)); }
   // Perän käsky peruutuksessa: dir 'vasen' (perä vasemmalle, keula oikealle, tosisuunta kasvaa) tai 'oikea'. Sama käsky uudestaan ei kirjaudu uudelleen.
@@ -294,7 +327,8 @@
   // Ruorimiehen suunnansäätö: ruorikulma -1..1
   // Ohjausmerkki: kun alus liikkuu perä edellä, sama ruorin asento kääntää alusta toisin päin kuin eteenpäin ajossa (vesisuihkun ohjausvoima ja virtaus kääntyvät).
   // Ruorimies kertoo säätimen tuloksen tällä merkillä, joten ruorin asennon seuraus keulasuuntaan on aina sama kuin käsketty (liike ja säädin käyttävät samaa funktiota).
-  function steerSign(s) { return s.v < -0.01 ? -1 : 1; }
+  // Yhden vesisuihkun veneessä (Turva) keula kääntyy aina ratin suuntaan kulkusuunnasta riippumatta (reverseSteerSign +1), jolloin merkki on aina 1.
+  function steerSign(s) { return s.v < -0.01 ? SETTINGS.reverseSteerSign : 1; }
   function helmRudder(s) {
     var S = SETTINGS, sg = steerSign(s);
     if (s.hmStern) {                                  // pidetty perän käsky: perä vasemmalle = keula oikealle = tosisuunta kasvaa
@@ -320,7 +354,10 @@
     if (!zone) s.hmHunt = false; else if (!s.hmHunt && Math.abs(vt - s.v / KN) < 1) s.hmHunt = true;   // hakeminen alkaa vasta, kun nopeus on ensin saavutettu (ei alun ylitystä)
     var hunt = zone && s.hmHunt;
     s.speedSense += (s.v / KN - s.speedSense) * (1 - Math.exp(-dt / (hunt ? S.humpSenseLagSec : S.speedSenseLagSec)));
-    if (vt === 0) { s.leverTrim = 0; return 0; }
+    if (vt === 0) {   // pysäytys: vipu nollaan. Kevyt vene, jonka vastus pienellä nopeudella on vähäinen, pysäytetään peruutuskauhalla (stopLeverPerKn), muuten se liukuisi minuutteja.
+      s.leverTrim = 0;
+      return S.stopLeverPerKn > 0 ? clamp(-S.stopLeverPerKn * s.v / KN, -S.stopLeverMax, S.stopLeverMax) : 0;
+    }
     var err = vt - s.speedSense;
     // liukukynnysalueella vene hakee tarkoituksella (koulutuksessa tärkeä: nopeutta ei voi pitää liukukynnyksellä)
     if (hunt) { s.leverTrim = clamp(s.leverTrim + S.leverKiPerKnSec * err * dt, -1, 1); return clamp(s.leverTrim + S.humpKpPerKn * err, -1, 1); }
@@ -372,6 +409,7 @@
     s.lever = lv;
     var windOn = s.windSpeed > 0 || s.vs !== 0 || s.holdFy !== 0, wf = windOn ? windForces(s) : null;
     var a = (thrust(lv, s.v) - resistance(s.v) + (wf ? wf.fx : 0) + (s.waveFx || 0)) / S.massKg, v0 = s.v;   // waveFx: aallokon lisävastus ja rinteen työntö (aallot.js)
+    if (s.crashActive && S.crashDragNsPerM > 0 && s.v > 0) a -= S.crashDragNsPerM * s.v / S.massKg;   // crash stopin lisävastus (vain veneillä, joille se on annettu)
     s.v += a * dt;
     if (wf) {   // sorto: sivuvoima vastaan veden sivuvastus ja nostovoima
       var dl = 0.5 * S.waterRho * S.latDragCd * S.latAreaM2 * s.vs * Math.abs(s.vs) + S.latLiftNs2 * Math.abs(s.v) * s.vs;
@@ -442,7 +480,7 @@
   function sog(s) { return Math.hypot(s.v, s.vs || 0); }
 
   var api = {
-    KN: KN, SETTINGS: SETTINGS, create: create, stepOnce: stepOnce, advance: advance, stepFrame: stepFrame,
+    KN: KN, SETTINGS: SETTINGS, REPA: REPA, useBoat: useBoat, create: create, stepOnce: stepOnce, advance: advance, stepFrame: stepFrame,
     orderHeading: orderHeading, setFree: setFree, isFree: isFree, stepHeadingOrder: stepHeadingOrder, toggleGentle: toggleGentle, orderSpeed: orderSpeed,
     stepSpeedOrder: stepSpeedOrder, orderReverse: orderReverse, orderStern: orderStern, stepSternOrder: stepSternOrder, orderStraight: orderStraight, crashStop: crashStop, halt: halt, trueHdg: trueHdg, wrap180: wrap180,
     steerSign: steerSign, cogTrue: cogTrue, cogGrid: cogGrid, sog: sog, windForces: windForces, apparentWind: apparentWind, setWind: setWind, sternText: sternText, orderHeadingText: orderHeadingText,

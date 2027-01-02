@@ -48,9 +48,13 @@
   var COVER = {
     forest: '#2f4a2a', open: '#8fa65a', kallio: '#86877b', pelto: '#c7b56a', niitty: '#aab665', puisto: '#6f9a52', puutarha: '#86a463',
     taajama: '#838c74', urheilu_virkistys: '#78a352', autoliikenne: '#6e6e6c', suo: '#6f7a4c', soistuma: '#6f7a4c', varastoalue: '#8a8c7e',
-    hautausmaa: '#648c4f', lentokentta: '#a2a87a', hietikko: '#d3c595', maatuva_vesialue: '#587a62', jarvi: '#27536f', virtavesi: '#27536f'
+    hautausmaa: '#648c4f', lentokentta: '#a2a87a', hietikko: '#d3c595', maatuva_vesialue: '#587a62', jarvi: '#27536f', virtavesi: '#27536f',
+    // Pyhäjärven paketin luokka virtavesi_padon_takana (2.1.2027): Tammerkoski alimman padon yläpuolella. Se EI ole kulkukelpoista vettä, joten luokka ei ole
+    // missään vesiluokkien listassa (vesimaski, tutka, sillat, veneet, plotteri), ja tässä sen väri on tumma harmaanvihreä maan väri (sininen kanava enintään
+    // punainen + 10, ks. landRasters), jolloin alue on maata korkeusmallin korkeudella eikä metsän värinen. Sininen väri muuttuisi rantahiekaksi (finishCover).
+    virtavesi_padon_takana: '#465a50'
   };
-  var CLS_NOISE = { forest: 0.2, open: 0.22, kallio: 0.3, pelto: 0.16, niitty: 0.2, puisto: 0.2, puutarha: 0.2, taajama: 0.14, urheilu_virkistys: 0.1, autoliikenne: 0.1, suo: 0.28, soistuma: 0.28, varastoalue: 0.12, hautausmaa: 0.14, lentokentta: 0.12, hietikko: 0.1, maatuva_vesialue: 0.1 };
+  var CLS_NOISE = { forest: 0.2, open: 0.22, kallio: 0.3, pelto: 0.16, niitty: 0.2, puisto: 0.2, puutarha: 0.2, taajama: 0.14, urheilu_virkistys: 0.1, autoliikenne: 0.1, suo: 0.28, soistuma: 0.28, varastoalue: 0.12, hautausmaa: 0.14, lentokentta: 0.12, hietikko: 0.1, maatuva_vesialue: 0.1, virtavesi_padon_takana: 0.08 };
   var CLS_BY_RGB = null;
   function hexRgb(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
   function clsTable() {

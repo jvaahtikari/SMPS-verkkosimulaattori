@@ -5,7 +5,9 @@
  * valoa ei näy. Sektorit ovat merikartan tapaan suuntia merelta valoa kohti. Kirkkaus himmenee näkyvyysetäisyyden mukaan ja hämärän mukaan
  * (pimeys 0 päivällä, 1 yöllä). Rytmi tulkitaan valotunnuksesta (rytmi()).
  *
- * Valonheittimet: kaksi kohdevaloa (THREE.SpotLight) ohjaamon katolla ruorimiehen ja navigoijan yläpuolella, kummallakin oma, suunta keulasta (aste, positiivinen oikealle). Valaisee Lambert-materiaalit (maasto,
+ * Valonheittimet: kaksi kohdevaloa (THREE.SpotLight) ohjaamon katolla ruorimiehen ja navigoijan yläpuolella, kummallakin oma, suunta keulasta (aste, positiivinen oikealle).
+ * Paikat (heitinX, heitinY, heitinSivu) ovat Repan. Muulla veneellä paikat tulevat näkymältä (view.veneenHeittimet: veneiden taulukon vara-arvot ja ladatusta
+ * mallista mitatut hakuvalot, Turvalla targakaaressa ruorimies vasemmalla ja navigoija oikealla), ja ne päivittyvät, kun malli on ladattu (view.onBoatModel). Valaisee Lambert-materiaalit (maasto,
  * rakennukset, veneet, sillat, laiturit), vesi saa valaistun alueen omassa shaderissaan (nakyma.js uSpot*), ja keila näkyy ilmassa heikkona kartiona.
  * Valo on aina näkymässä (voimakkuus 0, kun pois), jotta valojen määrän muutos ei käännä varjostimia uudelleen kesken ajon.
  *
@@ -126,7 +128,9 @@
     function teeHeitin(id, sivu) {
       var h = { id: id, on: false, kulma: 0, korotus: -1.5 };
       h.spot = new THREE.SpotLight(0xfff1d6, 0, S.heitinMatka, S.heitinKulma * RAD, 0.45, 1);
-      h.spot.position.set(S.heitinX, S.heitinY, sivu * S.heitinSivu); view.rig.add(h.spot);
+      var vp = view.veneenHeittimet ? view.veneenHeittimet() : null, p0 = vp && vp[id];   // muun veneen heittimen paikka (null = Repan oletus)
+      if (p0) h.spot.position.set(p0.x, p0.y, p0.z); else h.spot.position.set(S.heitinX, S.heitinY, sivu * S.heitinSivu);
+      view.rig.add(h.spot);
       h.tgt = new THREE.Object3D(); view.rig.add(h.tgt); h.spot.target = h.tgt;
       // näkyvä keila: kartio kärki valossa, avautuu valon suuntaan
       var g = new THREE.ConeGeometry(Math.tan(S.heitinKulma * RAD) * S.keilaPituus, S.keilaPituus, 28, 1, true);
@@ -141,6 +145,11 @@
       return h;
     }
     var heittimet = { helm: teeHeitin('helm', 1), nav: teeHeitin('nav', -1) };
+    // kun veneen malli on ladattu ja mitattu, heittimet siirretään mallin hakuvalojen kohdalle
+    if (view.onBoatModel) view.onBoatModel(function () {
+      var vp = view.veneenHeittimet ? view.veneenHeittimet() : null; if (!vp) return;
+      ['helm', 'nav'].forEach(function (id) { var p = vp[id], h = heittimet[id]; if (p && h) { h.spot.position.set(p.x, p.y, p.z); h.keila.position.copy(h.spot.position); } });
+    });
     var tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
     function hh(id) { return heittimet[id] || heittimet.helm; }
     function asetaHeitin(id, on) { hh(id).on = !!on; }

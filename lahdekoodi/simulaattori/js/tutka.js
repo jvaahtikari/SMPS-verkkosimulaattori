@@ -20,13 +20,14 @@
   var DEFAULT_URL = ALUE ? ALUE.aineistoUrl : 'https://jvaahtikari.github.io/reittikartta-aineisto/';
   var VEKTORI = ALUE ? ALUE.vektoritiedosto : 'nasijarvi.pmtiles';
   var LAKE_Z = ALUE ? ALUE.vedenpinta : 95.5;   // järven pinta, m N2000 (sama kuin simulaattorissa, Paikka.LAKE_Z)
+  var VENE_TUTKA = root.Alue && root.Alue.veneenOsa ? root.Alue.veneenOsa('tutka') : null;   // käytössä olevan veneen tutkan luvut (null = Repa, alla olevat oletukset)
   var ALUEET = [0.125, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 6];   // mpk
   var JALJET = [0, 15, 30, 60, 180];         // jäljen kesto, s (0 = pois)
   var OFFSET_K = 1.7, OFFSET_OSUUS = 0.7;    // offset (siirretty keskipiste): oma alus 70 % säteestä keskipisteen alapuolella, eteenpäin näkyy 1,7 × alue
 
   // Kaikumallin vakiot (perustelut docs/TUTKA.md:ssä)
   var M = {
-    antenniM: 5.4,           // antennin korkeus vedenpinnasta, m (runkomallissa antenni z 5,45–5,55 m)
+    antenniM: VENE_TUTKA && VENE_TUTKA.antenniM > 0 ? VENE_TUTKA.antenniM : 5.4,   // antennin korkeus vedenpinnasta, m. Oletus Repa (runkomallissa antenni z 5,45–5,55 m), muu vene veneiden taulukosta (alue.js, osa tutka)
     kerroinK: 4 / 3,         // vakiotaittuman kerroin: tehollinen maapallon säde 4/3 R
     maaR: 6371000,
     pulssiM: 12,             // pulssin pituus metreinä (lyhyin pulssi 0,08 µs)
