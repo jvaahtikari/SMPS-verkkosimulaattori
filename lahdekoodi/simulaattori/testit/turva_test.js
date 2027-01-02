@@ -224,11 +224,11 @@ rm = rungonMitat(M.To);
 ok(near(rm.pit, 13.52, 0.01) && near(rm.lev, 4.42, 0.01) && near(rm.keula, 7.257, 1e-9) && M.Po.HALF_LEN === 6.5 && M.L.SETTINGS.draftM === 1.1 && M.Aa.HULL.massKg === 15500 && M.Aa.HULL.L === 12.25 && M.G3.SETTINGS.eyeFwdM === 1.1 && M.G3.SETTINGS.eyeStbdM === -0.75 && M.G3.SETTINGS.eyeStandM === 2.72 && M.G3.SETTINGS.eyeSitM === 2.67,
   'Näsijärvi: törmäysrunko (' + f2(rm.pit) + ' m x ' + f2(rm.lev) + ' m), pohjakosketus (6,5 m, syväys 1,1 m), aallokon vaste ja Google 3D -silmäpiste ovat Repan kuten ennen');
 ok(M.Hj.cmdText({ kind: 'vapaa' }) === 'Jetit vapaalle' && M.Hj.cmdText({ kind: 'kytke' }) === 'Jetit kytketty', 'Näsijärvi: komentolokin tekstit monikossa kuten ennen (Jetit vapaalle, Jetit kytketty)');
-// tutka-antennin korkeus: tutka.js lukee sen latautuessaan (MALLI.antenniM)
-(function () {
-  const src = fs.readFileSync(js('tutka.js'), 'utf8');
-  ok(/antenniM: VENE_TUTKA && VENE_TUTKA\.antenniM > 0 \? VENE_TUTKA\.antenniM : 5\.4/.test(src) && Turva.tutka.antenniM > 2 && Turva.tutka.antenniM < 3, 'tutka-antennin korkeus: Repa 5,4 m vedestä (oletus), Turva ' + Turva.tutka.antenniM + ' m veneiden taulukosta');
-})();
+// tutka-antennin korkeus: tutka.js lukee sen latautuessaan (Tutka.M.antenniM)
+ok(M.Tu.M.antenniM === 5.4, 'Näsijärvi: tutka-antennin korkeus on Repan 5,4 m vedestä kuten ennen');
+M = lataa('pyhajarvi');
+ok(M.Tu.M.antenniM === Turva.tutka.antenniM && Turva.tutka.antenniM > 2 && Turva.tutka.antenniM < 3, 'Pyhäjärvi: tutka-antennin korkeus on Turvan ' + M.Tu.M.antenniM + ' m vedestä (veneiden taulukko)');
+M = lataa('nasijarvi');
 
 // ---------- 6. malli ----------
 console.log('\n--- Malli mallit/Pv135_Turva.glb ---');
